@@ -22,21 +22,97 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:11px 9px
 .login{max-width:420px;margin:9vh auto;background:white;border:1px solid var(--line);border-radius:15px;padding:30px;box-shadow:var(--shadow)}.login h1{margin-top:0}.hidden{display:none!important}
 .note{background:#edf4ff;border-left:4px solid var(--blue);padding:12px;border-radius:6px;color:#365071;font-size:13px}
 @media(max-width:850px){.layout{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line);padding:8px}.nav{flex-direction:row;overflow:auto}.nav button{white-space:nowrap;padding:9px}.cards{grid-template-columns:repeat(2,1fr)}main{padding:15px}.top{padding:0 14px}.formgrid{grid-template-columns:1fr}.span2{grid-column:auto}table{min-width:720px}.tablewrap{overflow:auto}}
+
+/* TEK.Go 2026 visual direction */
+:root{--navy:#071a31;--blue:#087cf0;--blue2:#00b9ff;--bg:#f4f7fb;--ink:#10243c;--muted:#718198;--line:#dce5ef;--shadow:0 18px 60px rgba(8,28,54,.12)}
+body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;background:#f4f7fb}
+.top{background:#071a31;border-bottom:1px solid rgba(105,176,255,.22);box-shadow:0 8px 28px #06172c22}
+.brand{letter-spacing:-1px}.brand span{color:#16a5ff}
+.landing{background:#071a31;color:#f4f8ff;min-height:100vh;margin-top:0}
+.landing-hero{min-height:740px;height:min(900px,100vh);position:relative;overflow:hidden;padding:0 clamp(22px,7vw,110px);background:radial-gradient(ellipse at 77% 42%,rgba(0,135,255,.22),transparent 35%),radial-gradient(ellipse at 52% 90%,rgba(0,84,166,.22),transparent 42%),linear-gradient(115deg,#071a31 0%,#0a2442 52%,#06172c 100%)}
+.landing-hero:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(110,174,235,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(110,174,235,.055) 1px,transparent 1px);background-size:64px 64px;mask-image:linear-gradient(90deg,transparent,#000 35%,#000)}
+.landing-glow{position:absolute;width:560px;height:560px;right:4%;top:8%;border-radius:50%;border:1px solid rgba(64,174,255,.22);box-shadow:0 0 100px rgba(0,136,255,.12),inset 0 0 100px rgba(0,136,255,.08)}
+.landing-glow:before,.landing-glow:after{content:"";position:absolute;border:1px solid rgba(64,174,255,.18);border-radius:50%;inset:9%}.landing-glow:after{inset:19%}
+.landing-nav{height:92px;display:flex;align-items:center;justify-content:space-between;position:relative;z-index:2;border-bottom:1px solid rgba(178,213,244,.14)}
+.landing-brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:#f5f9ff;font-size:26px;font-weight:800;letter-spacing:-1px}.landing-brand .blue{color:#19a5ff}
+.brand-mark{width:38px;height:38px;border:1px solid #28aaff;border-radius:11px;display:grid;place-items:center;color:#54c2ff;box-shadow:0 0 25px #0788e933;font-size:22px}
+.landing-links{display:flex;gap:clamp(16px,3vw,42px)}.landing-links a,.nav-login{color:#c2d4e7;text-decoration:none;font-size:13px;letter-spacing:.03em;transition:color .2s}.landing-links a:hover{color:#fff}
+.nav-login{border:1px solid rgba(93,178,255,.5);padding:13px 17px;border-radius:7px;color:#fff;background:rgba(12,63,111,.3)}.nav-login span{color:#36b8ff;margin-left:10px}
+.hero-content{position:relative;z-index:1;display:grid;grid-template-columns:1.05fr .95fr;align-items:center;min-height:590px;gap:5vw}
+.hero-copy{max-width:650px;padding:35px 0 65px}.eyebrow,.section-label{font-size:10px;letter-spacing:.24em;color:#6fc5ff;font-weight:700}.eyebrow span{display:inline-block;width:24px;height:1px;background:#1ca8ff;vertical-align:middle;margin-right:10px}
+.hero-copy h1{font-size:clamp(58px,7.3vw,104px);line-height:.99;letter-spacing:-.075em;margin:28px 0 25px;font-weight:650}.hero-copy h1 em,.landing-about h2 em,.landing-services h2 em,.landing-contact h2 em{font-style:normal;color:#4db9ff}
+.hero-lead{max-width:510px;color:#b6c9dc;font-size:16px;line-height:1.85;margin:0 0 34px}
+.hero-actions{display:flex;align-items:center;gap:26px}.hero-primary{background:linear-gradient(110deg,#0788f5,#06b4e9);color:#fff;text-decoration:none;padding:16px 22px;border-radius:6px;font-weight:650;font-size:13px;box-shadow:0 12px 35px #0788f544}.hero-primary span{margin-left:24px}.hero-secondary{color:#d9e8f7;text-decoration:none;font-size:13px}.hero-secondary span{color:#44baff;margin-left:8px}
+.hero-proof{display:flex;align-items:center;gap:14px;margin-top:62px;font-size:9px;letter-spacing:.13em;color:#7895b2}.hero-proof i{height:3px;width:3px;border-radius:50%;background:#27aaff}.proof-icon{color:#4bbaff;font-size:15px}
+.hero-visual{height:480px;position:relative;display:grid;place-items:center}.visual-grid{position:absolute;width:100%;height:100%;background:radial-gradient(ellipse,rgba(12,125,220,.2),transparent 65%);transform:perspective(500px) rotateX(62deg) scale(1.15);border:1px solid rgba(55,158,242,.12);border-radius:50%}
+.orb{position:absolute;border-radius:50%;filter:blur(1px)}.orb-one{width:300px;height:300px;background:radial-gradient(circle at 35% 30%,#5bd0ff,#0863b5 45%,#061a34 72%);box-shadow:0 0 90px #078cf555;opacity:.5}.orb-two{width:390px;height:390px;border:1px solid rgba(78,186,255,.25);box-shadow:inset 0 0 70px #0a8fe51c}
+.glass-card{position:absolute;border:1px solid rgba(126,197,255,.28);background:linear-gradient(145deg,rgba(29,83,129,.62),rgba(6,26,48,.82));backdrop-filter:blur(18px);box-shadow:0 30px 80px #0005;border-radius:13px}
+.card-back{width:260px;height:130px;right:0;top:58px;padding:22px;color:#a7c8e6;font-size:9px;letter-spacing:.18em;transform:rotate(7deg)}.card-back b{float:right;color:#56bfff}.mini-lines{margin-top:25px;display:grid;gap:7px}.mini-lines i{height:4px;background:#3275a7;border-radius:4px;width:90%}.mini-lines i:nth-child(2){width:68%}.mini-lines i:nth-child(3){width:78%}
+.card-front{width:300px;min-height:310px;left:7%;top:90px;padding:30px 28px;transform:rotate(-5deg)}.visual-icon{width:48px;height:48px;border:1px solid #40b8ff;border-radius:12px;display:grid;place-items:center;font-size:27px;color:#75d0ff;margin-bottom:26px}.visual-kicker{display:block;color:#69c8ff;font-size:9px;letter-spacing:.18em;margin-bottom:12px}.card-front strong{font-size:28px;line-height:1.15;letter-spacing:-.04em}.card-front p{color:#a9bfd4;font-size:11px;margin:13px 0 24px}.visual-status{font-size:8px;letter-spacing:.15em;color:#9bb8d2}.visual-status i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#3de0a0;margin-right:7px;box-shadow:0 0 10px #3de0a0}
+.visual-caption{position:absolute;right:0;bottom:12px;font-size:9px;letter-spacing:.2em;color:#6c91b4}.visual-caption span{color:#25aaff}
+.hero-bottom{position:absolute;bottom:0;left:clamp(22px,7vw,110px);right:clamp(22px,7vw,110px);height:48px;border-top:1px solid rgba(178,213,244,.14);display:flex;justify-content:space-between;align-items:center;color:#6f8eac;font-size:9px;letter-spacing:.18em}
+.landing-about,.landing-services,.landing-contact{padding:110px clamp(22px,10vw,150px);background:#f4f8fc;color:#10243c}.about-grid{display:grid;grid-template-columns:1fr 1fr;gap:8vw;margin-top:34px}.landing-about h2,.landing-services h2,.landing-contact h2{font-size:clamp(38px,5vw,64px);line-height:1.08;letter-spacing:-.06em;margin:0}.landing-about h2 em,.landing-services h2 em{color:#087fdb}.about-grid p{font-size:15px;line-height:1.9;color:#5d6e82;margin:0 0 16px}.firm-details{display:flex;justify-content:space-between;border-top:1px solid #d9e3ed;margin-top:65px;padding-top:22px;font-size:11px;letter-spacing:.1em;color:#63778d}
+.landing-services{background:#eaf1f7}.landing-services h2{margin:28px 0 55px}.service-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.service-grid article{padding:28px 22px;min-height:210px;background:#f9fbfd;border:1px solid #dce7f0;border-radius:8px;transition:transform .25s,box-shadow .25s}.service-grid article:hover{transform:translateY(-5px);box-shadow:0 18px 35px #173b5d14}.service-grid b{color:#0789e8;font-size:11px;letter-spacing:.15em}.service-grid h3{font-size:17px;margin:30px 0 10px}.service-grid p{font-size:13px;line-height:1.7;color:#64768a;margin:0}
+.landing-contact{background:#081d34;color:#fff;display:grid;grid-template-columns:1fr 1fr;gap:8vw}.landing-contact h2{margin-top:30px}.contact-details{padding-top:24px;display:flex;flex-direction:column;gap:14px;color:#b2c7da;font-size:14px;line-height:1.7}.contact-details p:first-child{color:#fff;font-weight:700}.contact-details a{color:#57bdff;text-decoration:none}.contact-details span{font-size:11px;color:#7894ae;margin-top:12px}
+.landing-footer{background:#06172a;color:#6e89a4;padding:22px clamp(22px,10vw,150px);display:flex;justify-content:space-between;font-size:9px;letter-spacing:.16em}
+.login-overlay{position:fixed;inset:0;z-index:50;background:rgba(3,13,26,.76);backdrop-filter:blur(12px);display:none;align-items:center;justify-content:center;padding:18px}.login-overlay.open{display:flex}.login-card{position:relative;width:min(440px,100%);background:#f9fbfe;color:#122a43;border:1px solid #b7d9f4;border-radius:14px;padding:36px;box-shadow:0 30px 100px #0008}.login-close{position:absolute;right:16px;top:13px;border:0;background:transparent;font-size:26px;color:#7890a7}.login-symbol{font-weight:900;font-size:20px;color:#102c4a;letter-spacing:-.08em;margin-bottom:24px}.login-symbol span{color:#078df1}.login-card h2{font-size:27px;letter-spacing:-.05em;margin:0 0 6px}.login-card #authintro,.login-card p{font-size:13px;color:#718198;line-height:1.6;margin:0 0 22px}.auth-field{margin:16px 0}.auth-field label{display:block;font-size:9px;letter-spacing:.15em;color:#637a91;margin-bottom:8px;font-weight:750}.auth-field input{width:100%;height:48px;border:1px solid #d4e0eb;border-radius:7px;background:#fff;padding:0 13px;outline:0;color:#10243c}.auth-field input:focus{border-color:#078bf0;box-shadow:0 0 0 3px #078bf018}.auth-submit{width:100%;height:49px;border:0;border-radius:7px;background:linear-gradient(110deg,#087ff0,#00a9df);color:#fff;font-weight:700;margin-top:8px}.auth-submit span{float:right;margin-right:13px}.auth-links{display:flex;justify-content:space-between;margin-top:17px;font-size:12px}.login-card a{color:#087bd8;text-decoration:none}.auth-small{font-size:11px!important;color:#7a8ca0!important;margin-top:18px!important}
+#app{background:#f2f6fb}#app main{max-width:1600px}#app .panel,#app .stat,#app .casecard{border-radius:14px;box-shadow:0 8px 30px rgba(10,38,69,.055);border-color:#e1e9f2}#app .btn{border-radius:8px}#app .btn.primary{background:linear-gradient(110deg,#087ff0,#00a5e8)}#app .nav button{border-radius:9px}#app .nav button.active{background:#e6f3ff}
+#loginview:not(.hidden)~#app{display:none}
+@media(max-width:900px){.landing-nav{height:76px}.landing-links{gap:15px}.hero-content{grid-template-columns:1fr .85fr}.hero-copy h1{font-size:clamp(55px,8vw,78px)}.card-front{left:0;width:260px}.service-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:680px){.landing-hero{height:auto;min-height:0;padding:0 20px 0}.landing-nav{height:70px}.landing-links{display:none}.landing-brand{font-size:22px}.nav-login{font-size:11px;padding:10px 11px}.hero-content{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:58px 0 40px;min-height:0}.hero-copy{padding:0}.hero-copy h1{font-size:clamp(56px,15vw,76px);margin:22px 0}.hero-lead{font-size:14px;line-height:1.75}.hero-actions{gap:18px;flex-wrap:wrap}.hero-proof{margin-top:34px;gap:8px;font-size:7px}.hero-visual{height:330px;margin-top:15px}.card-front{width:235px;min-height:260px;left:8%;top:35px;padding:22px}.card-front strong{font-size:24px}.card-back{width:205px;right:0;top:20px}.orb-one{width:230px;height:230px}.orb-two{width:285px;height:285px}.visual-caption{bottom:0}.hero-bottom{position:relative;left:auto;right:auto;height:44px;font-size:7px}.landing-about,.landing-services,.landing-contact{padding:70px 22px}.about-grid,.landing-contact{grid-template-columns:1fr;gap:30px}.landing-about h2,.landing-services h2,.landing-contact h2{font-size:42px}.firm-details{margin-top:38px;display:grid;gap:12px;font-size:9px}.service-grid{grid-template-columns:1fr 1fr;gap:9px}.service-grid article{padding:20px 15px;min-height:205px}.service-grid h3{font-size:15px;margin-top:22px}.service-grid p{font-size:12px}.landing-footer{padding:18px 22px;gap:12px;flex-direction:column;font-size:8px}.login-card{padding:28px 22px}}
+@media(max-width:390px){.hero-proof{letter-spacing:.06em}.service-grid{grid-template-columns:1fr}.nav-login{font-size:10px}.hero-actions{align-items:flex-start;flex-direction:column}}
 </style></head>
 <body>
 <header class="top"><div class="brand">TEK<span>.Go</span></div><div class="topright"><span id="who" class="muted" style="color:#c8d8f5"></span><button class="btn small" id="logout">Sign out</button></div></header>
-<div id="loginview" class="login hidden">
-<h1 id="authheading">Welcome to TEK.Go</h1><p class="muted" id="authintro">Legal file workspace</p>
-<div id="signinpanel">
-<div class="field"><label>Work email</label><input id="loginuser" type="email" autocomplete="username" placeholder="name@yourfirm.com" required></div>
-<div class="field"><label>Password</label><input id="loginpass" type="password" autocomplete="current-password" required></div>
-<button class="btn primary" style="width:100%" id="loginbtn">Sign in</button>
-<div style="display:flex;justify-content:space-between;margin-top:14px;font-size:13px"><a href="#" id="forgotlink">Forgot password?</a><a href="#" id="signuplink">Create account</a></div>
-</div>
-<div id="resetrequestpanel" class="hidden"><p>Enter your work email and we'll send you a secure password-reset link.</p><div class="field"><label>Work email</label><input id="resetemail" type="email" autocomplete="email" required></div><button class="btn primary" style="width:100%" id="sendreset">Send reset link</button><p><a href="#" id="backfromreset">Back to sign in</a></p></div>
-<div id="newpasswordpanel" class="hidden"><p>Choose a new password for your account.</p><div class="field"><label>New password</label><input id="newpassword" type="password" autocomplete="new-password" minlength="8" required></div><div class="field"><label>Confirm new password</label><input id="confirmpassword" type="password" autocomplete="new-password" minlength="8" required></div><button class="btn primary" style="width:100%" id="savepassword">Save new password</button></div>
-<div id="signuppanel" class="hidden"><div class="field"><label>Full name</label><input id="signupname" autocomplete="name" required></div><div class="field"><label>Work email</label><input id="signupemail" type="email" autocomplete="email" required></div><div class="field"><label>Create password</label><input id="signuppassword" type="password" autocomplete="new-password" minlength="8" required></div><button class="btn primary" style="width:100%" id="signupbtn">Create account</button><p class="muted" style="font-size:12px">New accounts require admin approval before they can access firm files.</p><p><a href="#" id="backfromsignup">Back to sign in</a></p></div>
-<p class="muted" style="font-size:12px" id="authmessage">Only approved TEK.Go firm members can access case files.</p>
+<div id="loginview" class="landing hidden">
+  <section class="landing-hero">
+    <div class="landing-glow"></div>
+    <nav class="landing-nav">
+      <a class="landing-brand" href="#home"><span class="brand-mark">T</span><span>TEK<span class="blue">.Go</span></span></a>
+      <div class="landing-links"><a href="#home">Home</a><a href="#about">About the Firm</a><a href="#services">Services</a><a href="#contact">Contact</a></div>
+      <a class="nav-login" href="#signinpanel">Client & Staff Login <span>↗</span></a>
+    </nav>
+    <div class="hero-content" id="home">
+      <div class="hero-copy">
+        <div class="eyebrow"><span></span> LEGAL INTELLIGENCE. REIMAGINED.</div>
+        <h1>Justice moves<br>with <em>clarity.</em></h1>
+        <p class="hero-lead">A smarter digital workspace for modern legal practice. Access case files, documents and essential information securely — whenever your work takes you.</p>
+        <div class="hero-actions"><a class="hero-primary" href="#signinpanel">Enter TEK.Go <span>→</span></a><a class="hero-secondary" href="#about">Discover our firm <span>↘</span></a></div>
+        <div class="hero-proof"><span class="proof-icon">✦</span><span>SECURE ACCESS</span><i></i><span>CONNECTED PRACTICE</span><i></i><span>BUILT FOR LEGAL WORK</span></div>
+      </div>
+      <div class="hero-visual" aria-hidden="true">
+        <div class="orb orb-one"></div><div class="orb orb-two"></div>
+        <div class="visual-grid"></div>
+        <div class="glass-card card-back"><span>CASE MANAGEMENT</span><b>01 / 04</b><div class="mini-lines"><i></i><i></i><i></i></div></div>
+        <div class="glass-card card-front"><div class="visual-icon">⚖</div><span class="visual-kicker">TEK LEGAL WORKSPACE</span><strong>Every matter.<br>In its place.</strong><p>One secure space for your legal work.</p><div class="visual-status"><i></i> WORKSPACE ONLINE</div></div>
+        <div class="visual-caption">PRECISION IN PRACTICE <span>— 2026</span></div>
+      </div>
+    </div>
+    <div class="hero-bottom"><span>MASERU · LESOTHO</span><span>LAW • TECHNOLOGY • TRUST</span></div>
+  </section>
+  <section class="landing-about" id="about"><div class="section-label">01 / ABOUT THE FIRM</div><div class="about-grid"><h2>Grounded in law.<br><em>Driven by purpose.</em></h2><div><p>TEK Legal Chambers is a legal practice committed to the service of law and justice. We believe that law and justice serve the same purpose: protecting rights, resolving disputes and strengthening confidence in the rule of law.</p><p>Our digital workspace, TEK.Go, brings the organisation of legal work into a more accessible and connected environment.</p></div></div><div class="firm-details"><span>TEK LEGAL CHAMBERS</span><span>Dolphin House, 23 Mots'oene Road, Industrial Area, Maseru 100, Lesotho</span></div></section>
+  <section class="landing-services" id="services"><div class="section-label">02 / OUR APPROACH</div><h2>Legal service.<br><em>With a clearer way forward.</em></h2><div class="service-grid"><article><b>01</b><h3>Legal Counsel</h3><p>Professional legal guidance and advice informed by the needs of each matter.</p></article><article><b>02</b><h3>Dispute Resolution</h3><p>Support through legal disputes, proceedings and the pursuit of fair outcomes.</p></article><article><b>03</b><h3>Legal Documentation</h3><p>Preparation, review and management of legal documents and case materials.</p></article><article><b>04</b><h3>Case Management</h3><p>A structured digital workspace to help authorised staff organise case files and documents.</p></article></div></section>
+  <section class="landing-contact" id="contact"><div><div class="section-label">03 / GET IN TOUCH</div><h2>Let’s move<br><em>things forward.</em></h2></div><div class="contact-details"><p>TEK Legal Chambers</p><p>Dolphin House, 23 Mots'oene Road<br>Industrial Area, Maseru 100, Lesotho</p><a href="mailto:kalake@kp.co.ls">kalake@kp.co.ls</a><a href="tel:+26658061131">+266 58061131</a><span>Monday – Friday · 07:00 – 17:00</span></div></section>
+  <div class="landing-footer"><span>© 2026 TEK LEGAL CHAMBERS · TEK.GO</span><span>ACCESS. ANYTIME. ANYWHERE.</span></div>
+  <div class="login-overlay" id="loginOverlay">
+    <div class="login-card">
+      <button class="login-close" id="closeLogin" aria-label="Close login">×</button>
+      <div class="login-symbol">T<span>.</span>G</div>
+      <div id="signinpanel-inner">
+        <h2 id="authheading">Welcome back.</h2><p id="authintro">Sign in to access your secure legal workspace.</p>
+        <div id="signinpanel">
+          <div class="auth-field"><label>WORK EMAIL</label><input id="loginuser" type="email" autocomplete="username" placeholder="name@yourfirm.com" required></div>
+          <div class="auth-field"><label>PASSWORD</label><input id="loginpass" type="password" autocomplete="current-password" placeholder="Enter your password" required></div>
+          <button class="auth-submit" id="loginbtn">Sign in to TEK.Go <span>→</span></button>
+          <div class="auth-links"><a href="#" id="forgotlink">Forgot password?</a><a href="#" id="signuplink">Create account</a></div>
+        </div>
+        <div id="resetrequestpanel" class="hidden"><p>Enter your work email and we’ll send a secure reset link.</p><div class="auth-field"><label>WORK EMAIL</label><input id="resetemail" type="email" autocomplete="email" required></div><button class="auth-submit" id="sendreset">Send reset link</button><p><a href="#" id="backfromreset">Back to sign in</a></p></div>
+        <div id="newpasswordpanel" class="hidden"><p>Choose a new password for your account.</p><div class="auth-field"><label>NEW PASSWORD</label><input id="newpassword" type="password" autocomplete="new-password" minlength="8" required></div><div class="auth-field"><label>CONFIRM PASSWORD</label><input id="confirmpassword" type="password" autocomplete="new-password" minlength="8" required></div><button class="auth-submit" id="savepassword">Save new password</button></div>
+        <div id="signuppanel" class="hidden"><div class="auth-field"><label>FULL NAME</label><input id="signupname" autocomplete="name" required></div><div class="auth-field"><label>WORK EMAIL</label><input id="signupemail" type="email" autocomplete="email" required></div><div class="auth-field"><label>CREATE PASSWORD</label><input id="signuppassword" type="password" autocomplete="new-password" minlength="8" required></div><button class="auth-submit" id="signupbtn">Create account</button><p class="auth-small">New accounts require admin approval before accessing firm files.</p><p><a href="#" id="backfromsignup">Back to sign in</a></p></div>
+        <p class="auth-small" id="authmessage">Only approved TEK.Go firm members can access case files.</p>
+      </div>
+    </div>
+  </div>
 </div>
 <div id="app" class="layout hidden"><aside><nav class="nav" id="nav"></nav></aside><main id="main"></main></div>
 <div class="modalback" id="modalback"><div class="modal" id="modal"></div></div>
@@ -44,6 +120,14 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:11px 9px
 <script src="supabase-config.js"></script>
 <script>
 const sb=window.tekGoSupabaseClients?.remembered;
+
+const loginOverlay=document.getElementById("loginOverlay");
+function openLogin(){loginOverlay?.classList.add("open");document.getElementById("loginuser")?.focus();}
+function closeLogin(){loginOverlay?.classList.remove("open");}
+document.querySelectorAll('a[href="#signinpanel"]').forEach(a=>a.addEventListener("click",e=>{e.preventDefault();openLogin()}));
+document.getElementById("closeLogin")?.addEventListener("click",closeLogin);
+loginOverlay?.addEventListener("click",e=>{if(e.target===loginOverlay)closeLogin()});
+
 const $=id=>document.getElementById(id);
 const DBKEY="tekgo_v2_data", FILEKEY="tekgo_v2_files", AUTHKEY="tekgo_v2_auth";
 let current="dashboard",data,files={},viewerUrl=null;

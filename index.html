@@ -28,7 +28,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:11px 9px
 <div id="loginview" class="login hidden"><h1>Welcome to TEK.Go</h1><p class="muted">Legal file workspace</p><div class="field"><label>Work email</label><input id="loginuser" type="email" autocomplete="username" placeholder="name@yourfirm.com" required></div><div class="field"><label>Password</label><input id="loginpass" type="password" autocomplete="current-password" required></div><button class="btn primary" style="width:100%" id="loginbtn">Sign in</button><p class="muted" style="font-size:12px">Sign in with your firm account.</p></div>
 <div id="app" class="layout hidden"><aside><nav class="nav" id="nav"></nav></aside><main id="main"></main></div>
 <div class="modalback" id="modalback"><div class="modal" id="modal"></div></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="supabase-config.js"></script>
 <script>
 const sb=window.tekGoSupabaseClients?.remembered;
@@ -37,7 +37,7 @@ const DBKEY="tekgo_v2_data", FILEKEY="tekgo_v2_files", AUTHKEY="tekgo_v2_auth";
 let current="dashboard",data,files={},viewerUrl=null;
 const navs=[["dashboard","Dashboard"],["cases","Case Files"],["documents","Documents"],["calendar","Calendar"],["research","Research Assistant"],["folders","Folders & Archive"],["security","Access & Activity"]];
 function blank(){return {cases:[],docs:[],dates:[],activity:[]}}
-function load(){try{const saved=JSON.parse(localStorage.getItem(DBKEY))||{};data={...blank(),dates:saved.dates||[],activity:saved.activity||[]}}catch{data=blank()}files={}}
+function load(){try{const saved=JSON.parse(localStorage.getItem(DBKEY))||{};if((saved.cases?.length||saved.docs?.length)&&!localStorage.getItem("tekgo_v2_legacy_backup"))localStorage.setItem("tekgo_v2_legacy_backup",JSON.stringify({cases:saved.cases||[],docs:saved.docs||[],files:JSON.parse(localStorage.getItem(FILEKEY)||"{}")}));data={...blank(),dates:saved.dates||[],activity:saved.activity||[]}}catch{data=blank()}files={}}
 function persist(){localStorage.setItem(DBKEY,JSON.stringify({dates:data.dates,activity:data.activity}))}
 function mapCase(c){return {id:c.id,number:c.case_number,name:c.title,client:c.client||"",opponent:c.opponent||"",court:c.court||"",type:c.case_type||"Civil",opened:c.opened_on||"",status:c.status||"Active",lawyer:c.assigned_lawyer||"",folder:c.folder_label||"",notes:c.notes||"",created:c.created_at}}
 function mapDoc(d){return {id:d.id,caseId:d.case_id,name:d.display_name,category:d.category,date:d.document_date||"",notes:d.notes||"",filename:d.file_name,size:Number(d.file_size),uploaded:d.created_at,uploader:d.uploaded_by}}

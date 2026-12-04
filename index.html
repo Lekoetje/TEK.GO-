@@ -1,82 +1,101 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#10243c" />
-    <meta name="description" content="TEK.Go - access your office files anytime, anywhere." />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://virjxpykkjvqolzcyswp.supabase.co; img-src 'self' data:; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
-    <title>TEK.Go | Access. Anytime. Anywhere.</title>
-    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="styles.css" />
-  </head>
-  <body>
-    <header class="site-header">
-      <a class="brand brand-header" href="#home" aria-label="TEK.Go home">
-        <svg class="brand-icon" viewBox="0 0 64 64" role="img" aria-label="">
-          <path class="folder-back" d="M8 15.5a6 6 0 0 1 6-6h14l6 6h16a6 6 0 0 1 6 6v28a6 6 0 0 1-6 6H14a6 6 0 0 1-6-6z"/>
-          <path class="folder-front" d="M14 20a5 5 0 0 1 5-5h26a5 5 0 0 1 5 5v29a5 5 0 0 1-5 5H19a5 5 0 0 1-5-5z"/>
-          <path class="paper" d="M20 22h23v25H20z"/>
-          <path class="paper-line" d="M24 28h15M24 34h11M24 40h14"/>
-          <path class="cursor" d="m39 36 15 17-7.5.6-3 7.4-8-18z"/>
-        </svg>
-        <span class="brand-name">TEK<span class="brand-dot">.</span><span class="brand-go">Go</span></span>
-      </a>
-      <nav class="main-nav" aria-label="Main navigation">
-        <a class="nav-link active" href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a>
-        <a class="nav-link" href="#about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg><span>About</span></a>
-        <a class="nav-link" href="#help"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.3 1.8c-1.2 1-1.9 1.4-1.9 3M12 17.5h.01"/></svg><span>Help</span></a>
-      </nav>
-    </header>
-
-    <main id="home" class="hero">
-      <div class="office-art" aria-hidden="true">
-        <div class="window-frame"><div class="mountains"><i></i><b></b><span></span></div><div class="cityline"></div></div>
-        <div class="plant"><i></i><i></i><i></i><b></b></div>
-        <div class="desk"></div>
-        <div class="laptop"><div class="laptop-screen"></div><div class="laptop-base"></div></div>
-        <div class="papers"><i></i><i></i><i></i><b></b></div>
-      </div>
-      <div class="hero-shade" aria-hidden="true"></div>
-      <section class="intro" id="about" aria-label="About TEK.Go">
-        <a class="brand brand-hero" href="#home" aria-label="TEK.Go">
-          <svg class="brand-icon" viewBox="0 0 64 64" aria-hidden="true">
-            <path class="folder-back" d="M8 15.5a6 6 0 0 1 6-6h14l6 6h16a6 6 0 0 1 6 6v28a6 6 0 0 1-6 6H14a6 6 0 0 1-6-6z"/>
-            <path class="folder-front" d="M14 20a5 5 0 0 1 5-5h26a5 5 0 0 1 5 5v29a5 5 0 0 1-5 5H19a5 5 0 0 1-5-5z"/>
-            <path class="paper" d="M20 22h23v25H20z"/><path class="paper-line" d="M24 28h15M24 34h11M24 40h14"/><path class="cursor" d="m39 36 15 17-7.5.6-3 7.4-8-18z"/>
-          </svg>
-          <span class="brand-name">TEK<span class="brand-dot">.</span><span class="brand-go">Go</span></span>
-        </a>
-        <p class="tagline">ACCESS. ANYTIME. ANYWHERE.</p>
-        <p class="intro-copy">Your office files, now digital. Access the information you need - quickly, securely and without hurdles.</p>
-        <div class="benefits" aria-label="Benefits">
-          <div class="benefit"><span class="benefit-icon bolt">ϟ</span><span>FAST<br/>ACCESS</span></div>
-          <div class="benefit"><span class="benefit-icon"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 27 7v8c0 7-4.7 11.4-11 14C9.7 26.4 5 22 5 15V7z"/><path d="m11 16 3.3 3.3L21 12"/></svg></span><span>SECURE<br/>&amp; RELIABLE</span></div>
-          <div class="benefit"><span class="benefit-icon"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 9a2 2 0 0 1 2-2h8l3 4h11a2 2 0 0 1 2 2v13H3z"/><path d="M3 14h26"/></svg></span><span>YOUR OFFICE<br/>FILES</span></div>
-          <div class="benefit"><span class="benefit-icon"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12"/><path d="M16 9v8l5 3"/></svg></span><span>ANYTIME.<br/>ANYWHERE.</span></div>
-        </div>
-        <p class="handwritten">Same files.<br/>Just a click away.<span></span></p>
-      </section>
-
-      <section class="login-card" aria-labelledby="login-title">
-        <div class="mobile-brand" aria-hidden="true"><span class="brand-name">TEK<span class="brand-dot">.</span><span class="brand-go">Go</span></span></div>
-        <h1 id="login-title">Welcome Back</h1>
-        <p class="login-subtitle">Sign in to access your office files.</p>
-        <form id="login-form">
-          <label class="input-wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2z"/></svg><span class="sr-only">Work email</span><input type="email" name="email" autocomplete="username" placeholder="Work email" required /></label>
-          <label class="input-wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg><span class="sr-only">Password</span><input id="password" type="password" name="password" autocomplete="current-password" placeholder="Password" required /><button class="reveal" id="reveal-password" type="button" aria-label="Show password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.5"/></svg></button></label>
-          <div class="form-options"><label class="remember"><input type="checkbox" name="remember" checked /><span class="checkmark"></span><span>Remember me</span></label><a href="#help">Forgot password?</a></div>
-          <button class="sign-in" type="submit"><span>Sign In</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 5l7 7-7 7"/></svg></button>
-          <p class="demo-notice" id="auth-status" role="status" aria-live="polite"></p>
-        </form>
-        <button class="sign-out-button" id="sign-out" type="button" hidden>Sign Out</button>
-      </section>
-      <div class="hero-footer"><span>EFFICIENT&nbsp; / &nbsp;SECURE&nbsp; / &nbsp;MODERN</span><i></i></div>
-    </main>
-    <footer id="help" class="page-footer">Need help accessing your files? Contact your office administrator.</footer>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js" crossorigin="anonymous"></script>
-    <script src="supabase-config.js"></script>
-    <script src="script.js"></script>
-  </body>
-</html>
-
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TEK.Go — Legal File Workspace</title>
+<style>
+:root{--navy:#10264a;--blue:#1769e8;--blue2:#0d51bc;--bg:#f4f7fc;--ink:#172640;--muted:#71809a;--line:#e0e7f1;--white:#fff;--green:#16834a;--red:#c9364d;--shadow:0 8px 28px #14284a12}
+*{box-sizing:border-box}body{margin:0;font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}button,input,select,textarea{font:inherit}button{cursor:pointer}
+.top{height:68px;background:var(--navy);color:white;display:flex;align-items:center;justify-content:space-between;padding:0 24px;position:sticky;top:0;z-index:5}
+.brand{font-size:25px;font-weight:800;letter-spacing:.5px}.brand span{color:#65a4ff}.topright{display:flex;gap:10px;align-items:center}
+.layout{display:grid;grid-template-columns:230px 1fr;min-height:calc(100vh - 68px)}
+aside{background:white;border-right:1px solid var(--line);padding:18px 12px}
+.nav{display:flex;flex-direction:column;gap:5px}.nav button{border:0;background:none;text-align:left;padding:12px;border-radius:9px;color:#42536f}.nav button.active,.nav button:hover{background:#eaf2ff;color:var(--blue);font-weight:650}
+main{padding:26px;max-width:1500px;width:100%;margin:auto}.pagehead{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:20px}.pagehead h1{font-size:26px;margin:0}.muted{color:var(--muted)}.btn{border:1px solid #d5dfed;background:white;color:var(--ink);padding:9px 14px;border-radius:8px}.btn.primary{background:var(--blue);border-color:var(--blue);color:white}.btn.primary:hover{background:var(--blue2)}.btn.danger{color:var(--red)}.btn.small{padding:6px 9px;font-size:13px}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(120px,1fr));gap:14px;margin-bottom:18px}.stat,.panel{background:white;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}.stat{padding:17px}.stat strong{font-size:27px;display:block}.panel{padding:18px;margin-bottom:16px}.panel h2{font-size:17px;margin:0 0 14px}.toolbar{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:14px}.field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}.field label{font-size:13px;color:#52627b;font-weight:600}.field input,.field select,.field textarea,.toolbar input,.toolbar select{border:1px solid #d7e0ed;border-radius:8px;padding:10px;background:white;min-width:0}.field textarea{min-height:90px;resize:vertical}.toolbar input{flex:1;min-width:200px}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid var(--line);vertical-align:middle}th{font-size:12px;color:var(--muted);font-weight:650}td{font-size:14px}.pill{display:inline-block;padding:4px 8px;border-radius:20px;background:#edf3ff;color:#2459ad;font-size:12px}.pill.green{background:#e7f7ee;color:#167447}.pill.orange{background:#fff3df;color:#9c5b0b}.empty{text-align:center;padding:30px;color:var(--muted)}
+.casegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}.casecard{border:1px solid var(--line);border-radius:10px;padding:15px;background:#fff}.casecard h3{margin:0 0 7px;font-size:16px}.casecard p{margin:5px 0;color:var(--muted);font-size:13px}
+.modalback{position:fixed;inset:0;background:#0c193b75;display:none;align-items:center;justify-content:center;padding:15px;z-index:20}.modalback.show{display:flex}.modal{background:white;border-radius:13px;width:min(680px,100%);max-height:90vh;overflow:auto;padding:22px;box-shadow:0 20px 70px #0003}.modalhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}.modalhead h2{margin:0;font-size:20px}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.span2{grid-column:1/-1}.modalfoot{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.filelist{display:flex;flex-direction:column;gap:8px}.fileitem{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);border-radius:9px}.fileitem .meta{flex:1;min-width:0}.fileitem strong{display:block;overflow-wrap:anywhere}.fileitem small{color:var(--muted)}
+.toast{position:fixed;bottom:20px;right:20px;background:#10264a;color:white;padding:12px 16px;border-radius:9px;z-index:30;box-shadow:var(--shadow)}
+.viewer{width:min(1100px,100%);height:90vh;display:flex;flex-direction:column}.viewer iframe{width:100%;height:100%;border:0;background:#f4f4f4}
+.login{max-width:420px;margin:9vh auto;background:white;border:1px solid var(--line);border-radius:15px;padding:30px;box-shadow:var(--shadow)}.login h1{margin-top:0}.hidden{display:none!important}
+.note{background:#edf4ff;border-left:4px solid var(--blue);padding:12px;border-radius:6px;color:#365071;font-size:13px}
+@media(max-width:850px){.layout{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line);padding:8px}.nav{flex-direction:row;overflow:auto}.nav button{white-space:nowrap;padding:9px}.cards{grid-template-columns:repeat(2,1fr)}main{padding:15px}.top{padding:0 14px}.formgrid{grid-template-columns:1fr}.span2{grid-column:auto}table{min-width:720px}.tablewrap{overflow:auto}}
+</style></head>
+<body>
+<header class="top"><div class="brand">TEK<span>.Go</span></div><div class="topright"><span id="who" class="muted" style="color:#c8d8f5"></span><button class="btn small" id="logout">Sign out</button></div></header>
+<div id="loginview" class="login hidden"><h1>Welcome to TEK.Go</h1><p class="muted">Legal file workspace</p><div class="field"><label>Username</label><input id="loginuser" value="admin"></div><div class="field"><label>Password</label><input id="loginpass" type="password" value="tekgo123"></div><button class="btn primary" style="width:100%" id="loginbtn">Sign in</button><p class="muted" style="font-size:12px">Demo login: admin / tekgo123</p></div>
+<div id="app" class="layout hidden"><aside><nav class="nav" id="nav"></nav></aside><main id="main"></main></div>
+<div class="modalback" id="modalback"><div class="modal" id="modal"></div></div>
+<script>
+const $=id=>document.getElementById(id);
+const DBKEY="tekgo_v2_data", FILEKEY="tekgo_v2_files", AUTHKEY="tekgo_v2_auth";
+let current="dashboard",data,files={},viewerUrl=null;
+const navs=[["dashboard","Dashboard"],["cases","Case Files"],["documents","Documents"],["calendar","Calendar"],["research","Research Assistant"],["folders","Folders & Archive"],["security","Access & Activity"]];
+function blank(){return {cases:[],docs:[],dates:[],activity:[]}}
+function load(){try{data=JSON.parse(localStorage.getItem(DBKEY))||blank()}catch{data=blank()}try{files=JSON.parse(localStorage.getItem(FILEKEY))||{}}catch{files={}}}
+function persist(){localStorage.setItem(DBKEY,JSON.stringify(data))}
+function log(action,detail){data.activity.unshift({action,detail,by:sessionStorage.getItem(AUTHKEY)||"Admin",at:new Date().toLocaleString()});data.activity=data.activity.slice(0,300);persist()}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function toast(s){let t=document.createElement("div");t.className="toast";t.textContent=s;document.body.append(t);setTimeout(()=>t.remove(),3000)}
+function uid(){return "TG-"+Date.now().toString(36).toUpperCase()+"-"+Math.random().toString(36).slice(2,6).toUpperCase()}
+function activeCase(id){return data.cases.find(c=>c.id===id)}
+function caseName(id){let c=activeCase(id);return c?c.number+" · "+c.name:"Unknown case"}
+function showLogin(){ $("app").classList.add("hidden");$("loginview").classList.remove("hidden")}
+function showApp(){ $("loginview").classList.add("hidden");$("app").classList.remove("hidden");$("who").textContent=sessionStorage.getItem(AUTHKEY);render()}
+$("loginbtn").onclick=()=>{if($("loginuser").value.trim()==="admin"&&$("loginpass").value==="tekgo123"){sessionStorage.setItem(AUTHKEY,"Admin");showApp()}else toast("Demo login incorrect")}
+$("logout").onclick=()=>{sessionStorage.removeItem(AUTHKEY);showLogin()}
+function renderNav(){$("nav").innerHTML=navs.map(n=>`<button class="${current===n[0]?"active":""}" data-page="${n[0]}">${n[1]}</button>`).join("");$("nav").querySelectorAll("button").forEach(b=>b.onclick=()=>{current=b.dataset.page;render()})}
+function head(title,sub,action=""){return `<div class="pagehead"><div><h1>${title}</h1><div class="muted">${sub||""}</div></div>${action}</div>`}
+function caseForm(c={}){return `<div class="formgrid">
+<div class="field"><label>Case number *</label><input name="number" required value="${esc(c.number)}" placeholder="e.g. CIV/T/123/2026"></div>
+<div class="field"><label>File name *</label><input name="name" required value="${esc(c.name)}" placeholder="Client vs Opposing party"></div>
+<div class="field"><label>Client</label><input name="client" value="${esc(c.client)}"></div><div class="field"><label>Opposing party</label><input name="opponent" value="${esc(c.opponent)}"></div>
+<div class="field"><label>Court</label><input name="court" value="${esc(c.court)}" placeholder="High Court / Magistrate"></div><div class="field"><label>Case type</label><select name="type"><option>${esc(c.type||"Civil")}</option><option>Civil</option><option>Criminal</option><option>Labour</option><option>Family</option><option>Commercial</option><option>Other</option></select></div>
+<div class="field"><label>Date opened</label><input name="opened" type="date" value="${esc(c.opened||new Date().toISOString().slice(0,10))}"></div><div class="field"><label>Status</label><select name="status"><option>${esc(c.status||"Active")}</option><option>Active</option><option>Pending</option><option>Closed</option><option>Archived</option></select></div>
+<div class="field"><label>Assigned lawyer</label><input name="lawyer" value="${esc(c.lawyer)}"></div><div class="field"><label>Folder label (optional)</label><input name="folder" value="${esc(c.folder)}"></div>
+<div class="field span2"><label>Description / notes</label><textarea name="notes">${esc(c.notes)}</textarea></div></div>`}
+function openModal(title,body,saveLabel,saveFn){$("modal").innerHTML=`<div class="modalhead"><h2>${title}</h2><button class="btn" id="closemodal">✕</button></div>${body}<div class="modalfoot"><button class="btn" id="cancelmodal">Cancel</button><button class="btn primary" id="savemodal">${saveLabel}</button></div>`;$("modalback").classList.add("show");$("closemodal").onclick=$("cancelmodal").onclick=closeModal;$("savemodal").onclick=saveFn}
+function closeModal(){$("modalback").classList.remove("show")}
+$("modalback").onclick=e=>{if(e.target===$("modalback"))closeModal()}
+function getForm(){return Object.fromEntries([...$("modal").querySelectorAll("[name]")].map(e=>[e.name,e.value]))}
+function newCase(){openModal("Create case file",caseForm(),"Create case",()=>{let f=getForm();if(!f.number.trim()||!f.name.trim())return toast("Case number and file name are required");if(data.cases.some(c=>c.number.toLowerCase()===f.number.toLowerCase()))return toast("That case number already exists");let c={id:uid(),...f,created:new Date().toISOString()};data.cases.unshift(c);log("Case created",c.number+" — "+c.name);closeModal();render();toast("Case file created")})}
+function editCase(id){let c=activeCase(id);if(!c)return;openModal("Edit case file",caseForm(c),"Save changes",()=>{Object.assign(c,getForm());log("Case updated",c.number);closeModal();render()})}
+function registerDoc(caseId=""){let options=data.cases.map(c=>`<option value="${c.id}" ${caseId===c.id?"selected":""}>${esc(c.number)} — ${esc(c.name)}</option>`).join("");openModal("Register & upload document",`<div class="formgrid">
+<div class="field span2"><label>Select existing case *</label><select name="caseId" required><option value="">Choose case</option>${options}</select></div>
+<div class="field"><label>Document name *</label><input name="name" required placeholder="Notice of Motion"></div><div class="field"><label>Document category</label><select name="category"><option>Original document</option><option>Prepared document</option><option>Correspondence</option><option>Court order / Judgment</option><option>Research</option><option>Other</option></select></div>
+<div class="field"><label>Document date</label><input name="date" type="date" value="${new Date().toISOString().slice(0,10)}"></div><div class="field"><label>Reference / description</label><input name="notes" placeholder="Optional"></div>
+<div class="field span2"><label>Choose file *</label><input id="docfile" type="file" accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff,.doc,.docx" required><small class="muted">File is stored locally in this browser prototype.</small></div></div>`,"Save document",async()=>{let f=getForm(),file=$("docfile").files[0];if(!f.caseId||!f.name||!file)return toast("Select a case, enter a name and choose a file");if(file.size>30*1024*1024)return toast("File is over 30 MB for this prototype");let id=uid();let reader=new FileReader();reader.onload=()=>{files[id]={data:reader.result,mime:file.type||"application/octet-stream",filename:file.name};localStorage.setItem(FILEKEY,JSON.stringify(files));let d={id,caseId:f.caseId,name:f.name,category:f.category,date:f.date,notes:f.notes,filename:file.name,size:file.size,uploaded:new Date().toISOString(),uploader:sessionStorage.getItem(AUTHKEY)||"Admin"};data.docs.unshift(d);log("Document uploaded",d.name+" → "+caseName(d.caseId));closeModal();render();toast("Document saved")};reader.readAsDataURL(file)})}
+function openDoc(id){let f=files[id];if(!f){toast("File content unavailable on this browser");return}let blob=fetch(f.data).then(r=>r.blob());blob.then(b=>{if(viewerUrl)URL.revokeObjectURL(viewerUrl);viewerUrl=URL.createObjectURL(b);$("modal").innerHTML=`<div class="modalhead"><h2>${esc(data.docs.find(d=>d.id===id)?.name||"Document")}</h2><button class="btn" id="closeviewer">Close</button></div><iframe class="viewer" style="height:75vh;width:100%;border:0" src="${viewerUrl}"></iframe><div class="modalfoot"><a class="btn primary" download="${esc(f.filename)}" href="${viewerUrl}">Download file</a></div>`;$("modalback").classList.add("show");$("closeviewer").onclick=closeModal})}
+function downloadDoc(id){let f=files[id];if(!f)return toast("File unavailable");let a=document.createElement("a");a.href=f.data;a.download=f.filename;a.click()}
+function docRows(docs){return docs.length?`<div class="tablewrap"><table><thead><tr><th>Document</th><th>Case</th><th>Category</th><th>Date</th><th>Uploaded</th><th>Actions</th></tr></thead><tbody>${docs.map(d=>`<tr><td><strong>${esc(d.name)}</strong><br><small class="muted">${esc(d.filename)}</small></td><td>${esc(caseName(d.caseId))}</td><td><span class="pill">${esc(d.category)}</span></td><td>${esc(d.date||"—")}</td><td>${new Date(d.uploaded).toLocaleDateString()}<br><small>${esc(d.uploader)}</small></td><td><button class="btn small" data-view="${d.id}">View</button> <button class="btn small" data-down="${d.id}">Download</button></td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">No documents registered yet. Select a case and upload its first document.</div>`}
+function wireDocs(){$$(" [data-view]".trim()).forEach(b=>b.onclick=()=>openDoc(b.dataset.view));$$("[data-down]").forEach(b=>b.onclick=()=>downloadDoc(b.dataset.down))}
+function $$(sel){return document.querySelectorAll(sel)}
+function dashboard(){return head("Dashboard","Your legal files at a glance",`<button class="btn primary" id="newcase">＋ Create case</button> <button class="btn" id="uploaddash">＋ Upload document</button>`)+`<div class="cards"><div class="stat"><span class="muted">Case files</span><strong>${data.cases.length}</strong></div><div class="stat"><span class="muted">Documents</span><strong>${data.docs.length}</strong></div><div class="stat"><span class="muted">Active cases</span><strong>${data.cases.filter(c=>c.status==="Active").length}</strong></div><div class="stat"><span class="muted">Upcoming dates</span><strong>${data.dates.filter(d=>d.date>=new Date().toISOString().slice(0,10)).length}</strong></div></div><div class="panel"><h2>Quick search</h2><div class="toolbar"><input id="globalsearch" placeholder="Search case number, client, party, document name or date"><button class="btn primary" id="searchgo">Search</button></div><div id="searchresults"></div></div><div class="panel"><h2>Recently opened case files</h2>${caseCards(data.cases.slice(0,6))}</div><div class="panel"><h2>Recently uploaded documents</h2>${docRows(data.docs.slice(0,5))}</div>`}
+function caseCards(cs){return cs.length?`<div class="casegrid">${cs.map(c=>`<div class="casecard"><h3>${esc(c.number)}</h3><b>${esc(c.name)}</b><p>${esc(c.client||"No client")} · ${esc(c.court||"Court not set")}</p><p>${esc(c.status||"Active")}</p><button class="btn small" data-open-case="${c.id}">Open file</button></div>`).join("")}</div>`:`<div class="empty">No case files yet. Create your first case file.</div>`}
+function casesPage(){return head("Case Files","Create the case first, then upload documents into it.",`<button class="btn primary" id="newcase">＋ Create case file</button>`)+`<div class="panel"><div class="toolbar"><input id="caseq" placeholder="Search case number, file name, client or opposing party"><select id="casestatus"><option value="">All statuses</option><option>Active</option><option>Pending</option><option>Closed</option><option>Archived</option></select></div><div id="caseResults">${caseCards(data.cases)}</div></div>`}
+function caseDetail(id){let c=activeCase(id);if(!c)return casesPage();let docs=data.docs.filter(d=>d.caseId===id);return head(c.number+" — "+c.name,`${c.client||"Client not entered"} vs ${c.opponent||"Opposing party not entered"}`,`<button class="btn" id="editcase">Edit details</button> <button class="btn primary" id="uploadcase">＋ Upload to this case</button>`)+`<div class="panel"><div class="formgrid"><div><b>Case number</b><p>${esc(c.number)}</p><b>Court</b><p>${esc(c.court)}</p><b>Case type</b><p>${esc(c.type)}</p></div><div><b>Assigned lawyer</b><p>${esc(c.lawyer||"—")}</p><b>Date opened</b><p>${esc(c.opened)}</p><b>Status</b><p><span class="pill">${esc(c.status)}</span></p></div><div class="span2"><b>Notes</b><p>${esc(c.notes||"—")}</p></div></div></div><div class="panel"><h2>Documents in this case (${docs.length})</h2>${docRows(docs)}</div><div class="panel"><h2>Case timeline</h2>${timeline(id)}</div>`}
+function timeline(id){let items=data.docs.filter(d=>d.caseId===id).map(d=>({date:d.date||d.uploaded.slice(0,10),text:"Document: "+d.name})).concat(data.dates.filter(x=>x.caseId===id).map(x=>({date:x.date,text:x.type+" — "+x.title}))).sort((a,b)=>a.date.localeCompare(b.date));return items.length?items.map(i=>`<p>📅 <b>${esc(i.date)}</b> · ${esc(i.text)}</p>`).join(""):`<p class="muted">Events and documents will appear here.</p>`}
+function documentsPage(){return head("Documents","Search all documents across all case files.",`<button class="btn primary" id="uploaddoc">＋ Register document</button>`)+`<div class="panel"><div class="toolbar"><input id="docq" placeholder="Search document, case number, client, date or file name"><select id="doccat"><option value="">All categories</option><option>Original document</option><option>Prepared document</option><option>Correspondence</option><option>Court order / Judgment</option><option>Research</option><option>Other</option></select></div><div id="docResults">${docRows(data.docs)}</div></div>`}
+function calendarPage(){return head("Calendar & Timeline","Manually add dates and deadlines; no automatic extraction.",`<button class="btn primary" id="adddate">＋ Add date</button>`)+`<div class="panel"><h2>Upcoming / saved dates</h2>${data.dates.length?data.dates.sort((a,b)=>a.date.localeCompare(b.date)).map(d=>`<div class="fileitem"><div class="meta"><strong>${esc(d.title)} · ${esc(d.date)}</strong><small>${esc(caseName(d.caseId))} · ${esc(d.type)} ${esc(d.notes||"")}</small></div><button class="btn small danger" data-deldate="${d.id}">Delete</button></div>`).join(""):`<div class="empty">No dates added. Add a hearing, filing deadline or meeting.</div>`}</div>`}
+function addDate(){openModal("Add date / deadline",`<div class="field"><label>Case (optional)</label><select name="caseId"><option value="">General office date</option>${data.cases.map(c=>`<option value="${c.id}">${esc(c.number)} — ${esc(c.name)}</option>`).join("")}</select></div><div class="field"><label>Title *</label><input name="title" required placeholder="Hearing / filing deadline"></div><div class="field"><label>Date *</label><input name="date" type="date" required></div><div class="field"><label>Type</label><select name="type"><option>Hearing</option><option>Filing deadline</option><option>Meeting</option><option>Reminder</option><option>Other</option></select></div><div class="field"><label>Notes</label><input name="notes"></div>`,"Save date",()=>{let f=getForm();if(!f.title||!f.date)return toast("Enter title and date");data.dates.push({id:uid(),...f});log("Date added",f.title+" "+f.date);closeModal();render()})}
+function researchPage(){return head("Research Assistant","A simple research workspace. This prototype does not access legal databases or generate verified legal opinions.")+`<div class="panel"><div class="field"><label>Select a case file</label><select id="researchcase"><option value="">Choose case</option>${data.cases.map(c=>`<option value="${c.id}">${esc(c.number)} — ${esc(c.name)}</option>`).join("")}</select></div><div class="field"><label>Research question / issue</label><textarea id="researchquestion" placeholder="Describe the legal issue, facts or authority you want to investigate"></textarea></div><button class="btn primary" id="saveresearch">Save research note to case</button></div><div class="panel"><h2>Saved research notes</h2>${data.docs.filter(d=>d.category==="Research").length?docRows(data.docs.filter(d=>d.category==="Research")):`<p class="muted">Research notes can be registered as documents under a case. Future integration can connect external sources such as LesothoLII and SAFLII with citations.</p>`}</div>`}
+function foldersPage(){return head("Folders & Archive","Simple categories for keeping case material organised.")+`<div class="panel"><h2>Standard folders inside every case</h2><p>01 · Original documents — preserve source files unchanged</p><p>02 · Prepared documents — drafts, summaries and chronologies</p><p>03 · Correspondence — letters and emails</p><p>04 · Court orders & judgments</p><p>05 · Research — authorities and notes</p><p>06 · Archive — closed matters</p></div><div class="panel"><h2>Archived cases</h2>${caseCards(data.cases.filter(c=>c.status==="Archived"||c.status==="Closed"))}</div>`}
+function securityPage(){return head("Access & Activity","Prototype activity history and browser-local data.") +`<div class="note">This prototype has demo login only. It is not secure enough for confidential law-firm files. Real deployment needs server authentication, user roles, encrypted cloud storage, audit controls, backups and firm-by-firm separation.</div><div class="panel"><h2>Activity history</h2>${data.activity.length?`<div class="tablewrap"><table><thead><tr><th>Action</th><th>Details</th><th>User</th><th>Time</th></tr></thead><tbody>${data.activity.map(a=>`<tr><td>${esc(a.action)}</td><td>${esc(a.detail)}</td><td>${esc(a.by)}</td><td>${esc(a.at)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">No activity recorded yet.</div>`}</div><div class="panel"><button class="btn danger" id="exportdata">Export case register (JSON)</button> <button class="btn danger" id="clearall">Clear prototype data</button></div>`}
+function bindCommon(){ $("newcase")?.addEventListener("click",newCase);$("uploaddash")?.addEventListener("click",()=>registerDoc());$("uploaddoc")?.addEventListener("click",()=>registerDoc());$("uploadcase")?.addEventListener("click",()=>registerDoc(currentCaseId));$("editcase")?.addEventListener("click",()=>editCase(currentCaseId));
+$$("[data-open-case]").forEach(b=>b.onclick=()=>{currentCaseId=b.dataset.openCase;current="detail";render()});$$("[data-view]").forEach(b=>b.onclick=()=>openDoc(b.dataset.view));$$("[data-down]").forEach(b=>b.onclick=()=>downloadDoc(b.dataset.down));
+$("globalsearch")?.addEventListener("keydown",e=>{if(e.key==="Enter")doSearch()});$("searchgo") && ($("searchgo").onclick=doSearch);
+$("caseq")?.addEventListener("input",filterCases);$("casestatus")?.addEventListener("change",filterCases);$("docq")?.addEventListener("input",filterDocs);$("doccat")?.addEventListener("change",filterDocs);
+$("adddate") && ($("adddate").onclick=addDate);$$("[data-deldate]").forEach(b=>b.onclick=()=>{data.dates=data.dates.filter(d=>d.id!==b.dataset.deldate);persist();render()});
+$("saveresearch") && ($("saveresearch").onclick=()=>{let id=$("researchcase").value,q=$("researchquestion").value.trim();if(!id||!q)return toast("Choose a case and enter a research question");data.docs.unshift({id:uid(),caseId:id,name:"Research note: "+q.slice(0,60),category:"Research",date:new Date().toISOString().slice(0,10),notes:q,filename:"Research note (text)",size:0,uploaded:new Date().toISOString(),uploader:"Admin",text:q});log("Research note saved",q);render();toast("Research note saved under case")});
+$("exportdata") && ($("exportdata").onclick=()=>{let blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="TEKGo-register-backup.json";a.click()});
+$("clearall") && ($("clearall").onclick=()=>{if(confirm("Delete all prototype case and document records?")){localStorage.removeItem(DBKEY);localStorage.removeItem(FILEKEY);load();render()}});
+}
+let currentCaseId=null;
+function filterCases(){let q=$("caseq").value.toLowerCase(),st=$("casestatus").value;let cs=data.cases.filter(c=>(c.number+" "+c.name+" "+c.client+" "+c.opponent).toLowerCase().includes(q)&&(!st||c.status===st));$("caseResults").innerHTML=caseCards(cs);$$("[data-open-case]").forEach(b=>b.onclick=()=>{currentCaseId=b.dataset.openCase;current="detail";render()})}
+function filterDocs(){let q=$("docq").value.toLowerCase(),cat=$("doccat").value;let ds=data.docs.filter(d=>(d.name+" "+d.filename+" "+d.date+" "+caseName(d.caseId)+" "+(d.notes||"")).toLowerCase().includes(q)&&(!cat||d.category===cat));$("docResults").innerHTML=docRows(ds);$$("[data-view]").forEach(b=>b.onclick=()=>openDoc(b.dataset.view));$$("[data-down]").forEach(b=>b.onclick=()=>downloadDoc(b.dataset.down))}
+function doSearch(){let q=$("globalsearch").value.toLowerCase();let cs=data.cases.filter(c=>(c.number+" "+c.name+" "+c.client+" "+c.opponent+" "+c.court).toLowerCase().includes(q)),ds=data.docs.filter(d=>(d.name+" "+d.filename+" "+d.date+" "+caseName(d.caseId)).toLowerCase().includes(q));$("searchresults").innerHTML=`<h3>Cases (${cs.length})</h3>${caseCards(cs)}<h3 style="margin-top:16px">Documents (${ds.length})</h3>${docRows(ds)}`;$$("[data-open-case]").forEach(b=>b.onclick=()=>{currentCaseId=b.dataset.openCase;current="detail";render()});$$("[data-view]").forEach(b=>b.onclick=()=>openDoc(b.dataset.view));$$("[data-down]").forEach(b=>b.onclick=()=>downloadDoc(b.dataset.down))}
+function render(){renderNav();let p=current==="detail"?caseDetail(currentCaseId):({dashboard,cases:casesPage,documents:documentsPage,calendar:calendarPage,research:researchPage,folders:foldersPage,security:securityPage}[current]||dashboard)();$("main").innerHTML=p;bindCommon()}
+load();if(sessionStorage.getItem(AUTHKEY))showApp();else showLogin();
+</script></body></html>

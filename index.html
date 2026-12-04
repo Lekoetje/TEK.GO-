@@ -145,7 +145,7 @@ function toast(s){let t=document.createElement("div");t.className="toast";t.text
 function uid(){return "TG-"+Date.now().toString(36).toUpperCase()+"-"+Math.random().toString(36).slice(2,6).toUpperCase()}
 function activeCase(id){return data.cases.find(c=>c.id===id)}
 function caseName(id){let c=activeCase(id);return c?c.number+" · "+c.name:"Unknown case"}
-function showLogin(){$("app").classList.add("hidden");$("loginview").classList.remove("hidden")}
+function showLogin(){$("app").classList.add("hidden");$("loginview").classList.remove("hidden");openLogin()}
 async function showApp(){try{const {data:{user}}=await sb.auth.getUser();if(!user)throw new Error("Please sign in again.");const {data:member,error}=await sb.from("firm_members").select("role,active").eq("user_id",user.id).maybeSingle();if(error)throw error;if(!member?.active)throw new Error("Your account is not an active member of this firm.");sessionStorage.setItem(AUTHKEY,user.email||"Member");$("loginview").classList.add("hidden");$("app").classList.remove("hidden");$("who").textContent=(user.email||"Member")+" · "+member.role;await loadCloud();render()}catch(e){toast(e.message||"Could not load your case files.");await sb.auth.signOut();showLogin()}}
 function authPanel(name){["signinpanel","resetrequestpanel","newpasswordpanel","signuppanel"].forEach(id=>$(id).classList.toggle("hidden",id!==name));$("authmessage").classList.toggle("hidden",name==="newpasswordpanel");}
 function authRedirect(){return window.location.origin+window.location.pathname}
@@ -212,7 +212,33 @@ function doSearch(){let q=$("globalsearch").value.toLowerCase();let cs=data.case
 async function deleteDocument(id){const doc=data.docs.find(d=>d.id===id);if(!doc)return; if(!confirm('Permanently delete "'+doc.name+'"? This cannot be undone.'))return;try{const {data:row,error:readError}=await sb.from("case_documents").select("storage_path").eq("id",id).single();if(readError)throw readError;if(row.storage_path){const {error:storageError}=await sb.storage.from("case-files").remove([row.storage_path]);if(storageError)throw storageError;}const {error}=await sb.from("case_documents").delete().eq("id",id);if(error)throw error;data.docs=data.docs.filter(d=>d.id!==id);log("Document deleted",doc.filename+" — "+caseName(doc.caseId));render();toast("Document deleted.");}catch(e){toast("Delete failed: "+(e.message||"Please try again."));}}
 async function deleteCase(id){const c=activeCase(id);if(!c)return;const attached=data.docs.filter(d=>d.caseId===id);if(!confirm('Permanently delete case '+c.number+' and all '+attached.length+' attached document(s)? This cannot be undone.'))return;try{const {data:rows,error:readError}=await sb.from("case_documents").select("storage_path").eq("case_id",id);if(readError)throw readError;const paths=(rows||[]).map(r=>r.storage_path).filter(Boolean);for(let i=0;i<paths.length;i+=1000){const {error}=await sb.storage.from("case-files").remove(paths.slice(i,i+1000));if(error)throw error;}const {error}=await sb.from("matter_cases").delete().eq("id",id);if(error)throw error;data.cases=data.cases.filter(x=>x.id!==id);data.docs=data.docs.filter(x=>x.caseId!==id);data.dates=data.dates.filter(x=>x.caseId!==id);log("Case deleted",c.number+" — "+c.name+" ("+attached.length+" documents)");current="cases";currentCaseId=null;render();toast("Case and its documents deleted.");}catch(e){toast("Case deletion failed: "+(e.message||"Please try again."));}}
 function render(){renderNav();let p=current==="detail"?caseDetail(currentCaseId):({dashboard,cases:casesPage,documents:documentsPage,calendar:calendarPage,research:researchPage,folders:foldersPage,security:securityPage}[current]||dashboard)();$("main").innerHTML=p;$("main").onclick=e=>{const doc=e.target.closest("[data-delete-doc]"),cas=e.target.closest("[data-delete-case]");if(doc)deleteDocument(doc.dataset.deleteDoc);if(cas)deleteCase(cas.dataset.deleteCase)};bindCommon()}
+
+/* Accessible show/hide controls for every password field. */
+document.querySelectorAll('#loginview input[type="password"]').forEach((input)=>{
+  const wrap=input.parentElement;
+  if(!wrap || wrap.querySelector('.password-toggle')) return;
+  wrap.style.position='relative';
+  input.style.paddingRight='48px';
+  const toggle=document.createElement('button');
+  toggle.type='button';
+  toggle.className='password-toggle';
+  toggle.setAttribute('aria-label','Show password');
+  toggle.setAttribute('aria-pressed','false');
+  toggle.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+  toggle.style.cssText='position:absolute;right:9px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;background:transparent;color:#71869b;display:grid;place-items:center;cursor:pointer;padding:5px';
+  toggle.querySelector('svg').style.cssText='width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round';
+  toggle.addEventListener('click',()=>{
+    const visible=input.type==='password';
+    input.type=visible?'text':'password';
+    toggle.setAttribute('aria-label',visible?'Hide password':'Show password');
+    toggle.setAttribute('aria-pressed',String(visible));
+    toggle.style.color=visible?'#087fdb':'#71869b';
+    input.focus();
+  });
+  wrap.appendChild(toggle);
+});
+
 load();
-sb.auth.onAuthStateChange((event)=>{if(event==="PASSWORD_RECOVERY"){showLogin();authPanel("newpasswordpanel");$("authheading").textContent="Choose a new password";$("authintro").textContent="Your password reset link is verified."; }});
+sb.auth.onAuthStateChange((event)=>{if(event==="PASSWORD_RECOVERY"){showLogin();openLogin();authPanel("newpasswordpanel");$("authheading").textContent="Choose a new password";$("authintro").textContent="Your password reset link is verified. Enter and confirm your new password below."; }});
 sb.auth.getSession().then(({data:{session}})=>{if(session)showApp();else showLogin()}).catch(()=>showLogin());
 </script></body></html>

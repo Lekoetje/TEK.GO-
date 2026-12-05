@@ -13,7 +13,7 @@ TEK.Go is the digital case-management workspace for TEK Legal Chambers. The web 
 ## Technology
 
 - Frontend: HTML, CSS and JavaScript.
-- Hosting: Netlify (connected to the GitHub `main` branch).
+- Hosting and deployment: Cloudflare Workers.
 - Authentication, database and private file storage: Supabase.
 - The Supabase browser configuration uses a publishable key. Never put a Supabase secret or `service_role` key in this repository.
 
@@ -22,7 +22,7 @@ TEK.Go is the digital case-management workspace for TEK Legal Chambers. The web 
 - Calendar reminder preferences can be saved, but automatic reminder emails are not yet being delivered. A scheduled server-side job and configured email sender are still required.
 - Research Assistant currently provides a place to enter a research question and display a note during the active session. It does not yet perform online legal research or AI analysis, and research notes are not yet saved as persistent Supabase records.
 - No OCR is enabled. Document details are entered and reviewed by users.
-- Activity history in the current interface is browser-local, not a complete server-side audit log.
+- Activity history is stored in the Supabase activity log for selected actions; it is not a complete tamper-proof audit trail.
 
 ## Security and operational readiness
 
@@ -42,4 +42,4 @@ The Supabase JavaScript client is loaded from jsDelivr at the version referenced
 
 ## Publish
 
-Netlify can deploy the site from the GitHub `main` branch. Ensure the Supabase Auth site URL and redirect URLs match the deployed domain.
+Deploy the application through the Cloudflare Workers project. Ensure the Supabase Auth site URL and redirect URLs match the production Cloudflare domain.

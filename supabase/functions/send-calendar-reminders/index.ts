@@ -53,7 +53,7 @@ Deno.serve(async (req: Request) => {
         const events = await eventResponse.json();
         const event = events[0];
         if (!event) {
-          await updateReminder(id, { status: "failed", last_error: "Linked event no longer exists." });
+          await updateReminder(id, { status: "failed", claimed_at: null, last_error: "Linked event no longer exists." });
           failed++;
           continue;
         }
@@ -85,11 +85,12 @@ Deno.serve(async (req: Request) => {
           }),
         });
         if (!emailResponse.ok) throw new Error(`Resend error: ${await emailResponse.text()}`);
-        await updateReminder(id, { status: "sent", sent_at: new Date().toISOString(), last_error: null });
+        await updateReminder(id, { status: "sent", sent_at: new Date().toISOString(), claimed_at: null, last_error: null });
         sent++;
       } catch (error) {
         await updateReminder(id, {
           status: "failed",
+          claimed_at: null,
           last_error: String(error instanceof Error ? error.message : error).slice(0, 1500),
         });
         failed++;

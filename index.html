@@ -102,6 +102,76 @@ body:has(#app:not(.hidden)) .modal .btn{background:#102e47;border-color:#285675;
 body:has(#app:not(.hidden)) .toast{background:#0b2941;border:1px solid #2375a2;color:#e9f7ff}
 @media(max-width:850px){body:has(#app:not(.hidden)) #app aside{background:#071725;border-bottom:1px solid #163650}}
 
+
+/* Responsive layout and alignment refinements — signed-in workspace only */
+body:has(#app:not(.hidden)){overflow-x:hidden}
+body:has(#app:not(.hidden)) #app{width:100%;min-width:0;min-height:calc(100vh - 68px);grid-template-columns:clamp(190px,18vw,250px) minmax(0,1fr);align-items:stretch;overflow:hidden}
+body:has(#app:not(.hidden)) #app aside{min-width:0;width:100%;padding:18px 12px;position:relative}
+body:has(#app:not(.hidden)) #app .nav{width:100%;min-width:0;gap:6px}
+body:has(#app:not(.hidden)) #app .nav button{width:100%;min-width:0;text-align:left;white-space:normal;overflow-wrap:anywhere;border-radius:4px}
+body:has(#app:not(.hidden)) #app main{width:100%;min-width:0;max-width:none;padding:clamp(16px,2.4vw,32px);overflow-x:hidden}
+body:has(#app:not(.hidden)) #app .pagehead{align-items:flex-start;flex-wrap:wrap;min-width:0}
+body:has(#app:not(.hidden)) #app .pagehead>div{min-width:0;flex:1 1 260px}
+body:has(#app:not(.hidden)) #app .pagehead h1{overflow-wrap:anywhere}
+body:has(#app:not(.hidden)) #app .pagehead>button,body:has(#app:not(.hidden)) #app .pagehead .btn{max-width:100%;white-space:normal}
+body:has(#app:not(.hidden)) #app .cards{grid-template-columns:repeat(4,minmax(0,1fr))}
+body:has(#app:not(.hidden)) #app .stat,body:has(#app:not(.hidden)) #app .panel,body:has(#app:not(.hidden)) #app .casecard{min-width:0;border-radius:5px}
+body:has(#app:not(.hidden)) #app .toolbar{align-items:stretch;min-width:0}
+body:has(#app:not(.hidden)) #app .toolbar input{min-width:0;width:auto}
+body:has(#app:not(.hidden)) #app .tablewrap{width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+body:has(#app:not(.hidden)) #app table{width:100%;min-width:680px}
+body:has(#app:not(.hidden)) #app .casegrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));min-width:0}
+body:has(#app:not(.hidden)) #app .casecard{overflow-wrap:anywhere}
+body:has(#app:not(.hidden)) #app .fileitem{min-width:0;flex-wrap:wrap;border-radius:5px}
+body:has(#app:not(.hidden)) #app .fileitem .meta{min-width:0;overflow-wrap:anywhere}
+body:has(#app:not(.hidden)) #app .fileitem .btn{flex:0 0 auto}
+body:has(#app:not(.hidden)) .modalback{overflow-y:auto;align-items:flex-start}
+body:has(#app:not(.hidden)) .modal{width:min(680px,100%);max-height:calc(100dvh - 30px);margin:auto;overflow:auto;border-radius:5px}
+body:has(#app:not(.hidden)) .formgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+body:has(#app:not(.hidden)) .formgrid>*{min-width:0}
+body:has(#app:not(.hidden)) .formgrid .span2{grid-column:1/-1}
+body:has(#app:not(.hidden)) #app input,body:has(#app:not(.hidden)) #app select,body:has(#app:not(.hidden)) #app textarea{max-width:100%;min-width:0}
+body:has(#app:not(.hidden)) #app .btn{border-radius:4px}
+@media(max-width:1050px){
+ body:has(#app:not(.hidden)) #app{grid-template-columns:190px minmax(0,1fr)}
+ body:has(#app:not(.hidden)) #app .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px){
+ body:has(#app:not(.hidden)) #app{display:flex;flex-direction:column;min-height:calc(100vh - 68px);overflow:visible}
+ body:has(#app:not(.hidden)) #app aside{width:100%;padding:8px 12px;border-right:0;border-bottom:1px solid #163650}
+ body:has(#app:not(.hidden)) #app .nav{display:flex;flex-direction:row;overflow-x:auto;overflow-y:hidden;gap:6px;padding-bottom:2px;scrollbar-width:thin}
+ body:has(#app:not(.hidden)) #app .nav button{width:auto;flex:0 0 auto;white-space:nowrap;padding:10px 12px}
+ body:has(#app:not(.hidden)) #app main{padding:16px}
+ body:has(#app:not(.hidden)) #app .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ body:has(#app:not(.hidden)) #app .pagehead{gap:12px}
+ body:has(#app:not(.hidden)) #app .toolbar{flex-wrap:wrap}
+ body:has(#app:not(.hidden)) #app .toolbar input{flex:1 1 100%;width:100%}
+ body:has(#app:not(.hidden)) #app .toolbar select{flex:1 1 160px}
+ body:has(#app:not(.hidden)) #app .casegrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
+}
+@media(max-width:480px){
+ body:has(#app:not(.hidden)) .top{height:60px;padding:0 12px}
+ body:has(#app:not(.hidden)) #app{min-height:calc(100vh - 60px)}
+ body:has(#app:not(.hidden)) #app main{padding:12px}
+ body:has(#app:not(.hidden)) #app .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ body:has(#app:not(.hidden)) #app .stat{padding:12px}
+ body:has(#app:not(.hidden)) #app .stat strong{font-size:23px}
+ body:has(#app:not(.hidden)) #app .panel{padding:13px}
+ body:has(#app:not(.hidden)) #app .pagehead{display:flex;flex-direction:column;align-items:stretch}
+ body:has(#app:not(.hidden)) #app .pagehead>div{flex:auto}
+ body:has(#app:not(.hidden)) #app .pagehead .btn{margin:3px 4px 0 0}
+ body:has(#app:not(.hidden)) #app .formgrid{grid-template-columns:minmax(0,1fr)}
+ body:has(#app:not(.hidden)) #app .formgrid .span2{grid-column:auto}
+ body:has(#app:not(.hidden)) .modalback{padding:8px}
+ body:has(#app:not(.hidden)) .modal{max-height:calc(100dvh - 16px);padding:15px}
+ body:has(#app:not(.hidden)) .modal .modalfoot{flex-wrap:wrap}
+ body:has(#app:not(.hidden)) .modal .modalfoot>*{flex:1 1 auto}
+}
+@media(max-width:340px){
+ body:has(#app:not(.hidden)) #app .cards{grid-template-columns:minmax(0,1fr)}
+ body:has(#app:not(.hidden)) #app .nav button{font-size:12px;padding:9px}
+}
+
 </style></head>
 <body>
 <header class="top"><div class="brand">TEK<span>.Go</span></div><div class="topright"><span id="who" class="muted" style="color:#c8d8f5"></span><button class="btn small" id="logout">Sign out</button></div></header>

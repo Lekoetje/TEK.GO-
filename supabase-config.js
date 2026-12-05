@@ -1,4 +1,5 @@
 // Public browser configuration. Never put a Supabase secret/service_role key here.
+window.$$$ = (selector) => document.querySelectorAll(selector);
 (() => {
   const { createClient } = window.supabase || {};
   if (!createClient) { window.tekGoSupabaseError = "Supabase could not be loaded. Refresh the page and try again."; return; }

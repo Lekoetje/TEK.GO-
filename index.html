@@ -175,6 +175,35 @@ body:has(#app:not(.hidden)) #app .btn{border-radius:4px}
 
 @media(max-width:600px){.modalback{align-items:flex-end;padding:8px}.modal{width:100%;max-height:calc(100dvh - 16px);padding:16px;border-radius:7px}.modalhead{margin-bottom:14px}.modalfoot{display:grid;grid-template-columns:1fr 1fr}.modalfoot>*{width:100%;min-width:0}.modal .viewer{height:68dvh!important}}
 @media(max-width:360px){.modalfoot{grid-template-columns:1fr}.modal{padding:13px}.modalhead h2{font-size:17px}}
+
+/* TEK.Go themed selection menus */
+body:has(#app:not(.hidden)) select,
+body:has(#app:not(.hidden)) .modal select{
+  color-scheme:dark;
+  appearance:auto;
+  background-color:#081a2a;
+  color:#e5f3ff;
+  border:1px solid #285675;
+  border-radius:7px;
+  accent-color:#087ff0;
+}
+body:has(#app:not(.hidden)) select:focus,
+body:has(#app:not(.hidden)) .modal select:focus{
+  outline:0;
+  border-color:#16a5ff;
+  box-shadow:0 0 0 3px rgba(22,165,255,.18);
+}
+body:has(#app:not(.hidden)) select option,
+body:has(#app:not(.hidden)) .modal select option{
+  background:#0b2035;
+  color:#e5f3ff;
+}
+body:has(#app:not(.hidden)) select option:checked,
+body:has(#app:not(.hidden)) .modal select option:checked{
+  background:#075b9e;
+  color:#fff;
+}
+
 </style></head>
 <body>
 <header class="top"><div class="brand">TEK<span>.Go</span></div><div class="topright"><span id="who" class="muted" style="color:#c8d8f5"></span><button class="btn small" id="logout">Sign out</button></div></header>

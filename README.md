@@ -2,6 +2,14 @@
 
 TEK.Go is the digital case-management workspace for TEK Legal Chambers. The web application is a static frontend connected to Supabase for authentication, case records, document metadata, private file storage and shared calendar entries.
 
+## Multi-firm tenancy
+
+The database now supports separate firm workspaces in one TEK.Go deployment. Each firm's members, cases, document metadata, calendar entries, activity records and private storage paths are scoped to that firm by database row-level security.
+
+The initial tenant is TEK Legal Chambers. New staff must register using that firm's invitation code; the firm's admin can view the code and approve only accounts registered to that firm. New registrations without a valid firm code are not attached to a workspace.
+
+A new customer firm can be provisioned as a separate row in `public.firm_accounts`, then its first administrator is assigned a membership in `public.firm_members`. The same deployment can then host separate firms without sharing case data. The current membership model assigns one firm per login account.
+
 ## Main functions
 
 - Sign in with an authorised firm account.

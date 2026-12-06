@@ -176,32 +176,41 @@ body:has(#app:not(.hidden)) #app .btn{border-radius:4px}
 @media(max-width:600px){.modalback{align-items:flex-end;padding:8px}.modal{width:100%;max-height:calc(100dvh - 16px);padding:16px;border-radius:7px}.modalhead{margin-bottom:14px}.modalfoot{display:grid;grid-template-columns:1fr 1fr}.modalfoot>*{width:100%;min-width:0}.modal .viewer{height:68dvh!important}}
 @media(max-width:360px){.modalfoot{grid-template-columns:1fr}.modal{padding:13px}.modalhead h2{font-size:17px}}
 
-/* TEK.Go themed selection menus */
+/* TEK.Go themed selection menus — fields and option lists */
 body:has(#app:not(.hidden)) select,
 body:has(#app:not(.hidden)) .modal select{
-  color-scheme:dark;
-  appearance:auto;
-  background-color:#081a2a;
-  color:#e5f3ff;
-  border:1px solid #285675;
-  border-radius:7px;
+  color-scheme:dark !important;
+  -webkit-appearance:none !important;
+  appearance:none !important;
+  background-color:#081a2a !important;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235bcaff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-repeat:no-repeat !important;
+  background-position:right 12px center !important;
+  background-size:14px !important;
+  color:#e5f3ff !important;
+  border:1px solid #285675 !important;
+  border-radius:7px !important;
+  padding-right:36px !important;
   accent-color:#087ff0;
 }
 body:has(#app:not(.hidden)) select:focus,
 body:has(#app:not(.hidden)) .modal select:focus{
   outline:0;
-  border-color:#16a5ff;
+  border-color:#16a5ff !important;
   box-shadow:0 0 0 3px rgba(22,165,255,.18);
 }
 body:has(#app:not(.hidden)) select option,
 body:has(#app:not(.hidden)) .modal select option{
-  background:#0b2035;
-  color:#e5f3ff;
+  background-color:#0b2035 !important;
+  color:#e5f3ff !important;
 }
 body:has(#app:not(.hidden)) select option:checked,
 body:has(#app:not(.hidden)) .modal select option:checked{
-  background:#075b9e;
-  color:#fff;
+  background-color:#075b9e !important;
+  color:#fff !important;
+}
+body:has(#app:not(.hidden)) select option:disabled{
+  color:#718da7 !important;
 }
 
 </style></head>

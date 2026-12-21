@@ -285,7 +285,7 @@ loginOverlay?.addEventListener("click",e=>{if(e.target===loginOverlay)closeLogin
 
 const $=id=>document.getElementById(id);
 const DBKEY="tekgo_v2_data", FILEKEY="tekgo_v2_files", AUTHKEY="tekgo_v2_auth";
-let currentUserEmail="",currentUserId="",currentUserRole="",currentUserFirmId="",legacyDatesToMigrate=[],current="dashboard",data,files={},viewerUrl=null,calendarChannel=null;
+let currentUserEmail="",currentUserId="",currentUserRole="",currentUserFirmId="",currentIsPlatformOwner=false,ownerFirmRows=[],legacyDatesToMigrate=[],current="dashboard",data,files={},viewerUrl=null,calendarChannel=null;
 const navs=[["dashboard","Dashboard"],["cases","Case Files"],["documents","Documents"],["calendar","Calendar"],["research","Research Assistant"],["backups","Backups"],["security","Access & Members"]];
 function blank(){return {cases:[],docs:[],dates:[],activity:[]}}
 function load(){try{const saved=JSON.parse(localStorage.getItem(DBKEY))||{};if((saved.cases?.length||saved.docs?.length)&&!localStorage.getItem("tekgo_v2_legacy_backup"))localStorage.setItem("tekgo_v2_legacy_backup",JSON.stringify({cases:saved.cases||[],docs:saved.docs||[],files:JSON.parse(localStorage.getItem(FILEKEY)||"{}")}));legacyDatesToMigrate=Array.isArray(saved.dates)?saved.dates:[];data={...blank(),dates:[]}}catch{data=blank();legacyDatesToMigrate=[]}files={}}
@@ -302,7 +302,7 @@ function activeCase(id){return data.cases.find(c=>c.id===id)}
 function caseName(id){let c=activeCase(id);return c?c.number+" · "+c.name:"Unknown case"}
 function showLogin(){$("app").classList.add("hidden");$("loginview").classList.remove("hidden");openLogin()}
 function startCalendarRealtime(){if(calendarChannel)sb.removeChannel(calendarChannel);calendarChannel=sb.channel("tekgo-calendar-live").on("postgres_changes",{event:"*",schema:"public",table:"calendar_events"},async()=>{try{await loadCloud();if(current==="calendar")render()}catch(e){console.warn("Calendar realtime refresh failed",e)}}).subscribe();}
-async function showApp(){const {data:{user},error:userError}=await sb.auth.getUser();if(userError||!user){await sb.auth.signOut();showLogin();toast(userError?.message||"Please sign in again.");return}const {data:member,error:memberError}=await sb.from("firm_members").select("role,active,firm_id").eq("user_id",user.id).maybeSingle();if(memberError||!member?.active){await sb.auth.signOut();showLogin();toast(memberError?.message||"Your account is not an active member of this firm.");return}sessionStorage.setItem(AUTHKEY,user.email||"Member");if(new URLSearchParams(location.search).get("dropbox")==="connected"){current="backups";history.replaceState(null,"",location.pathname);window.__tekDropboxConnected=true;}currentUserEmail=user.email||"";currentUserId=user.id;currentUserRole=member.role;currentUserFirmId=member.firm_id;$("loginview").classList.add("hidden");$("app").classList.remove("hidden");$("who").textContent=(user.email||"Member")+" · "+member.role;try{await log("Signed in","Workspace access granted");await loadCloud();render();if(window.__tekDropboxConnected){window.__tekDropboxConnected=false;toast("Dropbox connected to this firm.");}startCalendarRealtime()}catch(e){render();toast("Signed in, but workspace data could not load: "+(e.message||"Check your connection and refresh."))}}
+async function showApp(){const {data:{user},error:userError}=await sb.auth.getUser();if(userError||!user){await sb.auth.signOut();showLogin();toast(userError?.message||"Please sign in again.");return}const {data:member,error:memberError}=await sb.from("firm_members").select("role,active,firm_id").eq("user_id",user.id).maybeSingle();if(memberError||!member?.active){await sb.auth.signOut();showLogin();toast(memberError?.message||"Your account is not an active member of this firm.");return}sessionStorage.setItem(AUTHKEY,user.email||"Member");if(new URLSearchParams(location.search).get("dropbox")==="connected"){current="backups";history.replaceState(null,"",location.pathname);window.__tekDropboxConnected=true;}currentUserEmail=user.email||"";currentUserId=user.id;currentUserRole=member.role;currentUserFirmId=member.firm_id;$("loginview").classList.add("hidden");$("app").classList.remove("hidden");$("who").textContent=(user.email||"Member")+" · "+member.role;try{await log("Signed in","Workspace access granted");await loadCloud();const ownerResult=await sb.rpc("owner_list_firms");if(!ownerResult.error){await renderOwnerDashboard(ownerResult.data||[]);return;}currentIsPlatformOwner=false;render();if(window.__tekDropboxConnected){window.__tekDropboxConnected=false;toast("Dropbox connected to this firm.");}startCalendarRealtime()}catch(e){render();toast("Signed in, but workspace data could not load: "+(e.message||"Check your connection and refresh."))}}
 function authPanel(name){["signinpanel","resetrequestpanel","newpasswordpanel","signuppanel"].forEach(id=>$(id).classList.toggle("hidden",id!==name));$("authmessage").classList.toggle("hidden",name==="newpasswordpanel");}
 function authRedirect(){return window.location.origin+window.location.pathname}
 function passwordRecoveryRedirect(){return authRedirect()+"?recovery=1"}
@@ -316,7 +316,7 @@ $("loginbtn").onclick=async()=>{const email=$("loginuser").value.trim(),password
 $("sendreset").onclick=async()=>{const email=$("resetemail").value.trim();if(!email)return toast("Enter your work email.");$("sendreset").disabled=true;try{const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:passwordRecoveryRedirect()});if(error)throw error;toast("If the account exists, a password-reset email has been sent.");}catch(e){toast(e.message||"Could not send reset email.")}finally{$("sendreset").disabled=false}};
 $("savepassword").onclick=async()=>{const p=$("newpassword").value,confirm=$("confirmpassword").value;if(p.length<8)return toast("Use at least 8 characters.");if(p!==confirm)return toast("The passwords do not match.");$("savepassword").disabled=true;try{const {error}=await sb.auth.updateUser({password:p});if(error)throw error;await sb.auth.signOut();$("newpassword").value=$("confirmpassword").value="";history.replaceState(null,"",authRedirect());passwordRecoveryMode=false;authPanel("signinpanel");$("authheading").textContent="Password updated";$("authintro").textContent="You can now sign in with your new password.";toast("Password changed successfully. Please sign in.");}catch(e){toast(e.message||"Could not update password.")}finally{$("savepassword").disabled=false}};
 $("signupbtn").onclick=async()=>{const name=$("signupname").value.trim(),email=$("signupemail").value.trim(),firmCode=$("signupfirmcode").value.trim(),password=$("signuppassword").value;if(!name||!email||!firmCode||password.length<8)return toast("Enter your name, work email, firm access code and a password of at least 8 characters.");$("signupbtn").disabled=true;try{const {data:result,error}=await sb.auth.signUp({email,password,options:{data:{full_name:name,firm_code:firmCode},emailRedirectTo:authRedirect()}});if(error)throw error;if(result.user&&Array.isArray(result.user.identities)&&result.user.identities.length===0)throw new Error("This email already has a TEK.Go account. Sign in, or ask the administrator to restore its workspace access. Do not register it again.");if(result.session)await sb.auth.signOut();authPanel("signinpanel");$("authheading").textContent="Registration received";$("authintro").textContent="Check your email if verification is requested. Your account will need admin approval before accessing case files.";toast("Account request submitted. Admin approval is still required.");}catch(e){toast(e.message||"Registration failed.")}finally{$("signupbtn").disabled=false}};
-$("logout").onclick=async()=>{await log("Signed out","User signed out");if(calendarChannel){await sb.removeChannel(calendarChannel);calendarChannel=null}await sb.auth.signOut();sessionStorage.removeItem(AUTHKEY);showLogin()}
+$("logout").onclick=async()=>{await log("Signed out","User signed out");if(calendarChannel){await sb.removeChannel(calendarChannel);calendarChannel=null}await sb.auth.signOut();currentIsPlatformOwner=false;ownerFirmRows=[];sessionStorage.removeItem(AUTHKEY);showLogin()}
 function renderNav(){const visibleNavs=navs.filter(n=>n[0]!=="security"||currentUserRole==="admin");if(current==="security"&&currentUserRole!=="admin")current="dashboard";$("nav").innerHTML=visibleNavs.map(n=>`<button class="${current===n[0]?"active":""}" data-page="${n[0]}">${n[1]}</button>`).join("");$("nav").querySelectorAll("button").forEach(b=>b.onclick=()=>{current=b.dataset.page;render()})}
 function head(title,sub,action=""){return `<div class="pagehead"><div><h1>${title}</h1><div class="muted">${sub||""}</div></div>${action}</div>`}
 function caseForm(c={}){return `<div class="formgrid">
@@ -420,6 +420,66 @@ async function saveMemberAccess(email,role,active){
  if(error){toast(error.message||"Could not update member access.");return}
  await log("Member access updated",email+" · "+role+" · "+(active?"active":"inactive"));
  await loadAdminMembers();await loadActivity();render();toast("Member access updated.");
+}
+
+
+async function renderOwnerDashboard(rows){
+ currentIsPlatformOwner=true;ownerFirmRows=rows||[];
+ $("who").textContent=(currentUserEmail||"Owner")+" · Platform Owner";
+ $("nav").innerHTML='<button class="active" type="button">Owner Dashboard</button>';
+ const active=ownerFirmRows.filter(f=>f.status==="active").length;
+ const suspended=ownerFirmRows.length-active;
+ const members=ownerFirmRows.reduce((n,f)=>n+Number(f.member_count||0),0);
+ const cases=ownerFirmRows.reduce((n,f)=>n+Number(f.case_count||0),0);
+ $("main").innerHTML=`
+ ${head("TEK.Go Owner Dashboard","Central management for all subscribed law firms")}
+ <div class="cards">
+  <div class="stat"><span class="muted">Total firms</span><strong>${ownerFirmRows.length}</strong></div>
+  <div class="stat"><span class="muted">Active firms</span><strong>${active}</strong></div>
+  <div class="stat"><span class="muted">Suspended firms</span><strong>${suspended}</strong></div>
+  <div class="stat"><span class="muted">Firm members</span><strong>${members}</strong></div>
+ </div>
+ <div class="panel">
+  <div class="toolbar" style="justify-content:space-between;align-items:center"><h2>Register a firm</h2><span class="muted">A unique access code is generated automatically.</span></div>
+  <form id="ownerCreateForm" class="toolbar"><input id="ownerFirmName" required minlength="2" maxlength="120" placeholder="Law firm name"><button class="btn primary" type="submit">Create firm</button></form>
+ </div>
+ <div class="panel">
+  <div class="toolbar" style="justify-content:space-between;align-items:center"><h2>All firms</h2><button class="btn small" id="ownerRefresh">Refresh</button></div>
+  ${ownerFirmRows.length?`<div class="tablewrap"><table><thead><tr><th>Firm</th><th>Status</th><th>Members</th><th>Cases</th><th>Documents</th><th>Access code</th><th>Management</th></tr></thead><tbody>
+  ${ownerFirmRows.map(f=>`<tr><td><strong>${esc(f.name)}</strong><div class="muted">${esc(f.slug)}</div></td><td><span class="pill ${f.status==="active"?"green":"orange"}">${esc(f.status)}</span></td><td>${Number(f.member_count||0)}</td><td>${Number(f.case_count||0)}</td><td>${Number(f.document_count||0)}</td><td><code>${esc(f.join_code)}</code></td><td><button class="btn small" data-owner-status="${esc(f.id)}" data-next-status="${f.status==="active"?"suspended":"active"}">${f.status==="active"?"Suspend":"Activate"}</button> <button class="btn small" data-owner-rotate="${esc(f.id)}">Reset code</button></td></tr>`).join("")}
+  </tbody></table></div>`:'<div class="empty">No firms registered yet.</div>'}
+ </div>
+ <div class="panel"><h2>Platform overview</h2><p class="muted">Across all firms: ${cases} case files and ${ownerFirmRows.reduce((n,f)=>n+Number(f.document_count||0),0)} documents. Firm records remain separated from one another.</p></div>`;
+ $("ownerCreateForm").onsubmit=ownerCreateFirm;
+ $("ownerRefresh").onclick=loadOwnerDashboard;
+ $("main").querySelectorAll("[data-owner-status]").forEach(b=>b.onclick=()=>ownerSetStatus(b.dataset.ownerStatus,b.dataset.nextStatus));
+ $("main").querySelectorAll("[data-owner-rotate]").forEach(b=>b.onclick=()=>ownerRotateCode(b.dataset.ownerRotate));
+}
+async function loadOwnerDashboard(){
+ const {data,error}=await sb.rpc("owner_list_firms");
+ if(error){toast("Could not load owner dashboard: "+error.message);return}
+ await renderOwnerDashboard(data);
+}
+async function ownerCreateFirm(e){
+ e.preventDefault();const input=$("ownerFirmName"),name=input.value.trim();if(!name)return;
+ const b=e.submitter;b.disabled=true;
+ try{const {data,error}=await sb.rpc("owner_create_firm",{p_name:name});if(error)throw error;
+  const firm=data?.[0];if(!firm)throw new Error("Firm was not returned by the server.");
+  input.value="";await loadOwnerDashboard();toast("Firm created. Its unique access code is shown in the firm list.");
+ }catch(err){toast(err.message||"Could not create firm.");}finally{b.disabled=false;}
+}
+async function ownerSetStatus(id,status){
+ const verb=status==="suspended"?"suspend":"activate";
+ if(!await showConfirm("Are you sure you want to "+verb+" this firm's TEK.Go access?","Confirm firm status",status==="suspended"?"Suspend firm":"Activate firm"))return;
+ const {error}=await sb.rpc("owner_set_firm_status",{p_firm_id:id,p_status:status});
+ if(error){toast(error.message||"Could not update firm.");return}
+ await loadOwnerDashboard();toast("Firm "+status+".");
+}
+async function ownerRotateCode(id){
+ if(!await showConfirm("The firm's current access code will stop working for new registrations. Existing members keep their accounts. Continue?","Reset firm access code","Reset code"))return;
+ const {data,error}=await sb.rpc("owner_rotate_firm_code",{p_firm_id:id});
+ if(error){toast(error.message||"Could not reset access code.");return}
+ await loadOwnerDashboard();toast("New access code generated.");
 }
 
 function render(){renderNav();let p=current==="detail"?caseDetail(currentCaseId):({dashboard,cases:casesPage,documents:documentsPage,calendar:calendarPage,research:researchPage,backups:backupPage,security:securityPage}[current]||dashboard)();$("main").innerHTML=p;$("main").onclick=e=>{const doc=e.target.closest("[data-delete-doc]"),cas=e.target.closest("[data-delete-case]"),opened=e.target.closest("[data-open-case]");if(doc)deleteDocument(doc.dataset.deleteDoc);if(cas)deleteCase(cas.dataset.deleteCase);if(opened){const c=activeCase(opened.dataset.openCase);if(c)log("Case opened",c.number+" — "+c.name)}};bindCommon()}

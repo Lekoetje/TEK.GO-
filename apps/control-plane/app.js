@@ -152,14 +152,16 @@
     if(error){notice(error.message,true);return;}
     const body=$("validationBody");body.replaceChildren();
     const required=["deno_unit","tenant_app_syntax","schema_sql","tenant_bootstrap","oauth_state","clean_supabase","auth_config","storage","edge_functions","backup_restore"];
-    const passed=new Set((data||[]).filter(x=>x.result==="passed").map(x=>x.test_suite));
+    const latestBySuite=new Map();
+    for(const result of data||[])if(!latestBySuite.has(result.test_suite))latestBySuite.set(result.test_suite,result);
+    const passed=new Set([...latestBySuite.entries()].filter(([,result])=>result.result==="passed").map(([suite])=>suite));
     for(const suite of required){
-      const row=make("tr");row.append(make("td",suite),make("td",passed.has(suite)?"passed":"missing"));
-      const latest=(data||[]).find(x=>x.test_suite===suite);
+      const latest=latestBySuite.get(suite);
+      const row=make("tr");row.append(make("td",suite),make("td",latest?.result||"missing"));
       row.append(make("td",latest?.report_sha256||"—"),make("td",latest?new Date(latest.created_at).toLocaleString():"—"));body.append(row);
     }
     $("approveRelease").disabled=required.some(x=>!passed.has(x));
-    notice("Validation report loaded: "+passed.size+" of "+required.length+" required suites passed.");
+    notice("Latest validation results: "+passed.size+" of "+required.length+" required suites passed.");
   }
   $("refreshValidation").addEventListener("click",refreshValidation);
   $("approveRelease").addEventListener("click",async()=>{

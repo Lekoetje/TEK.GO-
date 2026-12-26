@@ -2,7 +2,7 @@ import { unzipSync } from "fflate";
 import { controlPlane } from "./control-plane.js";
 import { managementApi } from "./management-api.js";
 import {
-  decryptJson, dnsTxtMatches, encryptJson, isInvitationExpired, normalizeCanonicalOrigin,
+  decryptJson, dnsTxtMatches, encryptJson, hmacSha256Hex, isInvitationExpired, normalizeCanonicalOrigin,
   projectName, randomHex, selectCronGatewayToken, sha256Hex,
 } from "./security.js";
 
@@ -283,6 +283,20 @@ async function verifyTenant(env, job, project) {
   if (typeof calendar.verify_jwt === "boolean" && calendar.verify_jwt !== project.verifyJwt) {
     throw new ProvisioningError("CALENDAR_FUNCTION_AUTH_MODE_MISMATCH", false);
   }
+  if (!project.reminderHmac) throw new ProvisioningError("CALENDAR_HMAC_SECRET_MISSING", false);
+  const timestamp = Math.floor(Date.now() / 1000).toString();
+  const signature = await hmacSha256Hex(project.reminderHmac, timestamp + ".{}");
+  const validSignature = await tenantRpc(project.projectUrl, project.serviceKey, "verify_tekgo_reminder_cron", {
+    p_timestamp: timestamp,
+    p_signature: signature,
+  });
+  if (validSignature !== true) throw new ProvisioningError("CALENDAR_HMAC_VERIFIER_REJECTED_VALID_SIGNATURE", false);
+  const invalidSignature = signature[0] === "f" ? "0".repeat(64) : "f".repeat(64);
+  const invalidResult = await tenantRpc(project.projectUrl, project.serviceKey, "verify_tekgo_reminder_cron", {
+    p_timestamp: timestamp,
+    p_signature: invalidSignature,
+  });
+  if (invalidResult !== false) throw new ProvisioningError("CALENDAR_HMAC_VERIFIER_ACCEPTED_INVALID_SIGNATURE", false);
 }
 
 async function tenantInitializeFirm(project, job) {

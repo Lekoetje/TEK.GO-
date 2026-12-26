@@ -1,6 +1,6 @@
 # Phase 0D Task 4A — Transitional Dropbox origin hardening
 
-Status: implementation artifacts committed to `feat/owner-dashboard-navigation`; static review and runtime tests remain pending.
+Status: implementation artifacts committed; Deno security tests and isolated PostgreSQL origin/OAuth integration checks pass in GitHub Actions. Live Supabase deployment/runtime acceptance remains pending.
 
 ## Scope
 
@@ -30,7 +30,7 @@ Do not add these values to frontend code or commit secrets.
 
 Migration `20261226100000_bind_dropbox_oauth_state_to_origin.sql` adds a stable origin ID to OAuth state and returns it from the atomic consume RPC. Existing pending state rows receive `tekgo-primary`.
 
-This migration is an artifact only. It has not been executed against Supabase.
+This migration has been applied only to ephemeral PostgreSQL in CI. It has not been executed against any live Supabase project.
 
 ## Required tests before acceptance
 
@@ -44,4 +44,4 @@ This migration is an artifact only. It has not been executed against Supabase.
 8. OAuth state replay, expiry, database outage and concurrent consumption remain fail-closed.
 9. Run Deno unit tests and a PostgreSQL integration test against a disposable database.
 
-No live database migration, secret update, deployment, merge or branch switch is authorized by this artifact.
+No live database migration, secret update, deployment, merge or branch switch has been performed or is authorized by this artifact.

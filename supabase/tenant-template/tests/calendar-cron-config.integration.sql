@@ -62,7 +62,7 @@ begin
     raise exception 'Reminder cron job was not configured at the expected five-minute schedule';
   end if;
   v_clock_count := (length(v_command)-length(replace(v_command,'clock_timestamp()',''))) / length('clock_timestamp()');
-  if v_clock_count <> 1 or position('request_stamp.request_timestamp' in v_command)=0 then
+  if v_clock_count <> 1 or position('request_context.request_timestamp' in v_command)=0 then
     raise exception 'Reminder cron timestamp is not computed once and reused for the HMAC';
   end if;
   if position('''apikey''' in v_command)=0 or position('''x-tekgo-cron-signature''' in v_command)=0 then

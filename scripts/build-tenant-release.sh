@@ -8,6 +8,9 @@ if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
 fi
 
 ROOT="$(git rev-parse --show-toplevel)"
+SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+SOURCE_COMMIT="$(git rev-parse HEAD)"
+export SOURCE_DATE_EPOCH SOURCE_COMMIT
 OUT="$ROOT/release-output"
 WORK="$OUT/bundle"
 rm -rf "$OUT"
@@ -24,7 +27,7 @@ cp "$ROOT"/apps/tenant/tenant-app.mjs "$WORK/apps/tenant/"
 cp "$ROOT"/supabase/tenant-template/config/*.json "$WORK/config/"
 cp "$ROOT"/supabase/tenant-template/README.md "$WORK/README.md"
 
-VERSION="$VERSION" WORK="$WORK" node --input-type=module <<'NODE'
+VERSION="$VERSION" WORK="$WORK" SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" SOURCE_COMMIT="$SOURCE_COMMIT" node --input-type=module <<'NODE'
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -45,6 +48,8 @@ walk(root);
 const migrations=files.filter(x=>x.path.startsWith("migrations/")).map(x=>x.path).sort();
 const manifest={
   template_version:process.env.VERSION,
+  source_commit:process.env.SOURCE_COMMIT,
+  created_at:new Date(Number(process.env.SOURCE_DATE_EPOCH)*1000).toISOString(),
   release_format:"tekgo-tenant-template-v1",
   features:{calendar_reminders:true,first_admin_invitation:true,dropbox_backup:false},
   migrations,
@@ -60,8 +65,9 @@ const manifest={
 fs.writeFileSync(path.join(root,"release.json"),JSON.stringify(manifest)+"\n");
 NODE
 
+find "$WORK" -type f -exec touch -d "@$SOURCE_DATE_EPOCH" {} +
 cd "$WORK"
-zip -qr "$OUT/tenant-template-$VERSION.zip" .
+find . -type f -printf '%P\0' | sort -z | xargs -0 zip -X -D -q "$OUT/tenant-template-$VERSION.zip"
 cd "$ROOT"
 MANIFEST_SHA256="$(sha256sum "$WORK/release.json" | awk '{print $1}')"
 BUNDLE_SHA256="$(sha256sum "$OUT/tenant-template-$VERSION.zip" | awk '{print $1}')"

@@ -130,6 +130,30 @@ end;
 $function$;
 
 
+
+create or replace function public.set_tekgo_reminder_cron_secret(p_secret text)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare v_secret_id uuid;
+begin
+  if (select auth.role()) is distinct from 'service_role' then raise exception 'Service role required'; end if;
+  if p_secret is null or length(p_secret)<32 or length(p_secret)>256 then raise exception 'Invalid reminder HMAC secret'; end if;
+  select id into v_secret_id from vault.decrypted_secrets where name='tekgo_reminder_cron_hmac';
+  if v_secret_id is null then
+    perform vault.create_secret(p_secret,'tekgo_reminder_cron_hmac','TEK.Go calendar reminder HMAC secret');
+  else
+    perform vault.update_secret(v_secret_id,p_secret,'tekgo_reminder_cron_hmac','TEK.Go calendar reminder HMAC secret');
+  end if;
+  return true;
+end;
+$function$;
+
+revoke all on function public.set_tekgo_reminder_cron_secret(text) from public,anon,authenticated,service_role;
+grant execute on function public.set_tekgo_reminder_cron_secret(text) to service_role;
+
 create or replace function public.get_first_admin_bootstrap_status(p_central_invitation_id uuid)
 returns table (
   bootstrap_complete boolean,

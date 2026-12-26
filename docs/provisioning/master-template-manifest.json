@@ -321,7 +321,13 @@
     "apps/tenant/tenant-app.mjs",
     "scripts/build-tenant-release.sh",
     ".github/workflows/tekgo-security-tests.yml",
-    ".github/workflows/build-tenant-template-release.yml"
+    ".github/workflows/build-tenant-template-release.yml",
+    "supabase/control-plane/migrations/20261227000000_tenant_license_pricing_zar.sql",
+    "apps/control-plane/app.js",
+    "apps/control-plane/index.html",
+    "docs/provisioning/safe-demo-migration-runbook.md",
+    "docs/provisioning/phase-1-architecture-decision-record.md",
+    "docs/provisioning/phase-status-2026-12-26.md"
   ],
   "provisioning_ready": false,
   "blocking_items": [
@@ -339,7 +345,8 @@
     "The calendar cron's double clock_timestamp() evaluation remains a documented issue requiring a separately reviewed migration.",
     "The cron gateway JWT credential source and Vault provisioning/rotation have not been verified in a real tenant.",
     "Real tenant backup and restore drills have not been performed.",
-    "Two real independent firms have not been provisioned and tested against cross-tenant data access."
+    "Two real independent firms have not been provisioned and tested against cross-tenant data access.",
+    "ZAR license pricing fields and owner controls exist, but actual plan prices and payment-gateway integration have not been configured."
   ],
   "recovery_update": "0.5.0",
   "provisioning_readiness": {
@@ -368,7 +375,22 @@
     "dedicated_project_created": false,
     "migration_executed": false,
     "frontend_runtime_config": "apps/control-plane/runtime-config.js is intentionally empty until the dedicated control-plane project is created",
-    "first_owner_bootstrap": "docs/provisioning/bootstrap-first-platform-owner.sql; manual one-time SQL operation required after verified Auth user creation"
+    "first_owner_bootstrap": "docs/provisioning/bootstrap-first-platform-owner.sql; manual one-time SQL operation required after verified Auth user creation",
+    "migrations": [
+      "supabase/control-plane/migrations/20261226000000_control_plane_foundation.sql",
+      "supabase/control-plane/migrations/20261227000000_tenant_license_pricing_zar.sql"
+    ],
+    "license_pricing": {
+      "currency": "ZAR",
+      "owner_ui": "apps/control-plane/app.js",
+      "price_amount": "Owner-configured; no amount is assumed or hardcoded",
+      "billing_intervals": [
+        "monthly",
+        "annual",
+        "one_time"
+      ],
+      "payment_gateway": "NOT_IMPLEMENTED"
+    }
   },
   "provisioner": {
     "worker_source": "apps/provisioner/src/index.js",

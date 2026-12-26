@@ -54,7 +54,7 @@ async function showApp(){
 if(window.TEKGO_ADMIN_INVITATION_TOKEN||sessionStorage.getItem("tekgo-admin-invite")){const field=$("signupfirmcode")?.closest(".auth-field");if(field)field.classList.add("hidden");if($("signupfirmcode"))$("signupfirmcode").required=false;}
 function authPanel(name){["signinpanel","resetrequestpanel","newpasswordpanel","signuppanel"].forEach(id=>$(id).classList.toggle("hidden",id!==name));$("authmessage").classList.toggle("hidden",name==="newpasswordpanel");}
 function authRedirect(){const token=window.TEKGO_ADMIN_INVITATION_TOKEN||sessionStorage.getItem('tekgo-admin-invite');return window.location.origin+window.location.pathname+(token?'?admin_invite='+encodeURIComponent(token):'')}
-function passwordRecoveryRedirect(){return authRedirect()+"?recovery=1"}
+function passwordRecoveryRedirect(){const url=new URL(authRedirect());url.searchParams.set("recovery","1");return url.toString()}
 let passwordRecoveryMode=new URLSearchParams(window.location.search).get("recovery")==="1";
 function showPasswordRecovery(){passwordRecoveryMode=true;showLogin();authPanel("newpasswordpanel");$("authheading").textContent="Choose a new password";$("authintro").textContent="Your password reset link is verified. Enter and confirm your new password below.";}
 $("forgotlink").onclick=e=>{e.preventDefault();authPanel("resetrequestpanel");$("authheading").textContent="Reset password";$("authintro").textContent="Recover access to your TEK.Go account.";};

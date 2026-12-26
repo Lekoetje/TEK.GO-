@@ -204,7 +204,8 @@
     "supabase/migrations/20261225190000_first_firm_administrator_bootstrap.sql",
     "docs/security/first-firm-administrator-regression-checklist.md",
     "docs/security/phase-0c-dropbox-security-review.md",
-    "docs/security/send-calendar-reminders-v9-regression-checklist.md"
+    "docs/security/send-calendar-reminders-v9-regression-checklist.md",
+    "docs/security/phase-0d-calendar-reminder-parity-review.md"
   ],
   "provisioning_ready": false,
   "blocking_items": [

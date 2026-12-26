@@ -85,3 +85,13 @@ Deno.test("unexpected multiple rows fail closed", async () => {
     assert(error instanceof OAuthStateConsumptionError && error.status === 503, "multiple rows must fail closed");
   }
 });
+
+Deno.test("state without a trusted origin ID fails closed", async () => {
+  try {
+    await consumeOAuthState("https://example.test/rpc", headers, "missing-origin", async () =>
+      response([{ firm_id: row.firm_id, user_id: row.user_id }]));
+    throw new Error("state without origin ID unexpectedly accepted");
+  } catch (error) {
+    assert(error instanceof OAuthStateConsumptionError && error.status === 503, "missing origin ID must fail closed");
+  }
+});

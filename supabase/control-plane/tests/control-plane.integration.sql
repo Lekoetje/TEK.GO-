@@ -20,6 +20,7 @@ begin
   values('1.0.0',repeat('a',64),'approved','1.0.0');
 
   perform set_config('request.jwt.claim.sub',v_owner::text,false);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',v_owner::text,'aal','aal2')::text,false);
   select firm_id,job_id into v_firm,v_job
   from public.owner_create_firm_request('Test Firm','test-firm','admin@firm.test','eu-west-2','1.0.0','cccccccc-cccc-4ccc-8ccc-cccccccccccc');
 
@@ -79,6 +80,7 @@ begin
   if v_route_count <> 1 then raise exception 'Active tenant route was not returned'; end if;
 
   perform set_config('request.jwt.claim.sub','dddddddd-dddd-4ddd-8ddd-dddddddddddd',false);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub','dddddddd-dddd-4ddd-8ddd-dddddddddddd','aal','aal2')::text,false);
   begin
     perform * from public.owner_list_platform_firms();
     raise exception 'Non-owner unexpectedly listed firms';

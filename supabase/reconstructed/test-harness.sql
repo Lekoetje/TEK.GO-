@@ -35,6 +35,7 @@ create schema if not exists auth;
 create schema if not exists storage;
 create schema if not exists vault;
 create schema if not exists cron;
+create table vault.decrypted_secrets(id uuid primary key default gen_random_uuid(), name text unique not null, decrypted_secret text);
 create schema if not exists net;
 create schema if not exists extensions;
 create extension if not exists pgcrypto with schema extensions;

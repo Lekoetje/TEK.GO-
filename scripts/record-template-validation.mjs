@@ -21,7 +21,6 @@ async function rpc(name, body) {
     method: "POST",
     headers: {
       apikey: serviceKey,
-      Authorization: `Bearer ${serviceKey}`,
       "Content-Type": "application/json"
     },
     body: JSON.stringify(body)

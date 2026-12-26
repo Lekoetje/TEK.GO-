@@ -9,7 +9,7 @@ Status: prepared for the future dedicated control-plane Supabase project. The cu
 3. Create a dedicated Supabase project for the control plane. Do not reuse `uqmvyivngvmmdafwiyuy`.
 4. Apply the Auth/MFA policy in supabase/control-plane/config/auth-config-spec.json; require email verification, TOTP and AAL2 for owner RPCs. The database independently rejects aal1 calls.
 5. Create and verify the designated platform-owner Auth user, then run docs/provisioning/bootstrap-first-platform-owner.sql after replacing its UUID placeholder with the exact verified Auth user ID. Do not bootstrap by email lookup or expose a browser-callable owner-grant RPC.
-6. Apply the control-plane foundation migration only after the clean project is healthy.
+6. Apply the control-plane migrations in timestamp order only after the clean project is healthy: 20261226000000_control_plane_foundation.sql, then 20261227000000_tenant_license_pricing_zar.sql.
 7. Deploy the control-plane frontend with apps/control-plane/runtime-config.js populated using only the project URL and publishable key. Browser-test login and TOTP AAL2 before creating firms.
 8. Seed a template release as testing; it must not be approved until all ten required validation suites pass for that exact version/checksum.
 9. Keep the control-plane database URL and publishable key as public runtime configuration only. Keep its service-role/secret key and the Supabase Management API token in Cloudflare Worker secrets.
@@ -19,6 +19,10 @@ Status: prepared for the future dedicated control-plane Supabase project. The cu
 Use the one-time privileged script at docs/provisioning/bootstrap-first-platform-owner.sql. It requires the exact UUID of an already-created, email-verified Auth user and inserts only that identity into control.platform_owners. It must be run as postgres in the dedicated control-plane SQL Editor. Never use an email lookup, browser RPC, public signup or client-supplied UUID to grant platform-owner privileges.
 
 After bootstrap, the owner must enroll and verify TOTP and confirm AAL2 before accessing owner RPCs. The Auth policy is specified in supabase/control-plane/config/auth-config-spec.json.
+
+## Customer license pricing
+
+The control plane stores customer license pricing separately from upstream Supabase infrastructure cost quotes. The owner dashboard supports ZAR prices with monthly, annual or one-time intervals. No price amount is preselected; the platform owner must set the actual plan amount. Payment-gateway collection and automated payment reconciliation are not implemented yet.
 
 ## Cloudflare provisioning worker secrets
 

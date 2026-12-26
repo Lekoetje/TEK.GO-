@@ -352,14 +352,15 @@ returns table (
   publishable_key text,
   canonical_origin text,
   origin_id text,
-  template_version text
+  template_version text,
+  bootstrap_required boolean
 )
 language sql
 stable
 security definer
 set search_path = ''
 as $function$
-  select tp.project_url,tp.publishable_key,o.canonical_origin,o.origin_id,tp.template_version
+  select tp.project_url,tp.publishable_key,o.canonical_origin,o.origin_id,tp.template_version,(f.status='provisioning')
   from control.platform_firms f
   join control.tenant_projects tp on tp.firm_id=f.id and tp.project_status='ready'
   join control.tenant_origins o on o.firm_id=f.id and o.status='verified'

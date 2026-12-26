@@ -129,6 +129,30 @@ begin
 end;
 $function$;
 
+
+create or replace function public.get_first_admin_bootstrap_status(p_central_invitation_id uuid)
+returns table (
+  bootstrap_complete boolean,
+  admin_user_id uuid,
+  admin_email text,
+  email_confirmed_at timestamptz,
+  firm_id uuid
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select (i.consumed_at is not null),
+    i.consumed_by,u.email::text,u.email_confirmed_at,i.firm_id
+  from public.firm_admin_invitations i
+  left join auth.users u on u.id=i.consumed_by
+  where i.central_invitation_id=p_central_invitation_id;
+$function$;
+
+revoke all on function public.get_first_admin_bootstrap_status(uuid) from public,anon,authenticated,service_role;
+grant execute on function public.get_first_admin_bootstrap_status(uuid) to service_role;
+
 revoke all on function public.bootstrap_first_firm_admin(text) from public,anon,service_role;
 grant execute on function public.bootstrap_first_firm_admin(text) to authenticated;
 

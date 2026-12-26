@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Semantic template version (e.g. 1.0.0)"
+        description: "Semantic template version (e.g. 0.5.0)"
         required: true
         type: string
 
@@ -26,3 +26,14 @@ jobs:
             release-output/checksums.txt
           if-no-files-found: error
           retention-days: 30
+      - name: Upload immutable release to private Cloudflare R2
+        if: ${{ env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' && env.TEMPLATE_BUCKET != '' }}
+        uses: cloudflare/wrangler-action@v3
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TEMPLATE_BUCKET: ${{ secrets.TEMPLATE_BUCKET }}
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: r2 object put ${{ secrets.TEMPLATE_BUCKET }}/releases/${{ inputs.version }}/tenant-template.zip --file release-output/tenant-template-${{ inputs.version }}.zip

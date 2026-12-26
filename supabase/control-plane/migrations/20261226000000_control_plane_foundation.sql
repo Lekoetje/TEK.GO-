@@ -229,6 +229,7 @@ begin
   if p_lease_seconds<30 or p_lease_seconds>900 then raise exception 'Lease duration out of range'; end if;
   select j.* into v_job from control.provisioning_jobs j
   where j.state='AWAITING_ADMIN'
+    and exists(select 1 from control.platform_firms pf where pf.id=j.firm_id and pf.status='provisioning')
     and (j.lease_expires_at is null or j.lease_expires_at<clock_timestamp())
   order by j.updated_at
   for update skip locked limit 1;
@@ -649,6 +650,7 @@ begin
   select * into v_job
   from control.provisioning_jobs j
   where j.state in ('REQUESTED','RETRYABLE_FAILED','CLAIMED','PROJECT_CREATING','PROJECT_READY','TEMPLATE_INSTALLING','CONFIGURING','VERIFYING')
+    and exists(select 1 from control.platform_firms pf where pf.id=j.firm_id and pf.status='provisioning')
     and j.cost_quoted_at is not null
     and j.cost_quote_expires_at > clock_timestamp()
     and (j.cost_quote_amount=0 or (j.cost_approved_at is not null and j.cost_approved_by is not null))
@@ -695,6 +697,7 @@ declare
 begin
   select * into v_job from control.provisioning_jobs where id=p_job_id for update;
   if not found then raise exception 'Provisioning job not found'; end if;
+  if not exists(select 1 from control.platform_firms pf where pf.id=v_job.firm_id and pf.status='provisioning') then raise exception 'Firm is not in provisioning state'; end if;
   if v_job.state<>'PROJECT_CREATING' or p_worker_id is null or p_lease_token is null
     or v_job.worker_id is distinct from p_worker_id or v_job.lease_token is distinct from p_lease_token
     or v_job.lease_expires_at is null or v_job.lease_expires_at<=clock_timestamp() then
@@ -856,6 +859,7 @@ begin
   if p_expires_at <= now() or p_expires_at > now()+interval '7 days' then raise exception 'Invitation expiry is outside the allowed window'; end if;
   select j.requested_by into v_created_by from control.provisioning_jobs j where j.firm_id=p_firm_id and j.state='AWAITING_ADMIN';
   if v_created_by is null then raise exception 'Firm is not awaiting its first administrator'; end if;
+  if not exists(select 1 from control.platform_firms f where f.id=p_firm_id and f.status='provisioning') then raise exception 'Firm is not in provisioning state'; end if;
   if lower(btrim(p_email)) <> (select f.admin_email from control.platform_firms f where f.id=p_firm_id) then raise exception 'Invitation email does not match the designated administrator'; end if;
   if not exists (
     select 1 from control.tenant_projects tp

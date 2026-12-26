@@ -23,46 +23,7 @@ begin
     or p_anon_jwt ~ '[[:space:]]'
     or not (
       p_anon_jwt ~ '^[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$'
-      or p_anon_jwt ~ '^sb_publishable_[A-Za-z0-9_-]+
-    ) then
-    raise exception 'Invalid tenant cron gateway token';
-  end if;
-  if p_hmac_secret is null or p_hmac_secret !~ '^[0-9a-f]{64}$' then
-    raise exception 'Invalid reminder HMAC secret';
-  end if;
-
-  select id into v_secret_id from vault.decrypted_secrets where name='project_url';
-  if v_secret_id is null then
-    perform vault.create_secret(p_project_url,'project_url','TEK.Go tenant Supabase project URL for calendar cron');
-  else
-    perform vault.update_secret(v_secret_id,p_project_url,'project_url','TEK.Go tenant Supabase project URL for calendar cron');
-  end if;
-
-  select id into v_secret_id from vault.decrypted_secrets where name='anon_jwt';
-  if v_secret_id is null then
-    perform vault.create_secret(p_anon_jwt,'anon_jwt','TEK.Go tenant calendar cron gateway token; legacy anon JWT or publishable key');
-  else
-    perform vault.update_secret(v_secret_id,p_anon_jwt,'anon_jwt','TEK.Go tenant calendar cron gateway token; legacy anon JWT or publishable key');
-  end if;
-
-  select id into v_secret_id from vault.decrypted_secrets where name='tekgo_reminder_cron_hmac';
-  if v_secret_id is null then
-    perform vault.create_secret(p_hmac_secret,'tekgo_reminder_cron_hmac','TEK.Go calendar reminder HMAC secret');
-  else
-    perform vault.update_secret(v_secret_id,p_hmac_secret,'tekgo_reminder_cron_hmac','TEK.Go calendar reminder HMAC secret');
-  end if;
-
-  return true;
-end;
-$function$;
-
-revoke all on function public.set_tekgo_reminder_cron_config(text,text,text)
-  from public,anon,authenticated,service_role;
-grant execute on function public.set_tekgo_reminder_cron_config(text,text,text)
-  to service_role;
-
-commit;
-
+      or p_anon_jwt ~ '^sb_publishable_[A-Za-z0-9_-]+$'
     ) then
     raise exception 'Invalid tenant cron gateway token';
   end if;

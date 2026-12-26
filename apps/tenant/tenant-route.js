@@ -1,4 +1,4 @@
-const PROJECT_HOST = /^[a-z]{20}\.supabase\.co$/;
+const PROJECT_HOST = /^[a-z0-9]{20}\.supabase\.co$/;
 const PUBLISHABLE_KEY = /^sb_publishable_[A-Za-z0-9_-]{20,}$/;
 const LEGACY_ANON_JWT = /^[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$/;
 

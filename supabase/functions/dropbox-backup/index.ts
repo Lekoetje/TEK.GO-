@@ -14,7 +14,7 @@ const ENCRYPTION_KEY = Deno.env.get("BACKUP_ENCRYPTION_KEY")!;
 const APP_ORIGIN = Deno.env.get("TEKGO_APP_ORIGIN") || "";
 const ORIGIN_ID = Deno.env.get("TEKGO_ORIGIN_ID") || "";
 const DB = SUPABASE_URL + "/rest/v1/";
-const serviceHeaders = { apikey: SERVICE_KEY, Authorization: "Bearer " + SERVICE_KEY, "Content-Type": "application/json" };
+const serviceHeaders = { apikey: SERVICE_KEY, "Content-Type": "application/json" };
 const RUNTIME_CONFIG_VALID = isValidDropboxRuntimeConfig({
   supabaseUrl: SUPABASE_URL, serviceKey: SERVICE_KEY, anonKey: ANON_KEY,
   appKey: APP_KEY, appSecret: APP_SECRET, redirectUri: REDIRECT_URI,
@@ -133,7 +133,7 @@ async function storageFile(firmId: string, path: string) {
     throw new Error("A stored document path does not belong to this firm. Backup stopped to protect tenant isolation.");
   }
   const encoded = path.split("/").map(encodeURIComponent).join("/");
-  const r = await fetch(SUPABASE_URL + "/storage/v1/object/authenticated/case-files/" + encoded, { headers: { apikey: SERVICE_KEY, Authorization: "Bearer " + SERVICE_KEY } });
+  const r = await fetch(SUPABASE_URL + "/storage/v1/object/authenticated/case-files/" + encoded, { headers: { apikey: SERVICE_KEY } });
   if (!r.ok) throw new Error("Could not read stored document " + path + ": " + r.status);
   return new Uint8Array(await r.arrayBuffer());
 }

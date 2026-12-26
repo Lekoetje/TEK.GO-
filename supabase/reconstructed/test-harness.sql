@@ -71,6 +71,8 @@ create or replace function net.http_post(url text, headers jsonb, body jsonb, ti
 
 create or replace function extensions.gen_random_bytes(integer) returns bytea
 language sql immutable as $$ select decode(repeat('00', $1 * 2), 'hex') $$;
+create or replace function extensions.digest(bytea,text) returns bytea
+language sql immutable as $$ select decode(md5(encode($1,'hex')) || md5('x' || encode($1,'hex')), 'hex') $$;
 create or replace function extensions.hmac(bytea,bytea,text) returns bytea
 language sql immutable as $$ select decode(repeat('00', 32), 'hex') $$;
 

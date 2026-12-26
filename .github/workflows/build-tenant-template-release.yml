@@ -26,13 +26,21 @@ jobs:
             release-output/checksums.txt
           if-no-files-found: error
           retention-days: 30
-      - name: Upload immutable release to private Cloudflare R2
-        if: ${{ env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' && env.TEMPLATE_BUCKET != '' }}
-        uses: cloudflare/wrangler-action@v3
+      - name: Check optional R2 upload credentials
+        id: r2
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           TEMPLATE_BUCKET: ${{ secrets.TEMPLATE_BUCKET }}
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] && [ -n "$TEMPLATE_BUCKET" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Upload immutable release to private Cloudflare R2
+        if: steps.r2.outputs.configured == 'true'
+        uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

@@ -38,7 +38,7 @@ create table control.tenant_projects (
   secret_bundle_ref text not null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  check (project_url ~ '^https://'),
+  check (project_url ~ '^https://[^/?#]+$'),
   check (length(publishable_key) > 10),
   check (length(secret_bundle_ref) > 0)
 );
@@ -54,7 +54,7 @@ create table control.tenant_origins (
   verification_token_hash text,
   verified_at timestamptz,
   created_at timestamptz not null default now(),
-  check (canonical_origin ~ '^https://[^/]+$'),
+  check (canonical_origin ~ '^https://[^/?#@]+$' and canonical_origin=lower(canonical_origin)),
   check (status <> 'verified' or verified_at is not null),
   unique (firm_id, origin_id)
 );
@@ -393,7 +393,7 @@ begin
     raise exception 'Invalid provisioning state transition';
   end if;
 
-  if exists (select 1 from jsonb_object_keys(coalesce(p_metadata,'{}'::jsonb)) as k where lower(k) ~ '(secret|password|token|credential|api_key|service_role)') then raise exception 'Sensitive values are not permitted in provisioning metadata'; end if;
+  if exists (select 1 from jsonb_object_keys(coalesce(p_metadata,'{}'::jsonb)) as key_row(key_name) where lower(key_name) ~ '(secret|password|token|credential|api_key|service_role)') then raise exception 'Sensitive values are not permitted in provisioning metadata'; end if;
   if p_safe_error_code is not null and p_safe_error_code !~ '^[A-Z0-9_]{1,64}$' then raise exception 'Invalid safe error code'; end if;
   if p_step is null or p_step !~ '^[A-Z0-9_]{1,64}$' then raise exception 'Invalid provisioning step'; end if;
   if p_new_state='AWAITING_ADMIN' and not exists (
@@ -448,7 +448,7 @@ returns uuid language plpgsql security definer set search_path = ''
 as $function$
 declare v_created_by uuid; v_invitation_id uuid;
 begin
-  if p_token_hash !~ '^[0-9a-f]{64}$' then raise exception 'Invalid invitation token hash'; end if;
+  if p_token_hash is null or p_token_hash !~ '^[0-9a-f]{64}$' then raise exception 'Invalid invitation token hash'; end if;
   if p_expires_at <= now() or p_expires_at > now()+interval '7 days' then raise exception 'Invitation expiry is outside the allowed window'; end if;
   select j.requested_by into v_created_by from control.provisioning_jobs j where j.firm_id=p_firm_id and j.state='AWAITING_ADMIN';
   if v_created_by is null then raise exception 'Firm is not awaiting its first administrator'; end if;
@@ -480,7 +480,7 @@ begin
   select * into v_inv from control.tenant_admin_invitations where id=p_invitation_id for update;
   if not found then raise exception 'Invitation not found'; end if;
   if v_inv.consumed_at is not null then return coalesce(v_inv.admin_user_id=p_admin_user_id and v_inv.bootstrap_completed_at is not null,false); end if;
-  if v_inv.revoked_at is not null or v_inv.expires_at<=now() or v_inv.token_hash<>p_token_hash then raise exception 'Invitation is invalid or expired'; end if;
+  if p_token_hash is null or p_token_hash !~ '^[0-9a-f]{64}$' or v_inv.revoked_at is not null or v_inv.expires_at<=now() or v_inv.token_hash<>p_token_hash then raise exception 'Invitation is invalid or expired'; end if;
   if p_admin_user_id is null or p_email_confirmed_at is null then raise exception 'Verified tenant administrator is required'; end if;
   if lower(btrim(coalesce(p_confirmed_email,''))) <> v_inv.email then raise exception 'Verified Auth email does not match the invitation'; end if;
   if p_email_confirmed_at > now() or p_email_confirmed_at < v_inv.created_at then raise exception 'Invalid email verification timestamp'; end if;

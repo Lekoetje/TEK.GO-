@@ -429,6 +429,7 @@ as $function$
 begin
   if not control.is_platform_owner() then raise exception 'Platform owner access required'; end if;
   if p_template_version is null or p_template_version !~ '^\d+\.\d+\.\d+$' then raise exception 'Invalid template version'; end if;
+  if p_minimum_platform_version is null or p_minimum_platform_version !~ '^\\d+\\.\\d+\\.\\d+$' then raise exception 'Invalid minimum platform version'; end if;
   if p_manifest_sha256 is null or p_bundle_sha256 is null or p_manifest_sha256 !~ '^[0-9a-f]{64}$' or p_bundle_sha256 !~ '^[0-9a-f]{64}$' then raise exception 'Invalid release checksum'; end if;
   if p_bundle_key is null or p_bundle_key !~ '^releases/[0-9]+\.[0-9]+\.[0-9]+/[A-Za-z0-9._-]+$' then raise exception 'Invalid release bundle key'; end if;
   insert into control.release_versions(template_version,manifest_sha256,release_state,minimum_platform_version,bundle_key,bundle_sha256)

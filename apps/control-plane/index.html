@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>TEK.Go Platform Control Centre</title>
+  <style>
+    :root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#eaf2ff;background:#08111f}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 15% 0%,#132c4b 0,#08111f 42%);min-height:100vh}
+    main{max-width:1180px;margin:0 auto;padding:24px 16px 64px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:26px}
+    h1{font-size:22px;margin:0;letter-spacing:.02em}h2{font-size:17px;margin:0 0 14px}p{color:#9fb2ca;line-height:1.5}
+    .muted{color:#91a5bf;font-size:13px}.panel{background:#0e1b2d;border:1px solid #253a55;border-radius:14px;padding:18px;margin:14px 0}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.field{display:flex;flex-direction:column;gap:6px}
+    label{font-size:12px;color:#9fb2ca}input,select{width:100%;background:#081421;color:#f3f7ff;border:1px solid #34506e;border-radius:8px;padding:11px;font:inherit}
+    button{background:#1d5f9e;color:white;border:1px solid #367db8;border-radius:8px;padding:10px 14px;font:inherit;font-weight:600;cursor:pointer}
+    button.secondary{background:#17273a;border-color:#38506c}button.danger{background:#602a35;border-color:#884454}button:disabled{opacity:.45;cursor:not-allowed}
+    .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.status{padding:10px 12px;border:1px solid #314c69;border-radius:8px;color:#b8cce4;font-size:13px;margin:12px 0}
+    .hidden{display:none!important}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:920px;font-size:13px}
+    th,td{padding:10px 9px;border-bottom:1px solid #263c55;text-align:left;vertical-align:top}th{color:#9fb2ca;font-weight:600}
+    .tag{display:inline-block;border:1px solid #3a5979;border-radius:999px;padding:3px 8px;font-size:11px;color:#b9d8f5}
+    .mfa-box{display:grid;grid-template-columns:1fr 1fr;gap:14px}.secret{font-family:ui-monospace,monospace;word-break:break-all;color:#9fe2d1}
+    @media(max-width:620px){main{padding:16px 12px 44px}.panel{padding:14px}.mfa-box{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}}
+  </style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <div><h1>TEK.Go — Platform Control Centre</h1><div class="muted">Independent firm provisioning and license control</div></div>
+    <button id="signOut" class="secondary hidden">Sign out</button>
+  </header>
+  <div id="notice" class="status">Checking control-plane configuration…</div>
+  <section id="login" class="panel hidden">
+    <h2>Platform owner sign-in</h2>
+    <p>Only registered platform owners can access this control centre. MFA is required for all owner operations.</p>
+    <form id="loginForm" class="grid">
+      <div class="field"><label for="email">Owner email</label><input id="email" type="email" autocomplete="username" required></div>
+      <div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required></div>
+      <div class="actions"><button type="submit">Sign in</button></div>
+    </form>
+  </section>
+  <section id="mfa" class="panel hidden">
+    <h2>Verify platform owner MFA</h2>
+    <p id="mfaInstructions">Use your authenticator app to complete verification.</p>
+    <div class="mfa-box">
+      <div id="qrArea"></div>
+      <div class="field"><label for="mfaCode">Six-digit authenticator code</label><input id="mfaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="000000">
+        <div class="actions"><button id="verifyMfa" type="button">Verify MFA</button></div>
+      </div>
+    </div>
+  </section>
+  <section id="dashboard" class="hidden">
+    <section class="panel">
+      <h2>Register a firm</h2>
+      <p>A firm request remains queued until a template release is approved and an infrastructure cost quote is recorded. Paid quotes require explicit owner approval before project creation.</p>
+      <form id="createFirmForm">
+        <div class="grid">
+          <div class="field"><label for="firmName">Firm name</label><input id="firmName" maxlength="120" required></div>
+          <div class="field"><label for="firmSlug">Unique firm slug</label><input id="firmSlug" pattern="[a-z0-9]+(-[a-z0-9]+)*" required></div>
+          <div class="field"><label for="adminEmail">Designated administrator email</label><input id="adminEmail" type="email" required></div>
+          <div class="field"><label for="region">Supabase project region</label><select id="region" required>
+            <option value="eu-west-1">Europe West (Ireland)</option><option value="eu-west-2">Europe West (London)</option>
+            <option value="eu-central-1">Europe Central (Frankfurt)</option><option value="eu-north-1">Europe North (Stockholm)</option>
+            <option value="us-east-1">US East (N. Virginia)</option><option value="us-west-1">US West (N. California)</option>
+          </select></div>
+          <div class="field"><label for="release">Approved template release</label><select id="release" required><option value="">No approved release available</option></select></div>
+        </div>
+        <div class="actions"><button id="createFirm" type="submit" disabled>Create provisioning request</button><button id="refresh" type="button" class="secondary">Refresh</button></div>
+      </form>
+    </section>
+    <section class="panel">
+      <h2>Firms and provisioning status</h2>
+      <div class="table-wrap"><table><thead><tr>
+        <th>Firm</th><th>Administrator</th><th>Tenant</th><th>Provisioning</th><th>Infrastructure quote</th><th>Actions</th>
+      </tr></thead><tbody id="firmsBody"></tbody></table></div>
+    </section>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./runtime-config.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>

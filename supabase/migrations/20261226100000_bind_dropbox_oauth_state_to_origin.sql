@@ -12,7 +12,12 @@ alter table public.firm_dropbox_oauth_states
   add constraint firm_dropbox_oauth_states_origin_id_format
   check (origin_id ~ '^[a-z0-9][a-z0-9._-]{2,63}$');
 
-create or replace function public.consume_firm_dropbox_oauth_state(
+-- PostgreSQL cannot change a function's OUT/RETURNS TABLE row type with
+-- CREATE OR REPLACE. Drop and recreate the existing two-column RPC so the
+-- third origin_id column is part of its declared return type.
+drop function if exists public.consume_firm_dropbox_oauth_state(text);
+
+create function public.consume_firm_dropbox_oauth_state(
   p_state_hash text
 )
 returns table (

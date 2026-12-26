@@ -4,6 +4,7 @@ do $$
 declare
   v_owner uuid := 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
   v_admin uuid := 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  v_tenant_firm uuid := 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
   v_firm uuid;
   v_firm2 uuid;
   v_canonical_origin text;
@@ -14,6 +15,7 @@ declare
   v_lease2 uuid;
   v_admin_lease uuid;
   v_claimed_invitation uuid;
+  v_claimed_tenant_firm uuid;
   v_claimed_job uuid;
   v_invitation uuid;
   v_invitation_token text := 'central-first-admin-invitation-token-0123456789abcdef';
@@ -122,6 +124,7 @@ begin
   end if;
   if not public.record_provisioning_step(v_job,'ci-worker',v_lease,'PROJECT_CREATING','PROJECT_READY','PROJECT_READY') then raise exception 'PROJECT_READY transition failed'; end if;
   if not public.record_provisioning_step(v_job,'ci-worker',v_lease,'PROJECT_READY','TEMPLATE_INSTALLING','TEMPLATE_INSTALL') then raise exception 'TEMPLATE_INSTALLING transition failed'; end if;
+  if not public.register_tenant_firm(v_job,'ci-worker',v_lease,v_tenant_firm) then raise exception 'Tenant firm identity registration failed'; end if;
   if not public.record_provisioning_step(v_job,'ci-worker',v_lease,'TEMPLATE_INSTALLING','CONFIGURING','CONFIGURE') then raise exception 'CONFIGURING transition failed'; end if;
   if not public.record_provisioning_step(v_job,'ci-worker',v_lease,'CONFIGURING','VERIFYING','VERIFY') then raise exception 'VERIFYING transition failed'; end if;
   if not public.record_provisioning_step(v_job,'ci-worker',v_lease,'VERIFYING','AWAITING_ADMIN','AWAITING_ADMIN') then raise exception 'AWAITING_ADMIN transition failed'; end if;
@@ -133,9 +136,9 @@ begin
   select count(*) into v_route_count from public.tenant_route_lookup('https://firm.example',v_invitation_token);
   if v_route_count <> 1 then raise exception 'Valid first-admin invitation could not resolve its tenant route'; end if;
   if v_invitation is null then raise exception 'Administrator invitation was not created'; end if;
-  select invitation_id,lease_token into v_claimed_invitation,v_admin_lease
+  select invitation_id,lease_token,tenant_firm_id into v_claimed_invitation,v_admin_lease,v_claimed_tenant_firm
   from public.claim_admin_confirmation_job('ci-admin-worker',180);
-  if v_claimed_invitation is distinct from v_invitation or v_admin_lease is null then
+  if v_claimed_invitation is distinct from v_invitation or v_admin_lease is null or v_claimed_tenant_firm is distinct from v_tenant_firm then
     raise exception 'Pending first-admin confirmation job was not claimed';
   end if;
   if not public.release_admin_confirmation_job(v_job,'ci-admin-worker',v_admin_lease) then

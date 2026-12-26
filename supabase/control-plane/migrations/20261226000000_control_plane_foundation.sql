@@ -247,6 +247,9 @@ returns table (
   project_status text,
   template_version text,
   license_status text,
+  provisioning_state text,
+  current_step text,
+  attempt_count integer,
   created_at timestamptz
 )
 language plpgsql
@@ -258,11 +261,35 @@ begin
   if not control.is_platform_owner() then raise exception 'Platform owner access required'; end if;
   return query
   select f.id,f.name,f.slug,f.admin_email,f.status,tp.project_ref,tp.project_status,tp.template_version,
-         coalesce(l.status,'pending'),f.created_at
+         coalesce(l.status,'pending'),pj.state,pj.current_step,pj.attempt_count,f.created_at
   from control.platform_firms f
   left join control.tenant_projects tp on tp.firm_id=f.id
   left join control.tenant_licenses l on l.firm_id=f.id
+  left join control.provisioning_jobs pj on pj.firm_id=f.id
   order by f.created_at desc;
+end;
+$function$;
+
+
+create or replace function public.owner_list_approved_releases()
+returns table (
+  template_version text,
+  manifest_sha256 text,
+  minimum_platform_version text,
+  published_at timestamptz
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $function$
+begin
+  if not control.is_platform_owner() then raise exception 'Platform owner access required'; end if;
+  return query
+  select rv.template_version,rv.manifest_sha256,rv.minimum_platform_version,rv.published_at
+  from control.release_versions rv
+  where rv.release_state='approved'
+  order by rv.published_at desc nulls last,rv.template_version desc;
 end;
 $function$;
 
@@ -506,6 +533,7 @@ $function$;
 -- The central control-plane worker is trusted only through service_role RPC grants.
 revoke all on function public.owner_create_firm_request(text,text,text,text,text,uuid) from public,anon,authenticated,service_role;
 revoke all on function public.owner_list_platform_firms() from public,anon,authenticated,service_role;
+revoke all on function public.owner_list_approved_releases() from public,anon,authenticated,service_role;
 revoke all on function public.owner_set_platform_firm_status(uuid,text) from public,anon,authenticated,service_role;
 revoke all on function public.owner_set_tenant_license(uuid,text,text,timestamptz) from public,anon,authenticated,service_role;
 revoke all on function public.create_tenant_admin_invitation(uuid,text,text,timestamptz) from public,anon,authenticated,service_role;
@@ -516,6 +544,7 @@ revoke all on function public.record_provisioning_step(uuid,text,uuid,text,text,
 
 grant execute on function public.owner_create_firm_request(text,text,text,text,text,uuid) to authenticated;
 grant execute on function public.owner_list_platform_firms() to authenticated;
+grant execute on function public.owner_list_approved_releases() to authenticated;
 grant execute on function public.owner_set_platform_firm_status(uuid,text) to authenticated;
 grant execute on function public.owner_set_tenant_license(uuid,text,text,timestamptz) to authenticated;
 grant execute on function public.create_tenant_admin_invitation(uuid,text,text,timestamptz) to service_role;

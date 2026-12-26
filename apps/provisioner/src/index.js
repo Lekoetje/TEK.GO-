@@ -288,7 +288,7 @@ async function resendEmail(env, invite) {
       html: `<p>You have been invited to administer <strong>${invite.firm_name}</strong>.</p><p><a href="${invite.invite_url}">Verify your email and complete administrator setup</a></p><p>This one-time invitation expires at ${invite.expires_at}.</p>`,
     }),
   });
-  if (!response.ok) throw new ProvisioningError("ADMIN_INVITATION_EMAIL_FAILED", true);
+  if (!response.ok) throw new ProvisioningError("ADMIN_INVITATION_EMAIL_FAILED", response.status >= 500 || response.status === 429);
 }
 
 async function ensureInvitation(env, job, project, existingInvitation = null) {
@@ -389,8 +389,8 @@ async function processJob(env, job, workerId) {
     await recordStep(env, job, workerId, "VERIFYING", "AWAITING_ADMIN", "AWAITING_ADMIN", project.ref);
     state = "AWAITING_ADMIN";
   } catch (error) {
-    const code = error instanceof ProvisioningError ? error.code : "UNEXPECTED_PROVISIONING_ERROR";
-    const next = error instanceof ProvisioningError && !error.retryable ? "MANUAL_REVIEW" : "RETRYABLE_FAILED";
+    const code = error?.code || "UNEXPECTED_PROVISIONING_ERROR";
+    const next = error?.retryable === false ? "MANUAL_REVIEW" : "RETRYABLE_FAILED";
     if (state !== "AWAITING_ADMIN") {
       await recordStep(env, job, workerId, state, next, "FAILED", project?.ref || null, code).catch(() => {});
     }

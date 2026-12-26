@@ -155,19 +155,23 @@ async function ensureProject(env, job, workerId) {
 
   let keys = await managementApi.getApiKeys(env, ref);
   if (!Array.isArray(keys)) keys = [];
-  let publishable = keys.find((key) => key.type === "publishable") || keys.find((key) => key.name === "anon");
+  const legacyAnon = keys.find((key) => key.name === "anon" || key.type === "anon" || key.type === "legacy_anon");
+  let publishable = keys.find((key) => key.type === "publishable") || legacyAnon;
   let secret = keys.find((key) => key.name === "service_role" || key.type === "service_role") || keys.find((key) => key.type === "secret");
   if (!publishable) publishable = await managementApi.createApiKey(env, ref, { type: "publishable", name: "default" });
   if (!secret) secret = await managementApi.createApiKey(env, ref, { type: "secret", name: "tekgo-provisioner" });
   const publishableKey = publishable.api_key || publishable.key;
   const serviceKey = secret.api_key || secret.key;
-  if (!publishableKey || !serviceKey) throw new ProvisioningError("SUPABASE_PROJECT_API_KEYS_MISSING", false);
+  const legacyAnonKey = legacyAnon?.api_key || legacyAnon?.key || null;
+  const anonJwt = legacyAnonKey || publishableKey;
+  if (!publishableKey || !serviceKey || !anonJwt) throw new ProvisioningError("SUPABASE_PROJECT_API_KEYS_MISSING", false);
 
   const projectUrl = `https://${ref}.supabase.co`;
   const secretBundleRef = `tenant/${job.firm_id}/bundle.enc`;
   const reminderHmac = randomHex(32);
-  const verifyJwt = secret.name === "service_role" || secret.type === "service_role";
-  const secretBundle = { database_password: dbPassword, service_key: serviceKey, service_key_type: verifyJwt ? "legacy_service_role" : "secret", reminder_hmac: reminderHmac, created_at: new Date().toISOString() };
+  const verifyJwt = Boolean(legacyAnonKey && /^[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$/.test(legacyAnonKey));
+  const serviceKeyType = secret.name === "service_role" || secret.type === "service_role" ? "legacy_service_role" : "secret";
+  const secretBundle = { database_password: dbPassword, service_key: serviceKey, service_key_type: serviceKeyType, anon_jwt: anonJwt, reminder_hmac: reminderHmac, created_at: new Date().toISOString() };
   await env.TENANT_SECRET_STORE.put(secretBundleRef, await encryptJson(secretBundle, env.TENANT_SECRET_ENCRYPTION_KEY));
   await controlPlane.registerProject(env, {
     p_job_id: job.job_id, p_worker_id: workerId, p_lease_token: job.lease_token,
@@ -175,7 +179,7 @@ async function ensureProject(env, job, workerId) {
     p_region: job.project_region, p_template_version: job.template_version,
     p_secret_bundle_ref: secretBundleRef,
   });
-  return { ref, projectUrl, publishableKey, serviceKey, verifyJwt, reminderHmac, secretBundleRef };
+  return { ref, projectUrl, publishableKey, serviceKey, anonJwt, verifyJwt, reminderHmac, secretBundleRef };
 }
 
 async function applyMigrations(env, projectRef, release) {
@@ -243,7 +247,7 @@ async function configureRuntime(env, job, project, release) {
     { name: "SUPABASE_ANON_KEY", value: project.publishableKey },
   ];
   await managementApi.setSecrets(env, project.ref, secrets);
-  await tenantRpc(project.projectUrl, project.serviceKey, "set_tekgo_reminder_cron_secret", { p_secret: project.reminderHmac });
+  await tenantRpc(project.projectUrl, project.serviceKey, "set_tekgo_reminder_cron_config", { p_project_url: project.projectUrl, p_anon_jwt: project.anonJwt, p_hmac_secret: project.reminderHmac });
   await configureAuth(env, project.ref, job.canonical_origin, release);
   await deployCalendarFunction(env, project.ref, release);
   // Dropbox deployment remains blocked until the central callback-broker contract is approved.

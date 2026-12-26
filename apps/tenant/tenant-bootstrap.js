@@ -1,9 +1,10 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { validateControlPlaneConfig, validateTenantRoute } from "./tenant-route.js";
 
 window.TEKGO_TENANT_CONFIG_REQUIRED = true;
 
 export async function bootstrapTenant() {
+  const createClient = window.supabase?.createClient;
+  if (!createClient) throw new Error("Supabase client library is unavailable.");
   const config = window.TEKGO_CONTROL_PLANE_CONFIG;
   if (!validateControlPlaneConfig(config)) throw new Error("Tenant routing service is not configured.");
   const control = createClient(config.url, config.publishableKey, {

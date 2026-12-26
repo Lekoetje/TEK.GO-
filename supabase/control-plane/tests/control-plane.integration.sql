@@ -35,6 +35,26 @@ begin
     if sqlerrm='Platform owner RPC accepted aal1' then raise; end if;
   end;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',v_owner::text,'aal','aal2')::text,false);
+  perform public.owner_register_template_release('1.1.0',repeat('c',64),'1.0.0','releases/1.1.0/tenant-template.zip',repeat('d',64));
+  begin
+    perform public.owner_approve_template_release('1.1.0');
+    raise exception 'Template release was approved without validation suites';
+  exception when others then
+    if sqlerrm='Template release was approved without validation suites' then raise; end if;
+  end;
+  perform public.record_release_validation('1.1.0',repeat('c',64),'deno_unit','passed',repeat('e',64));
+  perform public.record_release_validation('1.1.0',repeat('c',64),'tenant_app_syntax','passed',repeat('e',64));
+  perform public.record_release_validation('1.1.0',repeat('c',64),'schema_sql','passed',repeat('e',64));
+  perform public.record_release_validation('1.1.0',repeat('c',64),'tenant_bootstrap','passed',repeat('e',64));
+  perform public.record_release_validation('1.1.0',repeat('c',64),'oauth_state','passed',repeat('e',64));
+  perform public.record_release_validation('1.1.0',repeat('c',64),'clean_supabase','passed',repeat('e',64));
+  perform public.record_release_validation('1.1.0',repeat('c',64),'auth_config','passed',repeat('e',64));
+  perform public.record_release_validation('1.1.0',repeat('c',64),'storage','passed',repeat('e',64));
+  perform public.record_release_validation('1.1.0',repeat('c',64),'edge_functions','passed',repeat('e',64));
+  perform public.record_release_validation('1.1.0',repeat('c',64),'backup_restore','passed',repeat('e',64));
+  if (select count(*) from public.owner_list_release_validation('1.1.0'))<>10 then raise exception 'Release validation report is incomplete'; end if;
+  if not public.owner_approve_template_release('1.1.0') then raise exception 'Fully validated release was not approved'; end if;
+  if (select release_state from control.release_versions where template_version='1.1.0')<>'approved' then raise exception 'Release approval state was not persisted'; end if;
   select firm_id,job_id,canonical_origin,verification_token into v_firm,v_job,v_canonical_origin,v_origin_token
   from public.owner_create_firm_request('Test Firm','test-firm','admin@firm.test','eu-west-2','1.0.0','https://firm.example','cccccccc-cccc-4ccc-8ccc-cccccccccccc');
 
@@ -44,7 +64,7 @@ begin
 
   if (select count(*) from control.platform_firms where id=v_firm) <> 1 then raise exception 'Duplicate firm created'; end if;
   if (select count(*) from public.owner_list_platform_firms()) <> 1 then raise exception 'Owner firm listing failed'; end if;
-  if (select count(*) from public.owner_list_approved_releases()) <> 1 then raise exception 'Approved release listing failed'; end if;
+  if (select count(*) from public.owner_list_approved_releases()) <> 2 then raise exception 'Approved release listing failed'; end if;
   if not exists(select 1 from public.owner_list_platform_firms() where provisioning_state='REQUESTED' and current_step='VALIDATE') then
     raise exception 'Owner dashboard provisioning state is missing';
   end if;

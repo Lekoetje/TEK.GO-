@@ -3,6 +3,9 @@ do $$
 declare
   v_secret_count integer;
   v_oid oid;
+  v_schedule text;
+  v_command text;
+  v_clock_count integer;
 begin
   perform set_config('request.jwt.claim.role','service_role',true);
   if public.set_tekgo_reminder_cron_config(
@@ -51,6 +54,19 @@ begin
   end if;
   if not has_function_privilege('service_role',v_oid,'execute') then
     raise exception 'Service role cannot execute the Vault configuration RPC';
+  end if;
+
+  select schedule,command into v_schedule,v_command
+  from cron.job where jobname='tekgo-send-calendar-reminders';
+  if v_schedule is distinct from '*/5 * * * *' or v_command is null then
+    raise exception 'Reminder cron job was not configured at the expected five-minute schedule';
+  end if;
+  v_clock_count := (length(v_command)-length(replace(v_command,'clock_timestamp()',''))) / length('clock_timestamp()');
+  if v_clock_count <> 1 or position('request_stamp.request_timestamp' in v_command)=0 then
+    raise exception 'Reminder cron timestamp is not computed once and reused for the HMAC';
+  end if;
+  if position('''apikey''' in v_command)=0 or position('''x-tekgo-cron-signature''' in v_command)=0 then
+    raise exception 'Reminder cron is missing API-key or HMAC headers';
   end if;
 
   perform set_config('request.jwt.claim.role','authenticated',true);

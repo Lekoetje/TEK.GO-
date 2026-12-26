@@ -37,12 +37,14 @@ begin
 
   select lease_token into v_lease from public.claim_provisioning_job('ci-worker',180);
   if v_lease is not null then raise exception 'Provisioning started before a cost quote existed'; end if;
-  perform public.owner_set_tenant_license(v_firm,'pilot','trial',null);
   if not public.owner_set_provisioning_cost_quote(v_job,0,'USD','Supabase project quote: zero monthly cost',now()+interval '1 day') then
     raise exception 'Zero-cost quote was not recorded';
   end if;
   select lease_token into v_lease from public.claim_provisioning_job('ci-worker',180);
-  if v_lease is null then raise exception 'Zero-cost provisioning job was not claimed'; end if;
+  if v_lease is not null then raise exception 'Project was provisioned before license activation'; end if;
+  perform public.owner_set_tenant_license(v_firm,'pilot','trial',null);
+  select lease_token into v_lease from public.claim_provisioning_job('ci-worker',180);
+  if v_lease is null then raise exception 'Licensed zero-cost provisioning job was not claimed'; end if;
 
   begin
     perform public.record_provisioning_step(v_job,'ci-worker',v_lease,'CLAIMED','VERIFYING','SKIP_TO_VERIFY');

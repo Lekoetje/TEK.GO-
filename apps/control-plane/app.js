@@ -78,6 +78,7 @@
       else{
         quote.append(make("div",firm.cost_quote_amount+" "+firm.cost_quote_currency+" / "+firm.cost_quote_recurrence));
         quote.append(make("div",firm.cost_quote_reference||""));
+        if(firm.cost_quote_expires_at)quote.append(make("div","Expires: "+new Date(firm.cost_quote_expires_at).toLocaleString()));
         quote.append(make("div",firm.cost_approved_at?"Approved":"Approval required"));
       }
       const quoteActions=make("div");quoteActions.className="actions";
@@ -114,7 +115,7 @@
     await refreshDashboard();
   }
   async function approveQuote(firm){
-    const ok=confirm("Approve exactly "+firm.cost_quote_amount+" "+firm.cost_quote_currency+" for "+firm.name+"? This authorizes infrastructure provisioning when all other checks pass.");
+    const ok=confirm("Approve exactly "+firm.cost_quote_amount+" "+firm.cost_quote_currency+" / "+firm.cost_quote_recurrence+" for "+firm.name+"? This authorizes infrastructure provisioning when all other checks pass.");
     if(!ok)return;
     const {error}=await client.rpc("owner_approve_provisioning_cost",{p_job_id:firm.job_id,p_amount:firm.cost_quote_amount,p_currency:firm.cost_quote_currency,p_recurrence:firm.cost_quote_recurrence});
     if(error){notice(error.message,true);return;}

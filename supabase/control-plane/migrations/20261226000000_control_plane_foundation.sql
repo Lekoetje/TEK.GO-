@@ -281,7 +281,7 @@ begin
   if p_status='active' then
     if not exists (
       select 1 from control.tenant_projects tp
-      join control.tenant_licenses l on l.firm_id=tp.firm_id and l.status in ('trial','active')
+      join control.tenant_licenses l on l.firm_id=tp.firm_id and l.status in ('trial','active') and (l.starts_at is null or l.starts_at<=now()) and (l.ends_at is null or l.ends_at>now()) and (l.starts_at is null or l.starts_at<=now()) and (l.ends_at is null or l.ends_at>now()) and (l.starts_at is null or l.starts_at<=now()) and (l.ends_at is null or l.ends_at>now()) and (l.starts_at is null or l.starts_at<=now()) and (l.ends_at is null or l.ends_at>now())
       join control.tenant_origins o on o.firm_id=tp.firm_id and o.status='verified' and o.verified_at is not null
       join control.tenant_admin_invitations i on i.firm_id=tp.firm_id and i.bootstrap_completed_at is not null
       where tp.firm_id=p_firm_id and tp.project_status in ('ready','suspended')
@@ -317,6 +317,7 @@ as $function$
   join control.tenant_origins o on o.firm_id=f.id and o.status='verified'
   join control.tenant_licenses l on l.firm_id=f.id and l.status in ('trial','active')
   where f.slug=lower(btrim(p_slug)) and f.status='active'
+    and (l.starts_at is null or l.starts_at<=now()) and (l.ends_at is null or l.ends_at>now())
   order by o.verified_at desc
   limit 1;
 $function$;
@@ -457,7 +458,7 @@ end;
 $function$;
 
 create or replace function public.confirm_tenant_admin_bootstrap(
-  p_invitation_id uuid,p_token_hash text,p_admin_user_id uuid,p_email_confirmed_at timestamptz
+  p_invitation_id uuid,p_token_hash text,p_admin_user_id uuid,p_confirmed_email text,p_email_confirmed_at timestamptz
 )
 returns boolean language plpgsql security definer set search_path = ''
 as $function$
@@ -468,9 +469,12 @@ begin
   if v_inv.consumed_at is not null then return v_inv.admin_user_id=p_admin_user_id and v_inv.bootstrap_completed_at is not null; end if;
   if v_inv.revoked_at is not null or v_inv.expires_at<=now() or v_inv.token_hash<>p_token_hash then raise exception 'Invitation is invalid or expired'; end if;
   if p_admin_user_id is null or p_email_confirmed_at is null then raise exception 'Verified tenant administrator is required'; end if;
+  if lower(btrim(coalesce(p_confirmed_email,''))) <> v_inv.email then raise exception 'Verified Auth email does not match the invitation'; end if;
+  if p_email_confirmed_at > now() then raise exception 'Invalid email verification timestamp'; end if;
   if not exists (
     select 1 from control.tenant_projects tp
     join control.tenant_origins o on o.firm_id=tp.firm_id and o.status='verified' and o.verified_at is not null
+    join control.tenant_licenses l on l.firm_id=tp.firm_id and l.status in ('trial','active') and (l.starts_at is null or l.starts_at<=now()) and (l.ends_at is null or l.ends_at>now())
     where tp.firm_id=v_inv.firm_id and tp.project_status='ready'
   ) then raise exception 'Tenant project or origin is not ready'; end if;
   select id into v_job_id from control.provisioning_jobs where firm_id=v_inv.firm_id and state='AWAITING_ADMIN' for update;
@@ -492,7 +496,7 @@ revoke all on function public.owner_list_platform_firms() from public,anon,authe
 revoke all on function public.owner_set_platform_firm_status(uuid,text) from public,anon,authenticated,service_role;
 revoke all on function public.owner_set_tenant_license(uuid,text,text,timestamptz) from public,anon,authenticated,service_role;
 revoke all on function public.create_tenant_admin_invitation(uuid,text,text,timestamptz) from public,anon,authenticated,service_role;
-revoke all on function public.confirm_tenant_admin_bootstrap(uuid,text,uuid,timestamptz) from public,anon,authenticated,service_role;
+revoke all on function public.confirm_tenant_admin_bootstrap(uuid,text,uuid,text,timestamptz) from public,anon,authenticated,service_role;
 revoke all on function public.tenant_route_lookup(text) from public,anon,authenticated,service_role;
 revoke all on function public.claim_provisioning_job(text,integer) from public,anon,authenticated,service_role;
 revoke all on function public.record_provisioning_step(uuid,text,uuid,text,text,text,text,text,jsonb) from public,anon,authenticated,service_role;
@@ -502,7 +506,7 @@ grant execute on function public.owner_list_platform_firms() to authenticated;
 grant execute on function public.owner_set_platform_firm_status(uuid,text) to authenticated;
 grant execute on function public.owner_set_tenant_license(uuid,text,text,timestamptz) to authenticated;
 grant execute on function public.create_tenant_admin_invitation(uuid,text,text,timestamptz) to service_role;
-grant execute on function public.confirm_tenant_admin_bootstrap(uuid,text,uuid,timestamptz) to service_role;
+grant execute on function public.confirm_tenant_admin_bootstrap(uuid,text,uuid,text,timestamptz) to service_role;
 grant execute on function public.tenant_route_lookup(text) to anon,authenticated;
 grant execute on function public.claim_provisioning_job(text,integer) to service_role;
 grant execute on function public.record_provisioning_step(uuid,text,uuid,text,text,text,text,text,jsonb) to service_role;

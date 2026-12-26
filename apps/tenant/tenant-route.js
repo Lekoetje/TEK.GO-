@@ -1,6 +1,6 @@
 export function validateTenantRoute(route, currentOrigin) {
   if (!route || typeof route !== "object") return null;
-  const { project_url, publishable_key, canonical_origin, origin_id, template_version } = route;
+  const { project_url, publishable_key, canonical_origin, origin_id, template_version, bootstrap_required } = route;
   if (typeof currentOrigin !== "string" || !currentOrigin.startsWith("https://")) return null;
   if (canonical_origin !== currentOrigin) return null;
   if (typeof project_url !== "string" || !/^https:\/\//.test(project_url)) return null;
@@ -17,6 +17,7 @@ export function validateTenantRoute(route, currentOrigin) {
     canonicalOrigin: canonical_origin,
     originId: origin_id,
     templateVersion: template_version,
+    bootstrapRequired: bootstrap_required,
   });
 }
 

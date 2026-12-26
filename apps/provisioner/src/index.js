@@ -36,7 +36,7 @@ async function controlRpc(env, name, args) {
   return response.json();
 }
 
-async function tenantRpc(projectUrl, serviceKey, name, args) {
+export async function tenantRpc(projectUrl, serviceKey, name, args) {
   const response = await fetch(`${projectUrl}/rest/v1/rpc/${name}`, {
     method: "POST",
     headers: { apikey: serviceKey, "Content-Type": "application/json" },
@@ -46,7 +46,7 @@ async function tenantRpc(projectUrl, serviceKey, name, args) {
   return response.json();
 }
 
-async function tenantRequest(projectUrl, serviceKey, path, options = {}) {
+export async function tenantRequest(projectUrl, serviceKey, path, options = {}) {
   const response = await fetch(`${projectUrl}${path}`, {
     ...options,
     headers: {

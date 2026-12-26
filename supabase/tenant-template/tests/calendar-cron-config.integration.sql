@@ -6,6 +6,10 @@ declare
   v_schedule text;
   v_command text;
   v_clock_count integer;
+  v_timestamp text;
+  v_stale_timestamp text;
+  v_signature text;
+  v_verify_oid oid;
 begin
   perform set_config('request.jwt.claim.role','service_role',true);
   if public.set_tekgo_reminder_cron_config(
@@ -67,6 +71,36 @@ begin
   end if;
   if position('''apikey''' in v_command)=0 or position('''x-tekgo-cron-signature''' in v_command)=0 then
     raise exception 'Reminder cron is missing API-key or HMAC headers';
+  end if;
+
+  v_timestamp := extract(epoch from clock_timestamp())::bigint::text;
+  v_signature := encode(extensions.hmac(convert_to(v_timestamp || '.{}','UTF8'),convert_to(repeat('a',64),'UTF8'),'sha256'),'hex');
+  if public.verify_tekgo_reminder_cron(v_timestamp,v_signature) is not true then
+    raise exception 'Valid current reminder HMAC was rejected';
+  end if;
+  if public.verify_tekgo_reminder_cron(v_timestamp,repeat('0',64)) is not false then
+    raise exception 'Invalid reminder HMAC was accepted';
+  end if;
+  if public.verify_tekgo_reminder_cron(v_timestamp,upper(v_signature)) is not false then
+    raise exception 'Uppercase reminder HMAC was accepted';
+  end if;
+  v_stale_timestamp := (extract(epoch from clock_timestamp())::bigint-301)::text;
+  v_signature := encode(extensions.hmac(convert_to(v_stale_timestamp || '.{}','UTF8'),convert_to(repeat('a',64),'UTF8'),'sha256'),'hex');
+  if public.verify_tekgo_reminder_cron(v_stale_timestamp,v_signature) is not false then
+    raise exception 'Expired reminder HMAC was accepted';
+  end if;
+  if public.verify_tekgo_reminder_cron(null,repeat('a',64)) is not false
+     or public.verify_tekgo_reminder_cron(v_timestamp,'malformed') is not false then
+    raise exception 'Malformed reminder HMAC input was accepted';
+  end if;
+
+  select 'public.verify_tekgo_reminder_cron(text,text)'::regprocedure into v_verify_oid;
+  if has_function_privilege('anon',v_verify_oid,'execute')
+     or has_function_privilege('authenticated',v_verify_oid,'execute') then
+    raise exception 'Untrusted API roles can execute the reminder verifier RPC';
+  end if;
+  if not has_function_privilege('service_role',v_verify_oid,'execute') then
+    raise exception 'Service role cannot execute the reminder verifier RPC';
   end if;
 
   perform set_config('request.jwt.claim.role','authenticated',true);

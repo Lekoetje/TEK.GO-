@@ -381,7 +381,7 @@ begin
   if not control.is_platform_owner() then raise exception 'Platform owner access required'; end if;
   if p_amount is null or p_amount<0 then raise exception 'Invalid infrastructure cost quote'; end if;
   if p_currency !~ '^[A-Z]{3}$' then raise exception 'Currency must be a three-letter uppercase code'; end if;
-  if p_recurrence not in ('hourly','monthly') then raise exception 'Cost recurrence must be hourly or monthly'; end if;
+  if p_recurrence is null or p_recurrence not in ('hourly','monthly') then raise exception 'Cost recurrence must be hourly or monthly'; end if;
   if p_reference is null or char_length(btrim(p_reference))<3 or char_length(btrim(p_reference))>160 then raise exception 'Quote reference is required'; end if;
   if p_expires_at<=now() or p_expires_at>now()+interval '48 hours' then raise exception 'Quote expiry must be within 48 hours'; end if;
   update control.provisioning_jobs
@@ -414,7 +414,7 @@ begin
   select * into v_job from control.provisioning_jobs where id=p_job_id for update;
   if not found then raise exception 'Provisioning job not found'; end if;
   if v_job.cost_quoted_at is null or v_job.cost_quote_expires_at<=now() then raise exception 'Infrastructure cost quote is missing or expired'; end if;
-  if v_job.cost_quote_amount<>p_amount or v_job.cost_quote_currency<>p_currency or v_job.cost_quote_recurrence<>p_recurrence then raise exception 'Approval does not match the current cost quote'; end if;
+  if p_amount is null or p_currency is null or p_recurrence is null or v_job.cost_quote_amount<>p_amount or v_job.cost_quote_currency<>p_currency or v_job.cost_quote_recurrence<>p_recurrence then raise exception 'Approval does not match the current cost quote'; end if;
   if v_job.state not in ('REQUESTED','RETRYABLE_FAILED') or v_job.resource_ref is not null then raise exception 'Provisioning has already started'; end if;
   if v_job.cost_quote_amount=0 then return true; end if;
   update control.provisioning_jobs set cost_approved_at=now(),cost_approved_by=(select auth.uid()),updated_at=now() where id=p_job_id;

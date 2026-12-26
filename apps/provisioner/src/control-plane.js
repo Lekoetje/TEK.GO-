@@ -17,6 +17,7 @@ export const controlPlane = {
   claim: (env, workerId) => rpc(env, "claim_provisioning_job", { p_worker_id: workerId, p_lease_seconds: 600 }),
   markOrigin: (env, firmId, originId, token) => rpc(env, "mark_tenant_origin_verified", { p_firm_id: firmId, p_origin_id: originId, p_verification_token: token }),
   registerProject: (env, args) => rpc(env, "register_tenant_project", args),
+  registerTenantFirm: (env, args) => rpc(env, "register_tenant_firm", args),
   recordStep: (env, args) => rpc(env, "record_provisioning_step", args),
   claimAdmin: (env, workerId) => rpc(env, "claim_admin_confirmation_job", { p_worker_id: workerId, p_lease_seconds: 300 }),
   releaseAdmin: (env, jobId, workerId, lease) => rpc(env, "release_admin_confirmation_job", { p_job_id: jobId, p_worker_id: workerId, p_lease_token: lease }),

@@ -215,7 +215,8 @@ grant execute on function control.is_platform_owner() to postgres, service_role;
 
 create or replace function public.claim_admin_confirmation_job(p_worker_id text,p_lease_seconds integer default 180)
 returns table (
-  job_id uuid,firm_id uuid,invitation_id uuid,token_hash text,admin_email text,expires_at timestamptz,
+  job_id uuid,firm_id uuid,invitation_id uuid,token_hash text,admin_email text,
+  firm_name text,firm_slug text,canonical_origin text,expires_at timestamptz,
   project_ref text,project_url text,publishable_key text,secret_bundle_ref text,lease_token uuid
 )
 language plpgsql
@@ -240,9 +241,10 @@ begin
     lease_expires_at=clock_timestamp()+make_interval(secs=>p_lease_seconds),updated_at=clock_timestamp()
   where id=v_job.id;
   return query
-  select v_job.id,v_job.firm_id,v_inv.id,v_inv.token_hash,f.admin_email,v_inv.expires_at,
+  select v_job.id,v_job.firm_id,v_inv.id,v_inv.token_hash,f.admin_email,f.name,f.slug,o.canonical_origin,v_inv.expires_at,
     tp.project_ref,tp.project_url,tp.publishable_key,tp.secret_bundle_ref,v_token
   from control.platform_firms f
+  join control.tenant_origins o on o.firm_id=f.id and o.origin_id='tekgo-primary' and o.status='verified'
   join control.tenant_projects tp on tp.firm_id=f.id
   where f.id=v_job.firm_id;
 end;

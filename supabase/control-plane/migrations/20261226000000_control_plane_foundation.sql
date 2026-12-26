@@ -582,8 +582,10 @@ $function$;
 
 create or replace function public.claim_provisioning_job(p_worker_id text,p_lease_seconds integer default 180)
 returns table (
-  job_id uuid,firm_id uuid,admin_email text,project_region text,template_version text,
-  lease_token uuid,attempt_count integer
+  job_id uuid,firm_id uuid,firm_name text,firm_slug text,admin_email text,
+  project_region text,template_version text,bundle_key text,bundle_sha256 text,manifest_sha256 text,
+  canonical_origin text,origin_id text,verification_token text,project_ref text,project_url text,
+  publishable_key text,secret_bundle_ref text,current_step text,lease_token uuid,attempt_count integer
 )
 language plpgsql
 security definer
@@ -614,9 +616,15 @@ begin
   insert into control.provisioning_events(job_id,actor_kind,actor_id,from_state,to_state,step,outcome)
   values(v_job.id,'worker',p_worker_id,v_job.state,'CLAIMED',v_job.current_step,'started');
   return query
-  select v_job.id,v_job.firm_id,f.admin_email,v_job.requested_region,
-         v_job.requested_template_version,v_token,v_job.attempt_count+1
-  from control.platform_firms f where f.id=v_job.firm_id;
+  select v_job.id,v_job.firm_id,f.name,f.slug,f.admin_email,v_job.requested_region,
+    v_job.requested_template_version,rv.bundle_key,rv.bundle_sha256,rv.manifest_sha256,
+    o.canonical_origin,o.origin_id,o.verification_token,tp.project_ref,tp.project_url,
+    tp.publishable_key,tp.secret_bundle_ref,v_job.current_step,v_token,v_job.attempt_count+1
+  from control.platform_firms f
+  join control.tenant_origins o on o.firm_id=f.id and o.origin_id='tekgo-primary'
+  join control.release_versions rv on rv.template_version=v_job.requested_template_version
+  left join control.tenant_projects tp on tp.firm_id=f.id
+  where f.id=v_job.firm_id;
 end;
 $function$;
 
@@ -641,14 +649,18 @@ begin
     or v_job.lease_expires_at is null or v_job.lease_expires_at<=clock_timestamp() then
     raise exception 'Provisioning lease or state is invalid';
   end if;
-  if p_template_version is null or p_region is null or p_template_version<>v_job.template_version or p_region<>v_job.project_region then
+  if p_template_version is null or p_region is null
+    or p_template_version<>v_job.requested_template_version or p_region<>v_job.requested_region then
     raise exception 'Project configuration does not match the approved request';
   end if;
-  if p_project_ref is null or p_project_url is null or p_project_ref !~ '^[a-z0-9]{20}
+  if p_project_ref is null or p_project_url is null or p_project_ref !~ '^[a-z]{20}$'
+    or p_project_url is distinct from ('https://' || p_project_ref || '.supabase.co') then
     raise exception 'Invalid Supabase project reference or URL';
   end if;
   if p_publishable_key is null or length(p_publishable_key)<20 then raise exception 'Invalid publishable key'; end if;
-  if p_secret_bundle_ref is null or p_secret_bundle_ref !~ '^tenant/[0-9a-f-]{36}/[A-Za-z0-9._-]+ raise exception 'Invalid encrypted secret bundle reference'; end if;
+  if p_secret_bundle_ref is null or p_secret_bundle_ref !~ '^tenant/[0-9a-f-]{36}/[A-Za-z0-9._-]+$' then
+    raise exception 'Invalid encrypted secret bundle reference';
+  end if;
   if not exists(select 1 from control.tenant_origins o where o.firm_id=v_job.firm_id and o.origin_id='tekgo-primary' and o.status='verified') then
     raise exception 'Canonical tenant origin must be verified before project registration';
   end if;
@@ -670,6 +682,7 @@ begin
   return true;
 end;
 $function$;
+
 
 create or replace function public.record_provisioning_step(
   p_job_id uuid,

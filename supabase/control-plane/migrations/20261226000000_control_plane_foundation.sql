@@ -298,7 +298,7 @@ begin
 end;
 $function$;
 
-create or replace function public.tenant_route_lookup(p_slug text)
+create or replace function public.tenant_route_lookup(p_canonical_origin text)
 returns table (
   project_url text,
   publishable_key text,
@@ -316,7 +316,7 @@ as $function$
   join control.tenant_projects tp on tp.firm_id=f.id and tp.project_status='ready'
   join control.tenant_origins o on o.firm_id=f.id and o.status='verified'
   join control.tenant_licenses l on l.firm_id=f.id and l.status in ('trial','active')
-  where f.slug=lower(btrim(p_slug)) and f.status='active'
+  where o.canonical_origin=p_canonical_origin and f.status='active'
     and (l.starts_at is null or l.starts_at<=now()) and (l.ends_at is null or l.ends_at>now())
   order by o.verified_at desc
   limit 1;

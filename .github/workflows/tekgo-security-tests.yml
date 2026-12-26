@@ -59,9 +59,14 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d tekgo_test -v ON_ERROR_STOP=1 -f supabase/reconstructed/shared-demo-reference-baseline.sql
-      - name: Verify reconstructed objects
+      - name: Apply central control-plane foundation in isolated PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d tekgo_test -v ON_ERROR_STOP=1 -f supabase/control-plane/migrations/20261226000000_control_plane_foundation.sql
+      - name: Verify reconstructed and control-plane objects
         env:
           PGPASSWORD: postgres
         run: |
           psql -h localhost -U postgres -d tekgo_test -v ON_ERROR_STOP=1 -c "select count(*) = 12 as twelve_tables from pg_tables where schemaname='public';"
           psql -h localhost -U postgres -d tekgo_test -v ON_ERROR_STOP=1 -c "select count(*) = 23 as twenty_three_policies from pg_policies where schemaname in ('public','storage');"
+          psql -h localhost -U postgres -d tekgo_test -v ON_ERROR_STOP=1 -f supabase/control-plane/tests/control-plane.integration.sql"

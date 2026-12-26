@@ -148,13 +148,13 @@
       },
       "security_review": "docs/security/phase-0c-dropbox-security-review.md plus docs/security/phase-0d-task-4a-origin-hardening.md",
       "findings": [
-        "HIGH finding: active non-admin members could execute backups; repository handler now requires a current active firm administrator before every authenticated Dropbox action, including backup and status/history.",
-        "HIGH finding: OAuth callback previously trusted stored state without current authorization; callback now confirms the Auth user exists and is not banned, then revalidates the exact active admin membership and active firm before token exchange and again immediately before connection upsert.",
-        "MEDIUM: OAuth state selection and deletion remain separate requests; atomic single-use state is a separate task and remains unresolved.",
-        "MEDIUM: production app origin remains hardcoded; tenant-origin redesign is a separate task and remains unresolved.",
-        "MEDIUM: broader runtime configuration validation remains unresolved."
+        "HIGH finding in deployed v13: active non-admin members could execute backups; the feature-branch handler now requires a current active firm administrator before every authenticated Dropbox action.",
+        "HIGH finding in deployed v13: OAuth callback previously trusted stored state without current authorization; the feature-branch callback now checks the Auth user and revalidates exact active admin membership and active firm before token exchange and immediately before connection upsert.",
+        "MEDIUM finding: OAuth state consumption is now represented by an atomic DELETE ... RETURNING RPC and client helper; Deno and isolated PostgreSQL concurrency/ACL tests remain unrun.",
+        "MEDIUM finding: feature branch now uses validated server-side single-origin configuration and binds OAuth state to a stable origin ID; live deployed v13 remains unchanged and future multi-tenant origin registry is not implemented.",
+        "Runtime and migration artifacts have static review only; no live migration, secret update, deployment or merge has occurred."
       ],
-      "required_action": "Apply migration only in a separately approved isolated environment, execute Deno and concurrent PostgreSQL/ACL regression tests, then request deployment review. Tenant-origin redesign remains separate.",
+      "required_action": "Run Deno unit tests and isolated PostgreSQL/ACL/concurrency tests against a disposable database; validate configured origin values in an isolated Edge Function environment; then request separate migration and deployment review.",
       "authorization_hardening": {
         "repository_source": "supabase/functions/dropbox-backup/index.ts",
         "regression_checklist": "docs/security/dropbox-admin-authorization-regression-checklist.md",
@@ -165,7 +165,7 @@
           "Authorization dependency failures fail closed with HTTP 503; denied access returns HTTP 403."
         ],
         "unauthorized_side_effects": "No connection upsert/delete, backup run creation, Dropbox API call, Storage read, or backup-history disclosure.",
-        "static_review": "SOURCE PATCH PREPARED; exact preservation checks required before commit.",
+        "static_review": "Feature-branch static review complete; runtime tests remain unrun.",
         "runtime_tests": "NOT_RUN",
         "live_supabase_changed": false,
         "deployed": false,
@@ -181,7 +181,8 @@
           "isolated_postgres_tests": "NOT_RUN",
           "live_supabase_changed": false,
           "deployed": false
-        }
+        },
+        "tenant_origin": "See tenant_origin_hardening; transitional single-origin artifacts committed, not deployed."
       },
       "tenant_origin_hardening": {
         "mode": "TRANSITIONAL_SINGLE_ORIGIN",

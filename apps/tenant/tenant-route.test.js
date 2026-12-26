@@ -28,6 +28,8 @@ test("rejects mismatched origins and non-canonical browser origins", () => {
 });
 
 test("rejects non-Supabase or non-canonical tenant project URLs", () => {
+  const alphanumericRefUrl = "https://abc123def456ghi789jk.supabase.co";
+  assert.equal(validateTenantRoute({ ...validRoute, project_url: alphanumericRefUrl }, origin).projectUrl, alphanumericRefUrl);
   assert.equal(validateTenantRoute({ ...validRoute, project_url: "https://evil.example" }, origin), null);
   assert.equal(validateTenantRoute({ ...validRoute, project_url: projectUrl + "/path" }, origin), null);
 });

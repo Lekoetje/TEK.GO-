@@ -4,3 +4,4 @@ window.TEKGO_CONTROL_PLANE_CONFIG = Object.freeze({
   url: "",
   publishableKey: "",
 });
+window.TEKGO_FEATURES = Object.freeze({ dropboxBackup: false });

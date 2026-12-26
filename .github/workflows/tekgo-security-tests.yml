@@ -38,6 +38,7 @@ jobs:
           deno test supabase/functions/dropbox-backup/runtime-config.test.ts
           deno test apps/tenant/tenant-route.test.ts
           deno test apps/provisioner/src/security.test.js
+          deno check --no-lock supabase/functions/send-calendar-reminders/index.ts
       - name: Resolve and load Cloudflare provisioner modules
         working-directory: apps/provisioner
         run: |

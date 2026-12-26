@@ -37,6 +37,7 @@ begin
 
   select lease_token into v_lease from public.claim_provisioning_job('ci-worker',180);
   if v_lease is not null then raise exception 'Provisioning started before a cost quote existed'; end if;
+  perform public.owner_set_tenant_license(v_firm,'pilot','trial',null);
   if not public.owner_set_provisioning_cost_quote(v_job,0,'USD','Supabase project quote: zero monthly cost',now()+interval '1 day') then
     raise exception 'Zero-cost quote was not recorded';
   end if;
@@ -93,6 +94,7 @@ begin
   begin
     select firm_id,job_id into v_firm2,v_job2
     from public.owner_create_firm_request('Paid Test Firm','paid-test-firm','admin2@firm.test','eu-west-2','1.0.0','dddddddd-dddd-4ddd-8ddd-dddddddddddd');
+    perform public.owner_set_tenant_license(v_firm2,'pilot','trial',null);
     perform public.owner_set_provisioning_cost_quote(v_job2,5.00,'USD','Supabase project monthly cost quote',now()+interval '1 day');
     select job_id into v_claimed_job from public.claim_provisioning_job('ci-worker-2',180);
     if v_claimed_job is not null then raise exception 'Paid project was provisioned before cost approval'; end if;

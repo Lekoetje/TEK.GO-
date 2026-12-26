@@ -227,24 +227,24 @@ begin
   if p_worker_id is null or btrim(p_worker_id)='' then raise exception 'Worker ID required'; end if;
   if p_lease_seconds<30 or p_lease_seconds>900 then raise exception 'Lease duration out of range'; end if;
   select j.* into v_job from control.provisioning_jobs j
-  join control.tenant_admin_invitations i on i.firm_id=j.firm_id
-  where j.state='AWAITING_ADMIN' and i.consumed_at is null and i.revoked_at is null and i.expires_at>clock_timestamp()
+  where j.state='AWAITING_ADMIN'
     and (j.lease_expires_at is null or j.lease_expires_at<clock_timestamp())
   order by j.updated_at
-  for update of j skip locked limit 1;
+  for update skip locked limit 1;
   if not found then return; end if;
-  select * into v_inv from control.tenant_admin_invitations where firm_id=v_job.firm_id
-    and consumed_at is null and revoked_at is null and expires_at>clock_timestamp()
+  select * into v_inv from control.tenant_admin_invitations
+  where firm_id=v_job.firm_id and consumed_at is null and revoked_at is null and expires_at>clock_timestamp()
   order by created_at desc limit 1;
-  if not found then return; end if;
   v_token:=gen_random_uuid();
   update control.provisioning_jobs set worker_id=p_worker_id,lease_token=v_token,
     lease_expires_at=clock_timestamp()+make_interval(secs=>p_lease_seconds),updated_at=clock_timestamp()
   where id=v_job.id;
   return query
-  select v_job.id,v_job.firm_id,v_inv.id,v_inv.token_hash,v_inv.email,v_inv.expires_at,
+  select v_job.id,v_job.firm_id,v_inv.id,v_inv.token_hash,f.admin_email,v_inv.expires_at,
     tp.project_ref,tp.project_url,tp.publishable_key,tp.secret_bundle_ref,v_token
-  from control.tenant_projects tp where tp.firm_id=v_job.firm_id;
+  from control.platform_firms f
+  join control.tenant_projects tp on tp.firm_id=f.id
+  where f.id=v_job.firm_id;
 end;
 $function$;
 

@@ -38,12 +38,33 @@ async function userFromRequest(req: Request) {
   if (!r.ok) throw new Error("Your sign-in session is invalid.");
   return await r.json();
 }
-async function firmMember(userId: string) {
-  const r = await fetch(DB + "firm_members?user_id=eq." + encodeURIComponent(userId) + "&active=eq.true&select=firm_id,role", { headers: serviceHeaders });
-  if (!r.ok) throw new Error("Could not verify firm membership.");
-  const rows = await r.json();
-  if (!rows.length) throw new Error("Your account is not an active member of this firm.");
-  return { firm_id: rows[0].firm_id as string, role: rows[0].role as string };
+class AuthorizationError extends Error {
+  status: number;
+  constructor(message: string, status = 403) { super(message); this.name = "AuthorizationError"; this.status = status; }
+}
+async function requireActiveFirmAdmin(userId: string, expectedFirmId?: string) {
+  const firmFilter = expectedFirmId ? "&firm_id=eq." + encodeURIComponent(expectedFirmId) : "";
+  const memberResp = await fetch(DB + "firm_members?user_id=eq." + encodeURIComponent(userId) + firmFilter + "&active=eq.true&select=firm_id,role", { headers: serviceHeaders });
+  if (!memberResp.ok) throw new AuthorizationError("Could not verify firm membership.", 503);
+  const members = await memberResp.json();
+  if (!members.length) throw new AuthorizationError("An active firm membership is required.");
+  const member = members[0];
+  if (member.role !== "admin") throw new AuthorizationError("Only an active firm administrator can manage Dropbox.");
+  if (expectedFirmId && member.firm_id !== expectedFirmId) throw new AuthorizationError("This Dropbox authorization does not belong to your firm.");
+  const firmResp = await fetch(DB + "firm_accounts?id=eq." + encodeURIComponent(member.firm_id) + "&select=id,status", { headers: serviceHeaders });
+  if (!firmResp.ok) throw new AuthorizationError("Could not verify firm status.", 503);
+  const firms = await firmResp.json();
+  if (!firms.length || firms[0].status !== "active") throw new AuthorizationError("This firm is not active.");
+  return { firm_id: member.firm_id as string, role: member.role as string };
+}
+async function requireExistingAuthUser(userId: string) {
+  const r = await fetch(SUPABASE_URL + "/auth/v1/admin/users/" + encodeURIComponent(userId), { headers: serviceHeaders });
+  if (!r.ok) throw new AuthorizationError("The Dropbox authorization account is no longer available.");
+  const data = await r.json();
+  const account = data.user || data;
+  if (account.id !== userId || (account.banned_until && new Date(account.banned_until).getTime() > Date.now())) {
+    throw new AuthorizationError("The Dropbox authorization account is no longer active.");
+  }
 }
 async function dropboxToken(code: string) {
   const body = new URLSearchParams({ code, grant_type: "authorization_code", redirect_uri: REDIRECT_URI });
@@ -186,20 +207,27 @@ Deno.serve(async (req: Request) => {
       if (!stateResp.ok || !states.length || new Date(states[0].expires_at) < new Date()) return new Response("Dropbox connection expired. Return to TEK.Go and try again.", { status: 400 });
       const saved = states[0];
       await fetch(DB + "firm_dropbox_oauth_states?state_hash=eq." + encodeURIComponent(stateHash), { method: "DELETE", headers: serviceHeaders });
+      // OAuth state identifies the initiator only; it is not continuing authorization.
+      await requireExistingAuthUser(saved.user_id);
+      await requireActiveFirmAdmin(saved.user_id, saved.firm_id);
       const token = await dropboxToken(code);
       const accountResp = await fetch("https://api.dropboxapi.com/2/users/get_current_account", { method: "POST", headers: { Authorization: "Bearer " + token.access_token } });
       const account = await accountResp.json();
       if (!accountResp.ok) throw new Error("Could not read the Dropbox account details.");
+      // Revalidate immediately before the privileged connection upsert.
+      await requireExistingAuthUser(saved.user_id);
+      await requireActiveFirmAdmin(saved.user_id, saved.firm_id);
       const up = await fetch(DB + "firm_dropbox_connections?on_conflict=firm_id", { method: "POST", headers: { ...serviceHeaders, Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ firm_id: saved.firm_id, dropbox_account_id: account.account_id, dropbox_account_name: account.name?.display_name || "", encrypted_refresh_token: await encrypt(token.refresh_token), connected_by: saved.user_id, connected_at: new Date().toISOString(), updated_at: new Date().toISOString() }) });
       if (!up.ok) throw new Error("Could not save the Dropbox connection.");
       return Response.redirect(APP_ORIGIN + "/?dropbox=connected", 302);
     }
     if (req.method !== "POST") return json({ error: "Use POST for TEK.Go actions." }, 405);
     const user = await userFromRequest(req);
-    const member = await firmMember(user.id);
+    // All Dropbox actions include connection metadata or backup history; require
+    // a current active firm administrator before any action-specific work.
+    const member = await requireActiveFirmAdmin(user.id);
     const firmId = member.firm_id;
     const body = await req.json();
-    if ((body.action === "connect" || body.action === "disconnect") && member.role !== "admin") throw new Error("Only the firm administrator can connect or disconnect Dropbox.");
     if (body.action === "connect") {
       const state = b64(crypto.getRandomValues(new Uint8Array(32))).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
       const saved = await fetch(DB + "firm_dropbox_oauth_states", { method: "POST", headers: { ...serviceHeaders, Prefer: "return=minimal" }, body: JSON.stringify({ state_hash: await sha(state), firm_id: firmId, user_id: user.id, expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString() }) });
@@ -233,6 +261,7 @@ Deno.serve(async (req: Request) => {
     }
     return json({ error: "Unknown action." }, 400);
   } catch (error) {
-    return json({ error: error instanceof Error ? error.message : "Request failed." }, 400);
+    const status = error instanceof AuthorizationError ? error.status : 400;
+    return json({ error: error instanceof Error ? error.message : "Request failed." }, status);
   }
 });

@@ -1,5 +1,5 @@
 {
-  "manifest_version": "0.4.1",
+  "manifest_version": "0.4.2",
   "template_id": "TEKGO-TENANT-TEMPLATE",
   "status": "INCOMPLETE_NOT_PROVISIONING_READY",
   "classification": "recovery_manifest",
@@ -137,7 +137,7 @@
       "name": "dropbox-backup",
       "deployed_version": 13,
       "repository_source": "supabase/functions/dropbox-backup/index.ts",
-      "status": "RECOVERED_DEPLOYMENT_SNAPSHOT_SECURITY_REVIEWED_HIGH_FINDINGS",
+      "status": "RECOVERED_V13_ADMIN_AUTHORIZATION_HARDENING_COMMITTED_STATIC_REVIEW_ONLY_RUNTIME_TESTS_NOT_RUN",
       "recovery_provenance": {
         "source": "Live deployed Supabase Edge Function",
         "deployed_version": 13,
@@ -148,13 +148,28 @@
       },
       "security_review": "docs/security/phase-0c-dropbox-security-review.md",
       "findings": [
-        "HIGH: backup action does not enforce firm administrator role; active non-admin members can request backups.",
-        "HIGH: OAuth callback does not revalidate active administrator membership before persisting Dropbox connection.",
-        "HIGH: OAuth state is selected and deleted in separate requests; state consumption is not atomic or reliably single-use.",
-        "MEDIUM: production app origin is hardcoded, preventing secure tenant-specific redirects.",
-        "MEDIUM: runtime configuration validation omits required Supabase URL and keys."
+        "HIGH finding: active non-admin members could execute backups; repository handler now requires a current active firm administrator before every authenticated Dropbox action, including backup and status/history.",
+        "HIGH finding: OAuth callback previously trusted stored state without current authorization; callback now confirms the Auth user exists and is not banned, then revalidates the exact active admin membership and active firm before token exchange and again immediately before connection upsert.",
+        "MEDIUM: OAuth state selection and deletion remain separate requests; atomic single-use state is a separate task and remains unresolved.",
+        "MEDIUM: production app origin remains hardcoded; tenant-origin redesign is a separate task and remains unresolved.",
+        "MEDIUM: broader runtime configuration validation remains unresolved."
       ],
-      "required_action": "Do not use as a clean-tenant production template until the security findings are implemented and regression-tested."
+      "required_action": "Run the Dropbox authorization regression matrix in an isolated environment. Keep atomic OAuth-state consumption, tenant-origin redesign, and runtime configuration hardening as separate approved tasks.",
+      "authorization_hardening": {
+        "repository_source": "supabase/functions/dropbox-backup/index.ts",
+        "regression_checklist": "docs/security/dropbox-admin-authorization-regression-checklist.md",
+        "authorization_rules": [
+          "Authenticated POST actions connect, disconnect, backup and status require firm_members.active=true and role=admin.",
+          "The associated firm_accounts row must exist with status=active.",
+          "OAuth callback validates the Auth user still exists and is not currently banned, then revalidates the saved user_id + saved firm_id membership and firm status before token exchange and immediately before connection upsert.",
+          "Authorization dependency failures fail closed with HTTP 503; denied access returns HTTP 403."
+        ],
+        "unauthorized_side_effects": "No connection upsert/delete, backup run creation, Dropbox API call, Storage read, or backup-history disclosure.",
+        "static_review": "SOURCE PATCH PREPARED; exact preservation checks required before commit.",
+        "runtime_tests": "NOT_RUN",
+        "live_supabase_changed": false,
+        "deployed": false
+      }
     }
   ],
   "scheduled_jobs": [
@@ -205,7 +220,8 @@
     "docs/security/first-firm-administrator-regression-checklist.md",
     "docs/security/phase-0c-dropbox-security-review.md",
     "docs/security/send-calendar-reminders-v9-regression-checklist.md",
-    "docs/security/phase-0d-calendar-reminder-parity-review.md"
+    "docs/security/phase-0d-calendar-reminder-parity-review.md",
+    "docs/security/dropbox-admin-authorization-regression-checklist.md"
   ],
   "provisioning_ready": false,
   "blocking_items": [

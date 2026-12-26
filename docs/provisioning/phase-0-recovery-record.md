@@ -147,3 +147,29 @@ The repository source now preserves the exact deployed v9 entrypoint and HMAC ga
 
 No live Supabase changes, SQL execution, project creation, deployment, merge, or branch switch occurred.
 
+
+
+## Phase 0D Task 2 — Dropbox administrator authorization
+
+**Status:** Repository authorization hardening committed; runtime regression tests not run.
+
+### Implementation
+
+- Replaced the previous active-member lookup with a server-side `requireActiveFirmAdmin` check.
+- All authenticated POST actions (`connect`, `disconnect`, `backup`, and `status`, which returns sensitive connection metadata and backup history) require a current `firm_members.active = true`, `role = 'admin'` membership and a corresponding `firm_accounts.status = 'active'` row.
+- OAuth callback now treats the stored state only as an identifier for the initiating user and firm. It checks the Auth admin user endpoint to confirm the account still exists and is not currently banned, then revalidates the exact user+firm membership and active firm status before Dropbox token exchange and repeats those checks immediately before connection upsert.
+- Membership/firm lookup failures fail closed (503); denied authorization returns 403.
+- Unauthorized actions are rejected before action-specific privileged work, preventing backup-run creation, connection deletion/upsert, Dropbox calls, Storage reads and backup-history disclosure.
+
+### Preservation and scope
+
+- AES-GCM refresh-token encryption, Dropbox token handling, backup export/upload logic and firm-scoped data queries were left unchanged.
+- OAuth state SELECT/DELETE remains non-atomic by design in this task; atomic state consumption is a separate task.
+- Hardcoded app origin, CORS and OAuth completion redirect remain unchanged; tenant-origin redesign is a separate task.
+- No SQL, live Supabase changes, production configuration changes, deployment or merge occurred.
+
+### Regression evidence
+
+- Added `docs/security/dropbox-admin-authorization-regression-checklist.md`.
+- The checklist covers active admin allow, active ordinary member deny, inactive member deny, suspended firm deny, admin demotion/revocation during OAuth, cross-firm state mismatch, deleted/banned Auth user, unavailable authorization dependencies, and preservation of an existing Dropbox connection after unauthorized requests.
+- Static source review only. Runtime, integration and live tests were NOT RUN; do not treat the checklist as passed.

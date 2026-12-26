@@ -50,12 +50,15 @@
   }
 
   async function refreshDashboard() {
-    const [releases,firms]=await Promise.all([
+    const [releases,firms,pricing]=await Promise.all([
       client.rpc("owner_list_approved_releases"),
-      client.rpc("owner_list_platform_firms")
+      client.rpc("owner_list_platform_firms"),
+      client.rpc("owner_list_tenant_license_pricing")
     ]);
     if(releases.error) throw releases.error;
     if(firms.error) throw firms.error;
+    if(pricing.error) throw pricing.error;
+    const pricingByFirm=new Map((pricing.data||[]).map(item=>[item.firm_id,item]));
     const releaseSelect=$("release");releaseSelect.replaceChildren();
     if(!releases.data?.length){
       releaseSelect.append(make("option","No approved release available"));
@@ -67,7 +70,8 @@
       $("createFirm").disabled=false;
     }
     const body=$("firmsBody");body.replaceChildren();
-    for(const firm of firms.data||[]){
+    for(const row of firms.data||[]){
+      const firm={...row,...(pricingByFirm.get(row.firm_id)||{})};
       const tr=make("tr");
       const name=make("td");name.append(make("strong",firm.name),make("div",firm.slug));tr.append(name);
       tr.append(make("td",firm.admin_email));
@@ -94,7 +98,17 @@
       trial.addEventListener("click",()=>setTrial(firm.firm_id));actions.append(trial);
       const suspend=make("button",firm.firm_status==="suspended"?"Reactivate":"Suspend");suspend.className=firm.firm_status==="suspended"?"secondary":"danger";
       suspend.addEventListener("click",()=>setStatus(firm.firm_id,firm.firm_status==="suspended"?"active":"suspended"));actions.append(suspend);
-      tr.append(actions);body.append(tr);
+      tr.append(actions);
+      const licensePrice=make("td");
+      if(firm.price_amount===null||firm.price_amount===undefined){
+        licensePrice.append(make("div","Not set"));
+      }else{
+        licensePrice.append(make("div","ZAR "+Number(firm.price_amount).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})));
+        licensePrice.append(make("div",firm.billing_interval||"Interval not set"));
+      }
+      const setPrice=make("button","Set license price");setPrice.className="secondary";
+      setPrice.addEventListener("click",()=>setLicensePrice(firm));licensePrice.append(setPrice);
+      tr.append(licensePrice);body.append(tr);
     }
     notice("Control-plane data refreshed.");
   }
@@ -125,6 +139,20 @@
   async function setTrial(firmId){
     const {error}=await client.rpc("owner_set_tenant_license",{p_firm_id:firmId,p_plan_code:"pilot",p_status:"trial",p_ends_at:null});
     if(error){notice(error.message,true);return;}await refreshDashboard();
+  }
+  async function setLicensePrice(firm){
+    const raw=prompt("Customer license price in ZAR (leave blank to clear):",firm.price_amount===null||firm.price_amount===undefined?"":String(firm.price_amount));
+    if(raw===null)return;
+    let amount=null,interval=null;
+    if(raw.trim()!==""){
+      amount=Number(raw);
+      if(!Number.isFinite(amount)||amount<0||amount>9999999999.99){notice("Enter a valid non-negative ZAR price.",true);return;}
+      interval=(prompt("Billing interval: monthly, annual or one_time",firm.billing_interval||"monthly")||"").toLowerCase();
+      if(!["monthly","annual","one_time"].includes(interval)){notice("Invalid billing interval.",true);return;}
+    }
+    const {error}=await client.rpc("owner_set_tenant_license_pricing",{p_firm_id:firm.firm_id,p_price_amount:amount,p_billing_interval:interval});
+    if(error){notice(error.message,true);return;}
+    await refreshDashboard();
   }
   async function setStatus(firmId,status){
     if(!confirm("Set firm status to "+status+"?"))return;

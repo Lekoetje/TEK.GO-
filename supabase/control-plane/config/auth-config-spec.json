@@ -1,0 +1,29 @@
+{
+  "disable_signup": true,
+  "email_confirmation_required": true,
+  "mailer_autoconfirm": false,
+  "mailer_allow_unverified_email_sign_ins": false,
+  "external_email_enabled": true,
+  "mailer_secure_email_change_enabled": true,
+  "password_min_length": 14,
+  "password_hibp_enabled": true,
+  "mfa_totp_enroll_enabled": true,
+  "mfa_totp_verify_enabled": true,
+  "aal2_required_for_platform_owner_rpc": true,
+  "site_url": "{{CONTROL_PLANE_CANONICAL_ORIGIN}}",
+  "uri_allow_list": "{{CONTROL_PLANE_CANONICAL_ORIGIN}}/index.html",
+  "smtp": {
+    "host": "{{SMTP_HOST}}",
+    "port": "{{SMTP_PORT}}",
+    "username": "{{SMTP_USERNAME}}",
+    "password_secret_name": "SMTP_PASSWORD",
+    "sender_email": "{{SMTP_SENDER_EMAIL}}",
+    "sender_name": "TEK.Go Platform"
+  },
+  "notes": [
+    "Create the first verified owner Auth user manually before enabling disable_signup.",
+    "The first platform-owner row is inserted only by the one-time privileged bootstrap SQL.",
+    "Platform-owner RPCs require an AAL2 session; verify TOTP before using the owner dashboard.",
+    "No service-role key or database password belongs in this configuration or in browser assets."
+  ]
+}

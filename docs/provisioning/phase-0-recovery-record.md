@@ -1,23 +1,21 @@
 # TEK.Go master-template recovery record
 
-**Record version:** 0.2.0  
+**Record version:** 0.3.0  
 **Template:** TEKGO-TENANT-TEMPLATE  
-**Status:** INCOMPLETE — not approved for provisioning  
+**Status:** INCOMPLETE — reconstructed baseline and CI checks exist; not approved for real provisioning  
 **Source project:** `uqmvyivngvmmdafwiyuy`  
 **Branch:** `feat/owner-dashboard-navigation`  
 **Previous recovery commit:** `551499c71024afa8440c2494e470f077f2cdde77`
 
 ## Migration-source recovery result
 
-The 21 applied migration names and order are documented in the Phase 0 inventory. Further repository inspection found:
-
-- No `supabase/migrations` directory on the feature branch.
-- No `supabase/migrations` directory on `main`.
-- No Git commit history for the `supabase/migrations` path.
+The 21 applied historical migration names and order are documented in the Phase 0 inventory. Repository/history inspection did not recover the original SQL source for those applied migrations.
 
 **Recovered original migration SQL files: 0 of 21.**
 
-No historical SQL has been recreated or falsely labelled as original. A reconstructed baseline has **not** been authored because a verified complete schema export is not yet available as a source artifact. The next safe step is to obtain authoritative DDL/object definitions and generate a new baseline with a distinct timestamp/version and an explicit `RECONSTRUCTED — NOT HISTORICAL` header.
+The feature branch now contains a separately named, explicitly labelled reconstructed tenant baseline at `supabase/tenant-template/migrations/20261226000000_reconstructed_tenant_baseline.sql`, plus forward migrations for Dropbox OAuth state/origin binding, first-admin onboarding and calendar Vault/cron configuration. A separate shared-demo reference baseline is used only by the isolated CI harness. None of these new files is represented as one of the original 21 migrations.
+
+GitHub Actions applies the reconstructed reference baseline, the clean tenant baseline and the follow-up migrations in ephemeral PostgreSQL; it also runs Deno/Node checks and builds/verifies the immutable release ZIP. This is useful local reproducibility evidence, not proof of a clean real Supabase project. No dedicated control-plane or tenant Supabase project has been created.
 
 ## Dropbox Edge Function
 
@@ -59,17 +57,17 @@ A new independent firm template is not considered reproducible until all are ver
 8. Tenant bootstrap and first-admin onboarding with no copied existing firm data.
 9. Automated clean-project deployment test and security regression checks.
 
-**Current result: NOT VERIFIED.** The repository currently contains useful documentation and function source, but not enough authoritative database/configuration source to reproduce a clean firm environment.
+**Current result: PARTIALLY VERIFIED LOCALLY.** The repository contains a reconstructed baseline and follow-up migrations, and isolated CI applies/tests them successfully. The original migration chain remains unrecovered and no clean real Supabase tenant has been provisioned, so production reproducibility is not established.
 
 ## Outstanding blockers
 
 1. Original 21 migration SQL files not present in inspected repository history/branches.
 2. Full authoritative schema export and object definitions not yet committed.
-3. Auth SMTP, email verification, site URL and redirect configuration not recovered.
-4. Full deployed secret-name and non-secret function configuration inventory incomplete.
-5. Recovered Dropbox source requires security/code review.
-6. Exact cron definitions and function runtime configuration need source-controlled export.
-7. No clean independent tenant provisioning test has been run.
+3. Auth SMTP, email verification, site URL and redirect configuration still require real-project verification.
+4. Full deployed secret-name and non-secret function configuration inventory remains incomplete.
+5. Recovered Dropbox source has repository authorization/state hardening and CI checks, but needs clean real-tenant runtime testing; Dropbox remains disabled.
+6. Cron/verifier definitions are now source-controlled in the reconstructed tenant baseline and follow-up migration; their real Supabase/Vault/Edge runtime behavior remains unverified.
+7. No clean independent real Supabase tenant provisioning test has been run.
 
 ## Safety
 
@@ -77,7 +75,7 @@ Repository documentation and recovered Dropbox source only. No live Supabase cha
 
 ## Phase 0D Task 1 — calendar reminder v9 source recovery
 
-**Status:** Exact deployed entrypoint recovered and restored to repository; verifier/configuration dependencies remain partially unresolved.
+**Status:** Deployed v9 entrypoint recovered; HMAC verifier and single-timestamp cron configuration are represented in the reconstructed tenant baseline/follow-up migration. CI SQL and function type checks pass; real Edge Runtime/email acceptance remains outstanding.
 
 ### Source provenance and parity
 
@@ -120,7 +118,7 @@ Observed from deployed source/metadata:
 - Cron has a timestamp consistency defect: it independently evaluates `clock_timestamp()` for the header and HMAC input. Proposed fix is to compute the timestamp once and reuse it; do not alter live SQL without separate approval.
 - SQL/function body, grants, and table dependencies for `claim_due_calendar_reminders` remain unrecovered.
 
-Verifier contract details above come from the existing read-only parity-review artifact, not from newly executed SQL in this task. The secret value remains undisclosed. No live SQL was executed and no live scheduler or database object was changed.
+Verifier contract details originate from read-only live inspection and are now represented in the reconstructed tenant baseline. The secret value remains undisclosed. CI applies/tests the reconstructed verifier and cron migration in ephemeral PostgreSQL; no live SQL or live scheduler/database object was changed.
 
 ### Regression checklist
 
@@ -139,11 +137,11 @@ It covers:
 - Non-POST request.
 - Explicit assertion that failed verification never calls `claim_due_calendar_reminders`.
 
-**Test evidence:** Static source comparison and repository readback only. The checklist has NOT been executed; no Deno/runtime or integration tests are claimed.
+**Test evidence:** CI type-checks the calendar Edge Function and applies/tests the verifier, Vault configuration and single-timestamp cron migration in ephemeral PostgreSQL. Full HTTP-handler testing with a real Edge Runtime and mocked email provider remains outstanding.
 
 ### Current release gate
 
-The repository source now preserves the exact deployed v9 entrypoint and HMAC gate. Do not deploy a changed implementation or declare the cron authentication chain reproducible until verifier and cron SQL definitions are exported into versioned artifacts, the Vault secret provisioning/rotation procedure and gateway JWT credential are documented, the cron double-timestamp defect is corrected through a separately approved migration, and claim RPC dependencies are recovered and reviewed. Run the checklist only in an isolated test environment.
+The tenant template now contains the HMAC gate, verifier RPC, Vault secret provisioning/rotation, modern publishable-key/legacy-JWT gateway handling and a single-timestamp cron migration. The live cron job remains unchanged. Do not deploy to a real tenant or declare production readiness until the full Edge Runtime/email path and real Supabase Vault/cron behavior are tested in an isolated project.
 
 No live Supabase changes, SQL execution, project creation, deployment, merge, or branch switch occurred.
 
@@ -151,7 +149,7 @@ No live Supabase changes, SQL execution, project creation, deployment, merge, or
 
 ## Phase 0D Task 2 — Dropbox administrator authorization
 
-**Status:** Repository authorization hardening committed; runtime regression tests not run.
+**Status:** Repository authorization hardening committed; Deno security tests and isolated PostgreSQL integration checks pass in CI. Real Dropbox OAuth/Storage runtime tests remain outstanding; Dropbox is disabled in the tenant release.
 
 ### Implementation
 
@@ -172,12 +170,12 @@ No live Supabase changes, SQL execution, project creation, deployment, merge, or
 
 - Added `docs/security/dropbox-admin-authorization-regression-checklist.md`.
 - The checklist covers active admin allow, active ordinary member deny, inactive member deny, suspended firm deny, admin demotion/revocation during OAuth, cross-firm state mismatch, deleted/banned Auth user, unavailable authorization dependencies, and preservation of an existing Dropbox connection after unauthorized requests.
-- Static source review only. Runtime, integration and live tests were NOT RUN; do not treat the checklist as passed.
+- Deno unit tests and isolated PostgreSQL migration/integration checks pass in GitHub Actions. Real Dropbox OAuth, Storage and live-tenant runtime tests remain NOT RUN.
 
 
 ## Phase 0D Task 3 — Atomic Dropbox OAuth state consumption
 
-**Status:** Migration, Edge Function RPC integration, and Deno regression tests committed as repository artifacts only. No SQL executed.
+**Status:** Migration, Edge Function RPC integration and Deno regression tests committed; isolated PostgreSQL migration/integration checks and Deno tests pass in GitHub Actions. No live SQL executed.
 
 ### Atomic database operation
 
@@ -204,6 +202,7 @@ No live Supabase changes, SQL execution, project creation, deployment, merge, or
 
 ### Test status and restrictions
 
-- Static source checks only; Deno tests NOT RUN.
-- Isolated PostgreSQL concurrency/ACL tests NOT RUN.
+- Deno unit tests: PASSED in GitHub Actions.
+- Isolated PostgreSQL migration, replay/expiry/origin and ACL integration checks: PASSED in GitHub Actions.
+- A true simultaneous two-session PostgreSQL race and live Supabase concurrency test remain outstanding.
 - No SQL execution, live Supabase modifications, deployment, merge, production configuration change, or tenant-origin redesign.

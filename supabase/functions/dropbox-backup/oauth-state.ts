@@ -7,7 +7,7 @@ export class OAuthStateConsumptionError extends Error {
   }
 }
 
-type OAuthState = { firm_id: string; user_id: string };
+type OAuthState = { firm_id: string; user_id: string; origin_id: string };
 type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
 /**
@@ -58,9 +58,9 @@ export async function consumeOAuthState(
   }
 
   const row = rows[0] as Record<string, unknown>;
-  if (typeof row.firm_id !== "string" || typeof row.user_id !== "string") {
+  if (typeof row.firm_id !== "string" || typeof row.user_id !== "string" || typeof row.origin_id !== "string") {
     throw new OAuthStateConsumptionError("Dropbox authorization state response was invalid.", 503);
   }
 
-  return { firm_id: row.firm_id, user_id: row.user_id };
+  return { firm_id: row.firm_id, user_id: row.user_id, origin_id: row.origin_id };
 }

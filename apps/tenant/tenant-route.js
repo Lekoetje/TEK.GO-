@@ -10,7 +10,7 @@ export function validateTenantRoute(route, currentOrigin) {
   } catch { return null; }
   if (typeof publishable_key !== "string" || publishable_key.length < 20) return null;
   if (typeof origin_id !== "string" || !/^[a-z0-9][a-z0-9._-]{2,63}$/.test(origin_id)) return null;
-  if (typeof template_version !== "string" || !/^\d+\.\d+\.\d+/.test(template_version)) return null;
+  if (typeof template_version !== "string" || !/^\d+\.\d+\.\d+$/.test(template_version)) return null;
   return Object.freeze({
     projectUrl: project_url,
     publishableKey: publishable_key,

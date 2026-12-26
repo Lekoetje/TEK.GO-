@@ -47,7 +47,16 @@ create table auth.users (
   created_at timestamptz default now(),
   banned_until timestamptz
 );
-create or replace function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+create or replace function auth.uid() returns uuid language sql stable as $ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $;
+create or replace function auth.role() returns text language sql stable as $ select nullif(current_setting('request.jwt.claim.role', true), '') $;
+create or replace function vault.create_secret(p_secret text,p_name text,p_description text default null) returns uuid
+language plpgsql as $ declare v_id uuid; begin
+  insert into vault.decrypted_secrets(name,decrypted_secret) values(p_name,p_secret)
+  on conflict(name) do update set decrypted_secret=excluded.decrypted_secret
+  returning id into v_id; return v_id; end $;
+create or replace function vault.update_secret(p_id uuid,p_secret text,p_name text default null,p_description text default null) returns void
+language sql as $ update vault.decrypted_secrets set decrypted_secret=p_secret,name=coalesce(p_name,name) where id=p_id $;
+
 create or replace function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb) $$;
 
 create table storage.buckets (
@@ -64,7 +73,7 @@ create table storage.objects (
 );
 alter table storage.objects enable row level security;
 
-create table vault.decrypted_secrets (name text primary key, decrypted_secret text);
+create table vault.decrypted_secrets (id uuid primary key default gen_random_uuid(), name text unique not null, decrypted_secret text);
 create table cron.job (jobid bigserial primary key, jobname text unique, schedule text, command text);
 create or replace function cron.unschedule(bigint) returns boolean language sql as $$ select true $$;
 create or replace function cron.schedule(text,text,text) returns bigint language sql as $$ select 1::bigint $$;

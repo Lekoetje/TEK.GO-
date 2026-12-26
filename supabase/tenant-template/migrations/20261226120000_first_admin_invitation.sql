@@ -167,7 +167,15 @@ stable
 security definer
 set search_path = ''
 as $function$
-  select (i.consumed_at is not null),
+  select (
+      i.consumed_at is not null
+      and u.email_confirmed_at is not null
+      and exists(
+        select 1 from public.firm_members m
+        where m.user_id=i.consumed_by and m.firm_id=i.firm_id
+          and m.role='admin' and m.status='active'
+      )
+    ),
     i.consumed_by,u.email::text,u.email_confirmed_at,i.firm_id
   from public.firm_admin_invitations i
   left join auth.users u on u.id=i.consumed_by

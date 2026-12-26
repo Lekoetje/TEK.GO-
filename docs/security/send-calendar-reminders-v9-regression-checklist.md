@@ -13,8 +13,8 @@
 3. Required headers:
    - `x-tekgo-cron-timestamp`
    - `x-tekgo-cron-signature`
-4. Timestamp syntax: at least 10 decimal digits. Freshness/expiry is delegated to `verify_tekgo_reminder_cron`.
-5. Signature syntax: 64 hexadecimal characters. Cryptographic verification is delegated to `verify_tekgo_reminder_cron`.
+4. Timestamp syntax: at least 10 decimal digits. Freshness/expiry is delegated to `verify_tekgo_reminder_cron`, which the read-only parity review records as enforcing a 300-second window.
+5. Signature syntax at Edge: 64 hexadecimal characters (case-insensitive shape); verifier accepts lowercase hex. Cron produces lowercase SHA-256 hex. Cryptographic verification is delegated to `verify_tekgo_reminder_cron`.
 6. The function calls `verify_tekgo_reminder_cron` before `claim_due_calendar_reminders`.
 7. Only a successful HTTP response whose JSON body is boolean `true` permits reminder claiming.
 8. Missing/malformed/invalid/expired signatures and verifier errors must not call the claim RPC.
@@ -59,8 +59,16 @@ The deployed Edge Function calls:
 - JSON fields: `p_timestamp`, `p_signature`
 - Auth headers: service-role `apikey` and bearer token
 - Expected result: JSON boolean `true` only for a valid, unexpired signature.
+- HMAC-SHA256 input: UTF-8 `timestamp + ".{}"`.
+- Vault secret name: `tekgo_reminder_cron_hmac` (name only; never retrieve or commit its value).
+- Timestamp tolerance: 300 seconds.
+- Verifier rejects uppercase hex even though the Edge Function's shape regex accepts it; cron must emit lowercase hex.
 
-The verifier's SQL/function body, HMAC message canonicalization, hash algorithm, timestamp tolerance, replay protection, secret storage location/name, and rotation process were not recoverable through the available read-only Edge Function source endpoint. They must be inspected from an authoritative source before declaring the HMAC chain fully reproducible. Do not guess these details or create a replacement verifier based on assumptions.
+An additional read-only database inspection is documented in `docs/security/phase-0d-calendar-reminder-parity-review.md`. It records the following verifier details: `public.verify_tekgo_reminder_cron(p_timestamp text, p_signature text)` returns boolean; it is SECURITY DEFINER, owned by postgres, uses `search_path = pg_catalog, extensions`, and its observed EXECUTE ACL is postgres/service_role only. It rejects timestamps outside a 300-second window, retrieves Vault secret name `tekgo_reminder_cron_hmac`, computes HMAC-SHA256 over UTF-8 bytes of `p_timestamp || '.{}'`, and compares lowercase hexadecimal output. The function catches exceptions and returns false. No secret value is recorded.
+
+The same inspection records an active cron job `tekgo-send-calendar-reminders` scheduled `*/5 * * * *`. Its SQL evaluates `extract(epoch from clock_timestamp())` independently for the header timestamp and HMAC input. This can produce intermittent mismatches across a second boundary. Proposed fix: compute timestamp once and reuse it for both values; do not modify the live job without separate approval.
+
+The verifier/cron definitions are documented in the linked parity-review artifact, but still need versioned SQL/source artifacts and independent review before clean-tenant reproducibility is claimed. Do not create a replacement verifier or guess any missing details.
 
 ## Runtime configuration inventory
 
@@ -83,7 +91,7 @@ Additional dependencies requiring authoritative recovery:
 
 - Database RPC `verify_tekgo_reminder_cron` and its secret/config dependency.
 - Database RPC `claim_due_calendar_reminders` and its schema/table/privilege dependencies.
-- Cron scheduler definition, invocation URL, JWT credential source, and header-generation logic.
+- Cron scheduler definition/source, invocation URL, JWT credential source, and header-generation logic need a versioned artifact. Existing read-only parity review records job name `tekgo-send-calendar-reminders`, schedule `*/5 * * * *`, and a double timestamp-evaluation defect.
 - Required function runtime/Deno compatibility and any deployment-specific settings not exposed by the retrieved function metadata.
 
 ## Evidence record
@@ -92,3 +100,8 @@ Additional dependencies requiring authoritative recovery:
 - Source comparison before replacement showed the repository omitted timestamp/signature header validation and verifier RPC call before claiming reminders.
 - Repository outer catch previously returned the raw exception message; deployed v9 logs the error and returns `{"error":"Reminder processing failed."}`.
 - Static readback and regression execution are pending. No runtime tests have been run as part of this repository-only task.
+
+## Additional cron regression
+
+- Generate one epoch timestamp once per cron invocation and reuse the exact same value in both the timestamp header and HMAC input. The existing cron definition was observed to evaluate the clock twice; test a boundary-crossing condition so the header and signed timestamp cannot diverge.
+- Verify the cron emits lowercase hexadecimal SHA-256 signatures.

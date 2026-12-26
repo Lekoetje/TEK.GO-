@@ -23,7 +23,7 @@ This directory is the reproducible tenant database/configuration baseline for ne
 - Firm data is protected by tenant RLS; join-code access is through controlled RPCs, not direct column reads.
 - Email confirmation is required; signup remains enabled for firm access-code onboarding, with administrator approval for ordinary members.
 - The first firm administrator is invited through a one-time token and becomes active only after email verification and the atomic bootstrap RPC.
-- Calendar reminders use timestamped HMAC verification and three per-tenant Vault secrets: project_url, anon_jwt and tekgo_reminder_cron_hmac. A service-only RPC provisions them together; the cron gateway uses a legacy anon JWT when available, otherwise the Edge Function is deployed with gateway JWT verification disabled and relies on its HMAC gate.
+- Calendar reminders use timestamped HMAC verification and three per-tenant Vault secrets: project_url, anon_jwt and tekgo_reminder_cron_hmac. A service-only RPC provisions them together; the cron gateway uses a legacy anon JWT when available, otherwise the Edge Function is deployed with gateway JWT verification disabled and relies on its HMAC gate. The follow-up cron migration computes one timestamp and reuses it for both the request header and HMAC input.
 - Dropbox backup is intentionally disabled in the tenant UI and is not deployed until the central OAuth callback-broker/token-handoff design is completed and reviewed.
 
 ## Configuration

@@ -60,7 +60,7 @@ create table control.tenant_origins (
   verification_token text,
   verified_at timestamptz,
   created_at timestamptz not null default now(),
-  check (canonical_origin ~ '^https://[^/?#@]+
+  check (canonical_origin ~ '^https://[^/?#@]+$' and canonical_origin=lower(canonical_origin)),
   unique (firm_id, origin_id)
 );
 

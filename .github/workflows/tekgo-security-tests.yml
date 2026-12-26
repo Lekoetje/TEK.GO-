@@ -48,7 +48,7 @@ jobs:
         run: |
           npm install --omit=dev --ignore-scripts
           node --input-type=module -e "import('./src/index.js').then(() => process.stdout.write('provisioner module loaded\\n'))"
-          node --test src/deployment.test.js
+          node --test src/deployment.test.js src/service-auth.test.js
       - name: Build and verify immutable tenant release bundle
         run: |
           bash scripts/build-tenant-release.sh 0.5.0

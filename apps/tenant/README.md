@@ -11,3 +11,11 @@ This folder contains the tenant-routing bootstrap layer for the future independe
 - The existing root `index.html` remains the protected shared test/pitch app and has not been switched to this bootstrap.
 
 The control-plane project has not yet been created. This module is not production-ready until a clean tenant project and control-plane project are available for integration tests.
+
+## Tenant-only workspace entry
+
+The root-level `tenant.html` is the tenant workspace copy. It removes platform-owner dashboard functions and does not call owner/control-plane RPCs. It loads this bootstrap before initializing the tenant Supabase client.
+
+For first-administrator onboarding, the invitation link carries a one-time `admin_invite` token. The bootstrap uses that token only to resolve the provisioning tenant's public project configuration. After the invited user verifies email and signs in, `tenant.html` calls `bootstrap_first_firm_admin`; the tenant-side transaction creates the first active admin membership and activates the tenant firm. The browser binds the temporary invitation to that Auth user in session storage until central confirmation completes.
+
+The original root `index.html` remains the shared test/pitch app and is not the tenant deployment target.

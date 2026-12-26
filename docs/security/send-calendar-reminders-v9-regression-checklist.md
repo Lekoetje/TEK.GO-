@@ -4,7 +4,7 @@
 **Source provenance:** Exact `index.ts` recovered from deployed Supabase function `send-calendar-reminders`, version 9.
 **Deployed source SHA-256:** `33a920a66a4a34b0413499d68dbebf503f044751f871597f28f869b86c4ab9be`
 **Deployment setting observed:** `verify_jwt = true`; `import_map = false`.
-**Execution status:** Partial CI validation. The function type-check and PostgreSQL migration/integration checks pass; HMAC-specific verifier assertions are included in the latest pending CI run. HTTP handler behavior with an isolated Edge Runtime and mocked Resend remains outstanding. Do not run valid cases against production because they can send email and claim real reminders.
+**Execution status:** CI validation passed in run 351: Edge Function type-check, HMAC helper unit test, PostgreSQL verifier/Vault/cron integration checks, provisioner module loading and immutable release build. HTTP handler behavior with an isolated Edge Runtime and mocked Resend, plus a real disposable-tenant smoke test, remain outstanding. Do not run valid cases against production because they can send email and claim real reminders.
 
 ## Security contract
 

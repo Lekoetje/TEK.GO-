@@ -248,7 +248,7 @@ CREATE OR REPLACE FUNCTION private.is_firm_admin(p_firm_id uuid)
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO ''
-AS $function$ select exists(select 1 from public.firm_members fm where fm.user_id=(select auth.uid()) and fm.firm_id=p_firm_id and fm.role='admin' and fm.active=true) $function$
+AS $function$ select exists(select 1 from public.firm_members fm where fm.user_id=(select auth.uid()) and fm.firm_id=p_firm_id and fm.role='admin' and fm.active=true) $function$;
 
 
 CREATE OR REPLACE FUNCTION private.is_platform_owner()

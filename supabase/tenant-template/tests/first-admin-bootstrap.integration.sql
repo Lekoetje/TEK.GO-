@@ -65,6 +65,9 @@ begin
     raise exception 'Expired invitation was accepted';
   exception when others then
     if sqlerrm='Expired invitation was accepted' then raise; end if;
+    if sqlerrm<>'Invitation is invalid or expired' then
+      raise exception 'Unexpected expired invitation rejection: %',sqlerrm;
+    end if;
   end;
 end
 $$;

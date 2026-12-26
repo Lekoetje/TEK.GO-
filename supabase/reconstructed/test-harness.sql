@@ -75,19 +75,21 @@ create table storage.objects (
 alter table storage.objects enable row level security;
 
 create table cron.job (jobid bigserial primary key, jobname text unique, schedule text, command text);
-create or replace function cron.unschedule(p_jobid bigint) returns boolean language plpgsql as $
+create or replace function cron.unschedule(p_jobid bigint) returns boolean language plpgsql as $cronstub$
 begin
   delete from cron.job where jobid=p_jobid;
   return found;
-end $;
-create or replace function cron.schedule(p_job_name text,p_schedule text,p_command text) returns bigint language plpgsql as $
+end;
+$cronstub$;
+create or replace function cron.schedule(p_job_name text,p_schedule text,p_command text) returns bigint language plpgsql as $cronstub$
 declare v_jobid bigint;
 begin
   delete from cron.job where jobname=p_job_name;
   insert into cron.job(jobname,schedule,command) values(p_job_name,p_schedule,p_command)
   returning jobid into v_jobid;
   return v_jobid;
-end $;
+end;
+$cronstub$;
 create or replace function net.http_post(url text, headers jsonb, body jsonb, timeout_milliseconds integer) returns bigint language sql as $$ select 1::bigint $$;
 
 

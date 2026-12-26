@@ -184,7 +184,7 @@ No live Supabase changes, SQL execution, project creation, deployment, merge, or
 - Added `supabase/migrations/20261225200000_atomic_dropbox_oauth_state_consumption.sql`.
 - New RPC: `public.consume_firm_dropbox_oauth_state(text)`.
 - Uses one conditional `DELETE ... RETURNING` keyed by the existing `firm_dropbox_oauth_states.state_hash` primary key.
-- Expiry is checked with `pg_catalog.statement_timestamp()` inside PostgreSQL.
+- Expiry is checked with `pg_catalog.clock_timestamp()` inside PostgreSQL.
 - Function uses `SECURITY INVOKER`, empty search path, and explicit EXECUTE revocation from PUBLIC, anon, authenticated and service_role followed by a grant to service_role only.
 - The existing table, its primary key, grants and RLS policies are not modified.
 

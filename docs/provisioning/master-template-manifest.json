@@ -173,7 +173,7 @@
           "migration": "supabase/migrations/20261225200000_atomic_dropbox_oauth_state_consumption.sql",
           "rpc": "public.consume_firm_dropbox_oauth_state(text)",
           "rpc_execution_acl": "service_role only; PUBLIC, anon and authenticated revoked",
-          "atomicity": "Single DELETE ... RETURNING keyed by state_hash primary key; expires_at compared to pg_catalog.statement_timestamp()",
+          "atomicity": "Single DELETE ... RETURNING keyed by state_hash primary key; expires_at compared to pg_catalog.clock_timestamp()",
           "edge_function": "POST /rest/v1/rpc/consume_firm_dropbox_oauth_state; proceeds only on exactly one valid row",
           "regression_tests": "supabase/functions/dropbox-backup/oauth-state.test.ts",
           "test_plan": "docs/security/dropbox-oauth-atomic-state-regression-tests.md",

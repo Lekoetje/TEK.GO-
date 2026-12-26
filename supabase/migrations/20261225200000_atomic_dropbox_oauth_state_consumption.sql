@@ -23,7 +23,7 @@ set search_path = ''
 as $function$
   delete from public.firm_dropbox_oauth_states as oauth_state
   where oauth_state.state_hash = p_state_hash
-    and oauth_state.expires_at > pg_catalog.statement_timestamp()
+    and oauth_state.expires_at > pg_catalog.clock_timestamp()
   returning oauth_state.firm_id, oauth_state.user_id;
 $function$;
 

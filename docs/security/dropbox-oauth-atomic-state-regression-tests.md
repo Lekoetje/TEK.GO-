@@ -33,7 +33,7 @@ Run only in an isolated test project after applying the migration there:
 
 ## Security invariants
 
-- SQL performs one conditional `DELETE ... RETURNING` against `state_hash` and checks `expires_at > pg_catalog.statement_timestamp()`.
+- SQL performs one conditional `DELETE ... RETURNING` against `state_hash` and checks `expires_at > pg_catalog.clock_timestamp()`.
 - The state hash is the table primary key, so one row can be consumed at most once. Concurrent DELETE statements serialize on the same row; only one can return it.
 - RPC response must be an array containing exactly one row with string `firm_id` and `user_id`; zero rows reject invalid/expired/replayed state; malformed or multiple rows fail closed.
 - The Edge Function calls the RPC with the service-role key. The new function is SECURITY INVOKER and EXECUTE is revoked from PUBLIC, anon, authenticated and service_role before granting it only to service_role.

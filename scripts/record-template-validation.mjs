@@ -4,6 +4,7 @@ const baseUrl = String(process.env.CONTROL_PLANE_SUPABASE_URL || "").replace(/\/
 const serviceKey = process.env.CONTROL_PLANE_SUPABASE_SECRET_KEY || "";
 const version = process.env.TEMPLATE_VERSION || "";
 const manifestSha = process.env.MANIFEST_SHA256 || "";
+const bundleSha = process.env.BUNDLE_SHA256 || "";
 const commit = process.env.GITHUB_SHA || "unknown";
 const runId = process.env.GITHUB_RUN_ID || "unknown";
 

@@ -237,9 +237,9 @@ begin
   order by j.updated_at
   for update skip locked limit 1;
   if not found then return; end if;
-  select * into v_inv from control.tenant_admin_invitations
-  where firm_id=v_job.firm_id and consumed_at is null and revoked_at is null and expires_at>clock_timestamp()
-  order by created_at desc limit 1;
+  select i.* into v_inv from control.tenant_admin_invitations as i
+  where i.firm_id=v_job.firm_id and i.consumed_at is null and i.revoked_at is null and i.expires_at>clock_timestamp()
+  order by i.created_at desc limit 1;
   v_token:=gen_random_uuid();
   update control.provisioning_jobs set worker_id=p_worker_id,lease_token=v_token,
     lease_expires_at=clock_timestamp()+make_interval(secs=>p_lease_seconds),updated_at=clock_timestamp()

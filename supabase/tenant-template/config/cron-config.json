@@ -15,7 +15,7 @@
         "apikey",
         "Authorization"
       ],
-      "notes": "The cron command computes one timestamp and reuses it for both the timestamp header and HMAC signature."
+      "notes": "The cron command always sends the gateway key in apikey and sends Authorization only when the configured key is a legacy JWT."
     },
     {
       "name": "tekgo-calendar-archive-after-7-days",
@@ -28,7 +28,7 @@
     "Use a unique HMAC secret per tenant.",
     "Store the tenant project URL, legacy anon JWT (when available) or modern publishable key, and HMAC secret in Vault using the service-only configuration RPC.",
     "If a legacy anon JWT is unavailable, deploy the Edge Function with verify_jwt=false; its timestamped HMAC verifier remains the application-level gate.",
-    "The gateway token is sent in both apikey and Authorization headers so legacy JWT and modern publishable-key configurations are supported.",
+    "Always send the gateway key in apikey; send Authorization only for a legacy JWT.",
     "Do not enable reminder cron until the corresponding Edge Function is deployed and all three tenant Vault secrets are verified."
   ]
 }

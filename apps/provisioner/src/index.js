@@ -332,7 +332,7 @@ async function ensureInvitation(env, job, project, existingInvitation = null) {
   if (existingInvitation?.token_hash && existingInvitation.token_hash !== invite.token_hash) {
     throw new ProvisioningError("ADMIN_INVITATION_TOKEN_HASH_MISMATCH", false);
   }
-  const tenantFirmId = await tenantInitializeFirm(project, job);
+  const tenantFirmId = job.tenant_firm_id || await tenantInitializeFirm(project, job);
   const centralId = await controlPlane.createInvitation(env, job.firm_id, job.admin_email, invite.token_hash, invite.expires_at);
   invite.invitation_id = centralId;
   invite.tenant_firm_id = tenantFirmId;
@@ -400,7 +400,9 @@ async function processJob(env, job, workerId) {
     await recordStep(env, job, workerId, "PROJECT_READY", "TEMPLATE_INSTALLING", "TEMPLATE_INSTALL", project.ref);
     state = "TEMPLATE_INSTALLING";
     await applyMigrations(env, project.ref, release);
-    await tenantInitializeFirm(project, job);
+    const tenantFirmId = await tenantInitializeFirm(project, job);
+    const registeredTenantFirm = await controlPlane.registerTenantFirm(env, { p_job_id: job.job_id, p_worker_id: workerId, p_lease_token: job.lease_token, p_tenant_firm_id: tenantFirmId });
+    if (registeredTenantFirm !== true) throw new ProvisioningError("TENANT_FIRM_REGISTRATION_REJECTED", false);
     await recordStep(env, job, workerId, "TEMPLATE_INSTALLING", "CONFIGURING", "CONFIGURE", project.ref);
     state = "CONFIGURING";
     await configureRuntime(env, job, project, release);

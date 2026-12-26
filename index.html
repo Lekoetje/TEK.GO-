@@ -426,7 +426,9 @@ async function saveMemberAccess(email,role,active){
 async function renderOwnerDashboard(rows){
  currentIsPlatformOwner=true;ownerFirmRows=rows||[];
  $("who").textContent=(currentUserEmail||"Owner")+" · Platform Owner";
- $("nav").innerHTML='<button class="active" type="button">Owner Dashboard</button>';
+ current="owner";
+ $("nav").innerHTML='<button class="active" id="ownerNavDashboard" type="button" aria-current="page">Owner Dashboard</button>';
+ $("ownerNavDashboard")?.addEventListener("click",loadOwnerDashboard);
  const active=ownerFirmRows.filter(f=>f.status==="active").length;
  const suspended=ownerFirmRows.length-active;
  const members=ownerFirmRows.reduce((n,f)=>n+Number(f.member_count||0),0);

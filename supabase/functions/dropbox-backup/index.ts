@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { consumeOAuthState, OAuthStateConsumptionError } from "./oauth-state.ts";
 import { isValidOriginConfig } from "./origin-config.ts";
+import { isFirmScopedStoragePath } from "./backup-path.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -117,7 +118,10 @@ async function uploadDropbox(access: string, path: string, bytes: Uint8Array, co
   if (!r.ok) throw new Error("Dropbox could not save " + path + ": " + (await r.text()).slice(0, 500));
   return await r.json();
 }
-async function storageFile(path: string) {
+async function storageFile(firmId: string, path: string) {
+  if (!isFirmScopedStoragePath(firmId, path)) {
+    throw new Error("A stored document path does not belong to this firm. Backup stopped to protect tenant isolation.");
+  }
   const encoded = path.split("/").map(encodeURIComponent).join("/");
   const r = await fetch(SUPABASE_URL + "/storage/v1/object/authenticated/case-files/" + encoded, { headers: { apikey: SERVICE_KEY, Authorization: "Bearer " + SERVICE_KEY } });
   if (!r.ok) throw new Error("Could not read stored document " + path + ": " + r.status);
@@ -176,7 +180,7 @@ async function runBackup(firmId: string, userId: string, options: { scope?: stri
     let downloaded = 0;
     for (const doc of docs) {
       if (!doc.storage_path) continue;
-      const bytes = await storageFile(doc.storage_path);
+      const bytes = await storageFile(firmId, doc.storage_path);
       const safeName = String(doc.file_name || doc.id).normalize("NFC").replace(/[^a-zA-Z0-9._ -]/g, "_").slice(0, 120);
       const path = docFolder + "/" + String(doc.id) + "-" + safeName;
       await uploadDropbox(access, path, bytes, "application/octet-stream");

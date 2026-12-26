@@ -931,6 +931,8 @@ begin
 end;
 $function$;
 
+drop function if exists public.confirm_tenant_admin_bootstrap(uuid,text,uuid,text,timestamptz);
+
 create or replace function public.confirm_tenant_admin_bootstrap(
   p_invitation_id uuid,p_token_hash text,p_admin_user_id uuid,p_confirmed_email text,p_email_confirmed_at timestamptz,p_bootstrap_completed_at timestamptz
 )
@@ -944,8 +946,8 @@ begin
   if p_token_hash is null or p_token_hash !~ '^[0-9a-f]{64}  if p_admin_user_id is null or p_email_confirmed_at is null then raise exception 'Verified tenant administrator is required'; end if;
   if lower(btrim(coalesce(p_confirmed_email,''))) <> v_inv.email then raise exception 'Verified Auth email does not match the invitation'; end if;
   if not exists(select 1 from control.platform_firms f where f.id=v_inv.firm_id and f.status='provisioning') then raise exception 'Firm is no longer in provisioning state'; end if;
-  if p_email_confirmed_at > now() or p_email_confirmed_at < v_inv.created_at then raise exception 'Invalid email verification timestamp'; end if;
-  if p_bootstrap_completed_at is null or p_bootstrap_completed_at < v_inv.created_at or p_bootstrap_completed_at > v_inv.expires_at or p_bootstrap_completed_at > now() or p_email_confirmed_at > p_bootstrap_completed_at then raise exception 'Tenant bootstrap was not completed within the invitation validity window'; end if;
+  if p_email_confirmed_at > clock_timestamp() or p_email_confirmed_at < v_inv.created_at then raise exception 'Invalid email verification timestamp'; end if;
+  if p_bootstrap_completed_at is null or p_bootstrap_completed_at < v_inv.created_at or p_bootstrap_completed_at > v_inv.expires_at or p_bootstrap_completed_at > clock_timestamp() or p_email_confirmed_at > p_bootstrap_completed_at then raise exception 'Tenant bootstrap was not completed within the invitation validity window'; end if;
   if not exists (
     select 1 from control.tenant_projects tp
     join control.tenant_origins o on o.firm_id=tp.firm_id and o.status='verified' and o.verified_at is not null

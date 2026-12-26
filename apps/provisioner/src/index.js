@@ -2,7 +2,7 @@ import { unzipSync } from "fflate";
 import { controlPlane } from "./control-plane.js";
 import { managementApi } from "./management-api.js";
 import {
-  decryptJson, dnsTxtMatches, encryptJson, normalizeCanonicalOrigin,
+  decryptJson, dnsTxtMatches, encryptJson, isInvitationExpired, normalizeCanonicalOrigin,
   projectName, randomHex, selectCronGatewayToken, sha256Hex,
 } from "./security.js";
 
@@ -322,7 +322,12 @@ async function ensureInvitation(env, job, project, existingInvitation = null) {
   const pendingKey = `pending-invite:${job.firm_id}`;
   const encrypted = await env.TENANT_SECRET_STORE.get(pendingKey);
   let invite = encrypted ? await decryptJson(encrypted, env.TENANT_SECRET_ENCRYPTION_KEY) : null;
-  if (!invite && existingInvitation?.invitation_id) {
+  const existingInvitationExpired = Boolean(existingInvitation?.invitation_id && isInvitationExpired(existingInvitation));
+  if ((invite && isInvitationExpired(invite)) || existingInvitationExpired) {
+    await env.TENANT_SECRET_STORE.delete(pendingKey);
+    invite = null;
+  }
+  if (!invite && existingInvitation?.invitation_id && !existingInvitationExpired) {
     throw new ProvisioningError("ADMIN_INVITATION_TOKEN_BUNDLE_MISSING", false);
   }
   if (!invite) {
@@ -358,6 +363,21 @@ async function ensureInvitation(env, job, project, existingInvitation = null) {
   return invite;
 }
 
+async function confirmAdminIfReady(env, job, project, invitationId, tokenHash) {
+  const statusRows = await tenantRpc(project.projectUrl, project.serviceKey, "get_first_admin_bootstrap_status", {
+    p_central_invitation_id: invitationId,
+  });
+  const status = Array.isArray(statusRows) ? statusRows[0] : statusRows;
+  if (!status?.bootstrap_complete || !status.admin_user_id || !status.admin_email ||
+      !status.email_confirmed_at || !status.bootstrap_completed_at) return false;
+  await controlPlane.confirmAdmin(
+    env, invitationId, tokenHash, status.admin_user_id, status.admin_email,
+    status.email_confirmed_at, status.bootstrap_completed_at,
+  );
+  await env.TENANT_SECRET_STORE.delete(`pending-invite:${job.firm_id}`);
+  return true;
+}
+
 async function processOneAdminConfirmation(env, workerId) {
   const rows = await controlPlane.claimAdmin(env, workerId);
   const job = Array.isArray(rows) ? rows[0] : rows;
@@ -372,17 +392,13 @@ async function processOneAdminConfirmation(env, workerId) {
       publishableKey: job.publishable_key,
       ref: job.project_ref,
     };
-    const invite = await ensureInvitation(env, job, project, job.invitation_id ? { invitation_id: job.invitation_id, token_hash: job.token_hash } : null);
-    const statusRows = await tenantRpc(project.projectUrl, project.serviceKey, "get_first_admin_bootstrap_status", {
-      p_central_invitation_id: invite.invitation_id,
-    });
-    const status = Array.isArray(statusRows) ? statusRows[0] : statusRows;
-    if (status?.bootstrap_complete && status.admin_user_id && status.admin_email && status.email_confirmed_at) {
-      await controlPlane.confirmAdmin(env, invite.invitation_id, invite.token_hash, status.admin_user_id, status.admin_email, status.email_confirmed_at);
-      await env.TENANT_SECRET_STORE.delete(`pending-invite:${job.firm_id}`);
-    } else {
-      await controlPlane.releaseAdmin(env, job.job_id, workerId, job.lease_token);
-    }
+    const existingInvitation = job.invitation_id
+      ? { invitation_id: job.invitation_id, token_hash: job.token_hash, expires_at: job.expires_at }
+      : null;
+    if (existingInvitation && await confirmAdminIfReady(env, job, project, existingInvitation.invitation_id, existingInvitation.token_hash)) return;
+    const invite = await ensureInvitation(env, job, project, existingInvitation);
+    if (await confirmAdminIfReady(env, job, project, invite.invitation_id, invite.token_hash)) return;
+    await controlPlane.releaseAdmin(env, job.job_id, workerId, job.lease_token);
   } catch (error) {
     await controlPlane.releaseAdmin(env, job.job_id, workerId, job.lease_token).catch(() => {});
     throw error;

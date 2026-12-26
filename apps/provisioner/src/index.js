@@ -1,0 +1,434 @@
+import { unzipSync } from "fflate";
+import { controlPlane } from "./control-plane.js";
+import { managementApi } from "./management-api.js";
+import {
+  decryptJson, dnsTxtMatches, encryptJson, normalizeCanonicalOrigin,
+  projectName, randomHex, sha256Hex,
+} from "./security.js";
+
+class ProvisioningError extends Error {
+  constructor(code, retryable = true) { super(code); this.code = code; this.retryable = retryable; }
+}
+
+function requireEnvironment(env) {
+  const required = [
+    "CONTROL_PLANE_SUPABASE_URL", "CONTROL_PLANE_SUPABASE_SECRET_KEY",
+    "SUPABASE_MANAGEMENT_TOKEN", "SUPABASE_ORGANIZATION_SLUG",
+    "TENANT_SECRET_ENCRYPTION_KEY", "SMTP_HOST", "SMTP_PORT", "SMTP_USERNAME",
+    "SMTP_PASSWORD", "SMTP_SENDER_EMAIL", "RESEND_API_KEY", "MAIL_FROM",
+  ];
+  const missing = required.filter((key) => !env[key]);
+  if (!env.TEMPLATE_BUCKET || !env.TENANT_SECRET_STORE) missing.push("TEMPLATE_BUCKET/TENANT_SECRET_STORE");
+  if (missing.length) throw new ProvisioningError("WORKER_CONFIGURATION_MISSING", false);
+  normalizeCanonicalOrigin("https://configuration-check.invalid");
+}
+
+async function controlRpc(env, name, args) {
+  const base = env.CONTROL_PLANE_SUPABASE_URL.replace(/\/$/, "");
+  const response = await fetch(`${base}/rest/v1/rpc/${name}`, {
+    method: "POST",
+    headers: {
+      apikey: env.CONTROL_PLANE_SUPABASE_SECRET_KEY,
+      Authorization: `Bearer ${env.CONTROL_PLANE_SUPABASE_SECRET_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(args),
+  });
+  if (!response.ok) throw new ProvisioningError(`CONTROL_RPC_${name.toUpperCase()}_${response.status}`, response.status >= 500);
+  return response.json();
+}
+
+async function tenantRpc(projectUrl, serviceKey, name, args) {
+  const response = await fetch(`${projectUrl}/rest/v1/rpc/${name}`, {
+    method: "POST",
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify(args),
+  });
+  if (!response.ok) throw new ProvisioningError(`TENANT_RPC_${name.toUpperCase()}_${response.status}`, response.status >= 500);
+  return response.json();
+}
+
+async function tenantRequest(projectUrl, serviceKey, path, options = {}) {
+  const response = await fetch(`${projectUrl}${path}`, {
+    ...options,
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...(options.headers || {}),
+    },
+  });
+  if (!response.ok) throw new ProvisioningError(`TENANT_API_${response.status}`, response.status >= 500);
+  if (response.status === 204) return null;
+  return response.json();
+}
+
+async function recordStep(env, job, workerId, expected, next, step, resourceRef = null, errorCode = null) {
+  const result = await controlPlane.recordStep(env, {
+    p_job_id: job.job_id,
+    p_worker_id: workerId,
+    p_lease_token: job.lease_token,
+    p_expected_state: expected,
+    p_new_state: next,
+    p_step: step,
+    p_resource_ref: resourceRef,
+    p_safe_error_code: errorCode,
+    p_metadata: { source: "cloudflare-provisioner-v1" },
+  });
+  if (result !== true) throw new ProvisioningError("PROVISIONING_STATE_TRANSITION_REJECTED", false);
+}
+
+async function verifyOrigin(env, job) {
+  const origin = normalizeCanonicalOrigin(job.canonical_origin);
+  if (!origin) throw new ProvisioningError("CANONICAL_ORIGIN_INVALID", false);
+  if (!job.verification_token) return;
+  const host = new URL(origin).host;
+  const name = `_tekgo-verify.${host}`;
+  const response = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=TXT`, {
+    headers: { Accept: "application/dns-json" },
+  });
+  if (!response.ok) throw new ProvisioningError("ORIGIN_DNS_LOOKUP_FAILED", true);
+  const result = await response.json();
+  if (!dnsTxtMatches(result.Answer, job.verification_token)) throw new ProvisioningError("ORIGIN_DNS_PENDING", true);
+  const verified = await controlPlane.markOrigin(env, job.firm_id, job.origin_id, job.verification_token);
+  if (verified !== true) throw new ProvisioningError("ORIGIN_VERIFICATION_REJECTED", false);
+}
+
+async function loadRelease(env, job) {
+  const object = await env.TEMPLATE_BUCKET.get(job.bundle_key);
+  if (!object) throw new ProvisioningError("TEMPLATE_BUNDLE_NOT_FOUND", false);
+  const bundle = new Uint8Array(await object.arrayBuffer());
+  if (await sha256Hex(bundle) !== job.bundle_sha256) throw new ProvisioningError("TEMPLATE_BUNDLE_CHECKSUM_MISMATCH", false);
+  const files = unzipSync(bundle);
+  const manifestBytes = files["release.json"];
+  if (!manifestBytes) throw new ProvisioningError("TEMPLATE_RELEASE_MANIFEST_MISSING", false);
+  if (await sha256Hex(manifestBytes) !== job.manifest_sha256) throw new ProvisioningError("TEMPLATE_MANIFEST_CHECKSUM_MISMATCH", false);
+  const manifest = JSON.parse(new TextDecoder().decode(manifestBytes));
+  if (manifest.template_version !== job.template_version || !Array.isArray(manifest.migrations) || !Array.isArray(manifest.files)) {
+    throw new ProvisioningError("TEMPLATE_RELEASE_MANIFEST_INVALID", false);
+  }
+  for (const item of manifest.files) {
+    const bytes = files[item.path];
+    if (!bytes || await sha256Hex(bytes) !== item.sha256) throw new ProvisioningError("TEMPLATE_FILE_CHECKSUM_MISMATCH", false);
+  }
+  return { files, manifest };
+}
+
+function readText(bundle, path) {
+  const value = bundle.files[path];
+  if (!value) throw new ProvisioningError("TEMPLATE_FILE_MISSING", false);
+  return new TextDecoder().decode(value);
+}
+
+async function getOrCreateDatabasePassword(env, firmId) {
+  const key = `tenant/${firmId}/bootstrap-db-password.enc`;
+  const existing = await env.TENANT_SECRET_STORE.get(key);
+  if (existing) return (await decryptJson(existing, env.TENANT_SECRET_ENCRYPTION_KEY)).database_password;
+  const password = randomHex(32);
+  await env.TENANT_SECRET_STORE.put(key, await encryptJson({ database_password: password }, env.TENANT_SECRET_ENCRYPTION_KEY));
+  return password;
+}
+
+async function ensureProject(env, job, workerId) {
+  const name = projectName(job.firm_slug, job.job_id);
+  const projects = await managementApi.listProjects(env);
+  let project = (Array.isArray(projects) ? projects : []).find((item) => item.name === name);
+  const dbPassword = await getOrCreateDatabasePassword(env, job.firm_id);
+  if (!project) {
+    try {
+      project = await managementApi.createProject(env, {
+        organization_slug: env.SUPABASE_ORGANIZATION_SLUG,
+        name,
+        db_pass: dbPassword,
+        region_selection: { type: "specific", code: job.project_region },
+      });
+    } catch (error) {
+      const refreshed = await managementApi.listProjects(env);
+      project = (Array.isArray(refreshed) ? refreshed : []).find((item) => item.name === name);
+      if (!project) throw error;
+    }
+  }
+  const ref = project?.ref || project?.id;
+  if (!ref) throw new ProvisioningError("SUPABASE_PROJECT_REF_MISSING", false);
+  const status = await managementApi.getProject(env, ref);
+  if (status.status !== "ACTIVE_HEALTHY") throw new ProvisioningError("SUPABASE_PROJECT_NOT_HEALTHY", true);
+
+  let keys = await managementApi.getApiKeys(env, ref);
+  if (!Array.isArray(keys)) keys = [];
+  let publishable = keys.find((key) => key.type === "publishable" || key.name === "default");
+  let secret = keys.find((key) => key.type === "secret");
+  if (!publishable) publishable = await managementApi.createApiKey(env, ref, { type: "publishable", name: "default" });
+  if (!secret) secret = await managementApi.createApiKey(env, ref, { type: "secret", name: "tekgo-provisioner" });
+  const publishableKey = publishable.api_key || publishable.key;
+  const serviceKey = secret.api_key || secret.key;
+  if (!publishableKey || !serviceKey) throw new ProvisioningError("SUPABASE_PROJECT_API_KEYS_MISSING", false);
+
+  const projectUrl = `https://${ref}.supabase.co`;
+  const secretBundleRef = `tenant/${job.firm_id}/bundle.enc`;
+  const reminderHmac = randomHex(32);
+  const secretBundle = { database_password: dbPassword, service_key: serviceKey, reminder_hmac: reminderHmac, created_at: new Date().toISOString() };
+  await env.TENANT_SECRET_STORE.put(secretBundleRef, await encryptJson(secretBundle, env.TENANT_SECRET_ENCRYPTION_KEY));
+  await controlPlane.registerProject(env, {
+    p_job_id: job.job_id, p_worker_id: workerId, p_lease_token: job.lease_token,
+    p_project_ref: ref, p_project_url: projectUrl, p_publishable_key: publishableKey,
+    p_region: job.project_region, p_template_version: job.template_version,
+    p_secret_bundle_ref: secretBundleRef,
+  });
+  return { ref, projectUrl, publishableKey, serviceKey, reminderHmac, secretBundleRef };
+}
+
+async function applyMigrations(env, projectRef, release) {
+  const appliedResponse = await managementApi.listMigrations(env, projectRef);
+  const applied = new Set((Array.isArray(appliedResponse) ? appliedResponse : appliedResponse?.migrations || [])
+    .map((item) => item.name || item.version).filter(Boolean));
+  for (const path of [...release.manifest.migrations].sort()) {
+    const name = path.split("/").pop().replace(/\.sql$/i, "");
+    if (applied.has(name)) continue;
+    const query = readText(release, path);
+    try {
+      await managementApi.applyMigration(env, projectRef, name, query);
+    } catch (error) {
+      const refreshed = await managementApi.listMigrations(env, projectRef);
+      const names = new Set((Array.isArray(refreshed) ? refreshed : refreshed?.migrations || [])
+        .map((item) => item.name || item.version).filter(Boolean));
+      if (!names.has(name)) throw error;
+    }
+  }
+}
+
+async function configureAuth(env, projectRef, origin, release) {
+  const spec = JSON.parse(readText(release, "config/auth-config-spec.json"));
+  const smtpPort = Number(env.SMTP_PORT);
+  if (!Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65535) throw new ProvisioningError("SMTP_PORT_INVALID", false);
+  const payload = {
+    site_url: origin,
+    uri_allow_list: `${origin}/tenant.html`,
+    enable_signup: spec.signup_enabled,
+    mailer_autoconfirm: spec.mailer_autoconfirm,
+    password_min_length: spec.minimum_password_length,
+    password_requirements: "lower_upper_letters_digits_symbols",
+    smtp_host: env.SMTP_HOST,
+    smtp_port: smtpPort,
+    smtp_user: env.SMTP_USERNAME,
+    smtp_pass: env.SMTP_PASSWORD,
+    smtp_admin_email: env.SMTP_SENDER_EMAIL,
+    smtp_sender_name: env.SMTP_SENDER_NAME || "TEK.Go",
+  };
+  await managementApi.patchAuthConfig(env, projectRef, payload);
+}
+
+async function deployCalendarFunction(env, projectRef, release) {
+  const prefix = "functions/send-calendar-reminders/";
+  const files = Object.entries(release.files)
+    .filter(([path]) => path.startsWith(prefix) && !/\.test\.(ts|js)$/.test(path))
+    .map(([path, content]) => ({ path: path.slice(prefix.length), content }));
+  if (!files.some((file) => file.path === "index.ts")) throw new ProvisioningError("CALENDAR_FUNCTION_ENTRYPOINT_MISSING", false);
+  await managementApi.deployFunction(env, projectRef, "send-calendar-reminders", files, {
+    entrypoint_path: "index.ts",
+    verify_jwt: true,
+  });
+}
+
+async function configureRuntime(env, job, project, release) {
+  const secrets = [
+    { name: "SUPABASE_URL", value: project.projectUrl },
+    { name: "SUPABASE_SERVICE_ROLE_KEY", value: project.serviceKey },
+    { name: "SUPABASE_ANON_KEY", value: project.publishableKey },
+  ];
+  await managementApi.setSecrets(env, project.ref, secrets);
+  await tenantRpc(project.projectUrl, project.serviceKey, "set_tekgo_reminder_cron_secret", { p_secret: project.reminderHmac });
+  await configureAuth(env, project.ref, job.canonical_origin, release);
+  await deployCalendarFunction(env, project.ref, release);
+  // Dropbox deployment remains blocked until the central callback-broker contract is approved.
+}
+
+async function verifyTenant(env, project) {
+  const firmRows = await tenantRequest(project.projectUrl, project.serviceKey, "/rest/v1/firm_accounts?select=id,status,slug&limit=2");
+  if (!Array.isArray(firmRows) || firmRows.length !== 1 || firmRows[0].status !== "provisioning") {
+    throw new ProvisioningError("TENANT_FIRM_BOOTSTRAP_CHECK_FAILED", false);
+  }
+  const bucketResponse = await fetch(`${project.projectUrl}/storage/v1/bucket/case-files`, {
+    headers: { apikey: project.serviceKey, Authorization: `Bearer ${project.serviceKey}` },
+  });
+  if (!bucketResponse.ok) throw new ProvisioningError("TENANT_PRIVATE_STORAGE_BUCKET_MISSING", false);
+  const exposedCodeResponse = await fetch(`${project.projectUrl}/rest/v1/firm_accounts?select=join_code`, {
+    headers: { apikey: project.publishableKey },
+  });
+  if (exposedCodeResponse.ok) throw new ProvisioningError("TENANT_JOIN_CODE_COLUMN_EXPOSED", false);
+}
+
+async function tenantInitializeFirm(project, job) {
+  const result = await tenantRpc(project.projectUrl, project.serviceKey, "initialize_tenant_firm", {
+    p_name: job.firm_name, p_slug: job.firm_slug,
+  });
+  const id = Array.isArray(result) ? result[0] : result;
+  if (typeof id !== "string") throw new ProvisioningError("TENANT_FIRM_ID_MISSING", false);
+  return id;
+}
+
+async function resendEmail(env, invite) {
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${env.RESEND_API_KEY}`,
+      "Content-Type": "application/json",
+      "Idempotency-Key": `tekgo-admin-invite-${invite.invitation_id}`,
+    },
+    body: JSON.stringify({
+      from: env.MAIL_FROM,
+      to: [invite.email],
+      subject: "Your TEK.Go firm administrator invitation",
+      text: `You have been invited to administer ${invite.firm_name}. Open this link to verify your email and complete setup: ${invite.invite_url}`,
+      html: `<p>You have been invited to administer <strong>${invite.firm_name}</strong>.</p><p><a href="${invite.invite_url}">Verify your email and complete administrator setup</a></p><p>This one-time invitation expires at ${invite.expires_at}.</p>`,
+    }),
+  });
+  if (!response.ok) throw new ProvisioningError("ADMIN_INVITATION_EMAIL_FAILED", true);
+}
+
+async function ensureInvitation(env, job, project, workerId, leaseToken, existingInvitation = null) {
+  const pendingKey = `pending-invite:${job.firm_id}`;
+  const encrypted = await env.TENANT_SECRET_STORE.get(pendingKey);
+  let invite = encrypted ? await decryptJson(encrypted, env.TENANT_SECRET_ENCRYPTION_KEY) : null;
+  if (!invite) {
+    const token = randomHex(32);
+    const tokenHash = await sha256Hex(token);
+    const expiresAt = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
+    invite = { token, token_hash: tokenHash, expires_at: expiresAt, email_sent: false };
+    await env.TENANT_SECRET_STORE.put(pendingKey, await encryptJson(invite, env.TENANT_SECRET_ENCRYPTION_KEY));
+  }
+  const tenantFirmId = await tenantInitializeFirm(project, job);
+  const centralId = existingInvitation?.invitation_id || await controlPlane.createInvitation(env, job.firm_id, job.admin_email, invite.token_hash, invite.expires_at);
+  invite.invitation_id = centralId;
+  invite.tenant_firm_id = tenantFirmId;
+  invite.email = job.admin_email;
+  invite.firm_name = job.firm_name;
+  invite.invite_url = `${job.canonical_origin}/tenant.html?admin_invite=${encodeURIComponent(invite.token)}`;
+  await env.TENANT_SECRET_STORE.put(pendingKey, await encryptJson(invite, env.TENANT_SECRET_ENCRYPTION_KEY));
+  await tenantRequest(project.projectUrl, project.serviceKey, "/rest/v1/firm_admin_invitations?on_conflict=central_invitation_id", {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify({
+      central_invitation_id: centralId,
+      firm_id: tenantFirmId,
+      email: job.admin_email,
+      token_hash: invite.token_hash,
+      expires_at: invite.expires_at,
+    }),
+  });
+  if (!invite.email_sent) {
+    await resendEmail(env, invite);
+    invite.email_sent = true;
+    await env.TENANT_SECRET_STORE.put(pendingKey, await encryptJson(invite, env.TENANT_SECRET_ENCRYPTION_KEY));
+  }
+  await controlPlane.releaseAdmin(env, job.job_id, workerId, leaseToken);
+}
+
+async function processOneAdminConfirmation(env, workerId) {
+  const rows = await controlPlane.claimAdmin(env, workerId);
+  const job = Array.isArray(rows) ? rows[0] : rows;
+  if (!job) return;
+  const encrypted = await env.TENANT_SECRET_STORE.get(job.secret_bundle_ref);
+  if (!encrypted) {
+    await controlPlane.releaseAdmin(env, job.job_id, workerId, job.lease_token);
+    throw new ProvisioningError("TENANT_SECRET_BUNDLE_MISSING", false);
+  }
+  const secrets = await decryptJson(encrypted, env.TENANT_SECRET_ENCRYPTION_KEY);
+  const project = {
+    projectUrl: job.project_url,
+    serviceKey: secrets.service_key,
+    publishableKey: job.publishable_key,
+    ref: job.project_ref,
+  };
+  try {
+    if (!job.invitation_id) {
+      await ensureInvitation(env, {
+        job_id: job.job_id, firm_id: job.firm_id, admin_email: job.admin_email,
+        firm_name: "your TEK.Go firm", canonical_origin: "https://invalid.example",
+      }, project, workerId, job.lease_token, null);
+      return;
+    }
+    const statusRows = await tenantRpc(project.projectUrl, project.serviceKey, "get_first_admin_bootstrap_status", {
+      p_central_invitation_id: job.invitation_id,
+    });
+    const status = Array.isArray(statusRows) ? statusRows[0] : statusRows;
+    if (status?.bootstrap_complete && status.admin_user_id && status.admin_email && status.email_confirmed_at) {
+      await controlPlane.confirmAdmin(env, job.invitation_id, job.token_hash, status.admin_user_id, status.admin_email, status.email_confirmed_at);
+    } else {
+      await controlPlane.releaseAdmin(env, job.job_id, workerId, job.lease_token);
+    }
+  } catch (error) {
+    await controlPlane.releaseAdmin(env, job.job_id, workerId, job.lease_token).catch(() => {});
+    throw error;
+  }
+}
+
+async function processJob(env, job, workerId) {
+  let state = "CLAIMED";
+  let project = null;
+  try {
+    await verifyOrigin(env, job);
+    const release = await loadRelease(env, job);
+    await recordStep(env, job, workerId, "CLAIMED", "PROJECT_CREATING", "PROJECT_CREATE");
+    state = "PROJECT_CREATING";
+    project = await ensureProject(env, job, workerId);
+    await recordStep(env, job, workerId, "PROJECT_CREATING", "PROJECT_READY", "PROJECT_READY", project.ref);
+    state = "PROJECT_READY";
+    await recordStep(env, job, workerId, "PROJECT_READY", "TEMPLATE_INSTALLING", "TEMPLATE_INSTALL", project.ref);
+    state = "TEMPLATE_INSTALLING";
+    await applyMigrations(env, project.ref, release);
+    await recordStep(env, job, workerId, "TEMPLATE_INSTALLING", "CONFIGURING", "CONFIGURE", project.ref);
+    state = "CONFIGURING";
+    await configureRuntime(env, job, project, release);
+    await recordStep(env, job, workerId, "CONFIGURING", "VERIFYING", "VERIFY", project.ref);
+    state = "VERIFYING";
+    await verifyTenant(env, project);
+    await recordStep(env, job, workerId, "VERIFYING", "AWAITING_ADMIN", "AWAITING_ADMIN", project.ref);
+    state = "AWAITING_ADMIN";
+    await processOneAdminConfirmation(env, workerId);
+  } catch (error) {
+    const code = error instanceof ProvisioningError ? error.code : "UNEXPECTED_PROVISIONING_ERROR";
+    const next = error instanceof ProvisioningError && !error.retryable ? "MANUAL_REVIEW" : "RETRYABLE_FAILED";
+    if (state !== "AWAITING_ADMIN") {
+      await recordStep(env, job, workerId, state, next, "FAILED", project?.ref || null, code).catch(() => {});
+    }
+    throw error;
+  }
+}
+
+async function retryPendingEmails(env) {
+  const keys = await env.TENANT_SECRET_STORE.list({ prefix: "pending-invite:" });
+  for (const item of keys.keys || []) {
+    const encrypted = await env.TENANT_SECRET_STORE.get(item.name);
+    if (!encrypted) continue;
+    const invite = await decryptJson(encrypted, env.TENANT_SECRET_ENCRYPTION_KEY);
+    if (invite.email_sent || !invite.invitation_id) continue;
+    await resendEmail(env, invite);
+    invite.email_sent = true;
+    await env.TENANT_SECRET_STORE.put(item.name, await encryptJson(invite, env.TENANT_SECRET_ENCRYPTION_KEY));
+  }
+}
+
+async function run(env) {
+  requireEnvironment(env);
+  const workerId = env.WORKER_ID || "tekgo-provisioner";
+  await retryPendingEmails(env);
+  const rows = await controlPlane.claim(env, workerId);
+  const job = Array.isArray(rows) ? rows[0] : rows;
+  if (job) await processJob(env, job, workerId);
+  await processOneAdminConfirmation(env, workerId);
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname === "/health") return Response.json({ ok: true, provisioning_enabled: env.PROVISIONING_ENABLED === "true" });
+    return new Response("Not found", { status: 404 });
+  },
+  async scheduled(_controller, env, ctx) {
+    if (env.PROVISIONING_ENABLED !== "true") return;
+    ctx.waitUntil(run(env).catch((error) => {
+      // Never log credentials, request bodies, invitation tokens or provider responses.
+      console.error(JSON.stringify({ event: "provisioning_run_failed", code: error.code || "UNEXPECTED_PROVISIONING_ERROR" }));
+    }));
+  },
+};

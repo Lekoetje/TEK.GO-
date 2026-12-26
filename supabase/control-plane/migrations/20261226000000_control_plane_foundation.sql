@@ -176,6 +176,7 @@ as $function$
   select exists (
     select 1 from control.platform_owners po
     where po.user_id = (select auth.uid())
+      and coalesce((select auth.jwt()->>'aal'),'aal1') = 'aal2'
   );
 $function$;
 revoke all on function control.is_platform_owner() from public, anon, authenticated, service_role;

@@ -792,6 +792,19 @@ begin
       lease_expires_at=case when p_new_state in ('AWAITING_ADMIN','RETRYABLE_FAILED','MANUAL_REVIEW') then null else lease_expires_at end
   where id=p_job_id and worker_id=p_worker_id and lease_token=p_lease_token
     and lease_expires_at > clock_timestamp() and state=p_expected_state
+    and (
+      p_new_state in ('RETRYABLE_FAILED','MANUAL_REVIEW')
+      or exists(
+        select 1 from control.platform_firms f
+        join control.tenant_licenses l on l.firm_id=f.id and l.status in ('trial','active')
+        join control.release_versions r on r.template_version=control.provisioning_jobs.requested_template_version and r.release_state='approved'
+        where f.id=control.provisioning_jobs.firm_id and f.status='provisioning'
+          and control.provisioning_jobs.cost_quoted_at is not null
+          and control.provisioning_jobs.cost_quote_expires_at>clock_timestamp()
+          and (control.provisioning_jobs.cost_quote_amount=0 or
+            (control.provisioning_jobs.cost_approved_at is not null and control.provisioning_jobs.cost_approved_by is not null))
+      )
+    )
   returning firm_id into v_firm_id;
   get diagnostics v_changed = row_count;
   if v_changed <> 1 then return false; end if;

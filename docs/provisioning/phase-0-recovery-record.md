@@ -173,3 +173,37 @@ No live Supabase changes, SQL execution, project creation, deployment, merge, or
 - Added `docs/security/dropbox-admin-authorization-regression-checklist.md`.
 - The checklist covers active admin allow, active ordinary member deny, inactive member deny, suspended firm deny, admin demotion/revocation during OAuth, cross-firm state mismatch, deleted/banned Auth user, unavailable authorization dependencies, and preservation of an existing Dropbox connection after unauthorized requests.
 - Static source review only. Runtime, integration and live tests were NOT RUN; do not treat the checklist as passed.
+
+
+## Phase 0D Task 3 — Atomic Dropbox OAuth state consumption
+
+**Status:** Migration, Edge Function RPC integration, and Deno regression tests committed as repository artifacts only. No SQL executed.
+
+### Atomic database operation
+
+- Added `supabase/migrations/20261225200000_atomic_dropbox_oauth_state_consumption.sql`.
+- New RPC: `public.consume_firm_dropbox_oauth_state(text)`.
+- Uses one conditional `DELETE ... RETURNING` keyed by the existing `firm_dropbox_oauth_states.state_hash` primary key.
+- Expiry is checked with `pg_catalog.statement_timestamp()` inside PostgreSQL.
+- Function uses `SECURITY INVOKER`, empty search path, and explicit EXECUTE revocation from PUBLIC, anon, authenticated and service_role followed by a grant to service_role only.
+- The existing table, its primary key, grants and RLS policies are not modified.
+
+### Edge Function
+
+- Replaced the separate state SELECT and DELETE REST calls with one POST to the atomic RPC.
+- Continues only when the response is an array containing exactly one valid row.
+- Zero rows reject missing/invalid/expired/replayed state; malformed/multiple rows and database/transport failures fail closed.
+- Task 2 Auth-user, active-admin, firm-status and pre-upsert revalidation checks remain intact.
+- State is consumed before current authorization checks, preventing retry of a callback after demotion/revocation.
+
+### Regression tests
+
+- Added `supabase/functions/dropbox-backup/oauth-state.ts`.
+- Added `supabase/functions/dropbox-backup/oauth-state.test.ts` with Deno tests for valid state, concurrent callback winner/loser contract, replay, expiry, invalid/missing state, database/network failure and unexpected multiple rows.
+- Added `docs/security/dropbox-oauth-atomic-state-regression-tests.md` with isolated PostgreSQL concurrency and ACL integration procedures.
+
+### Test status and restrictions
+
+- Static source checks only; Deno tests NOT RUN.
+- Isolated PostgreSQL concurrency/ACL tests NOT RUN.
+- No SQL execution, live Supabase modifications, deployment, merge, production configuration change, or tenant-origin redesign.

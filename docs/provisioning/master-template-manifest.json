@@ -1,5 +1,5 @@
 {
-  "manifest_version": "0.4.2",
+  "manifest_version": "0.4.4",
   "template_id": "TEKGO-TENANT-TEMPLATE",
   "status": "INCOMPLETE_NOT_PROVISIONING_READY",
   "classification": "recovery_manifest",
@@ -137,7 +137,7 @@
       "name": "dropbox-backup",
       "deployed_version": 13,
       "repository_source": "supabase/functions/dropbox-backup/index.ts",
-      "status": "RECOVERED_V13_ADMIN_AUTHORIZATION_HARDENING_COMMITTED_STATIC_REVIEW_ONLY_RUNTIME_TESTS_NOT_RUN",
+      "status": "RECOVERED_V13_ADMIN_AUTHORIZATION_AND_ATOMIC_OAUTH_STATE_CONSUMPTION_PREPARED_STATIC_REVIEW_ONLY_RUNTIME_TESTS_NOT_RUN",
       "recovery_provenance": {
         "source": "Live deployed Supabase Edge Function",
         "deployed_version": 13,
@@ -154,7 +154,7 @@
         "MEDIUM: production app origin remains hardcoded; tenant-origin redesign is a separate task and remains unresolved.",
         "MEDIUM: broader runtime configuration validation remains unresolved."
       ],
-      "required_action": "Run the Dropbox authorization regression matrix in an isolated environment. Keep atomic OAuth-state consumption, tenant-origin redesign, and runtime configuration hardening as separate approved tasks.",
+      "required_action": "Apply migration only in a separately approved isolated environment, execute Deno and concurrent PostgreSQL/ACL regression tests, then request deployment review. Tenant-origin redesign remains separate.",
       "authorization_hardening": {
         "repository_source": "supabase/functions/dropbox-backup/index.ts",
         "regression_checklist": "docs/security/dropbox-admin-authorization-regression-checklist.md",
@@ -168,7 +168,20 @@
         "static_review": "SOURCE PATCH PREPARED; exact preservation checks required before commit.",
         "runtime_tests": "NOT_RUN",
         "live_supabase_changed": false,
-        "deployed": false
+        "deployed": false,
+        "atomic_oauth_state": {
+          "migration": "supabase/migrations/20261225200000_atomic_dropbox_oauth_state_consumption.sql",
+          "rpc": "public.consume_firm_dropbox_oauth_state(text)",
+          "rpc_execution_acl": "service_role only; PUBLIC, anon and authenticated revoked",
+          "atomicity": "Single DELETE ... RETURNING keyed by state_hash primary key; expires_at compared to pg_catalog.statement_timestamp()",
+          "edge_function": "POST /rest/v1/rpc/consume_firm_dropbox_oauth_state; proceeds only on exactly one valid row",
+          "regression_tests": "supabase/functions/dropbox-backup/oauth-state.test.ts",
+          "test_plan": "docs/security/dropbox-oauth-atomic-state-regression-tests.md",
+          "deno_tests": "NOT_RUN",
+          "isolated_postgres_tests": "NOT_RUN",
+          "live_supabase_changed": false,
+          "deployed": false
+        }
       }
     }
   ],
@@ -221,7 +234,11 @@
     "docs/security/phase-0c-dropbox-security-review.md",
     "docs/security/send-calendar-reminders-v9-regression-checklist.md",
     "docs/security/phase-0d-calendar-reminder-parity-review.md",
-    "docs/security/dropbox-admin-authorization-regression-checklist.md"
+    "docs/security/dropbox-admin-authorization-regression-checklist.md",
+    "supabase/migrations/20261225200000_atomic_dropbox_oauth_state_consumption.sql",
+    "supabase/functions/dropbox-backup/oauth-state.ts",
+    "supabase/functions/dropbox-backup/oauth-state.test.ts",
+    "docs/security/dropbox-oauth-atomic-state-regression-tests.md"
   ],
   "provisioning_ready": false,
   "blocking_items": [

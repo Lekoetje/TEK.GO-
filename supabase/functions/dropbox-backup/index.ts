@@ -1,4 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { consumeOAuthState, OAuthStateConsumptionError } from "./oauth-state.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -201,12 +202,15 @@ Deno.serve(async (req: Request) => {
     if (req.method === "GET" && url.searchParams.has("code")) {
       const state = url.searchParams.get("state") || "";
       const code = url.searchParams.get("code") || "";
+      if (!state || !code) return new Response("Dropbox OAuth state is invalid, expired, or already used.", { status: 400 });
       const stateHash = await sha(state);
-      const stateResp = await fetch(DB + "firm_dropbox_oauth_states?state_hash=eq." + encodeURIComponent(stateHash) + "&select=firm_id,user_id,expires_at", { headers: serviceHeaders });
-      const states = await stateResp.json();
-      if (!stateResp.ok || !states.length || new Date(states[0].expires_at) < new Date()) return new Response("Dropbox connection expired. Return to TEK.Go and try again.", { status: 400 });
-      const saved = states[0];
-      await fetch(DB + "firm_dropbox_oauth_states?state_hash=eq." + encodeURIComponent(stateHash), { method: "DELETE", headers: serviceHeaders });
+      // The database atomically deletes and returns the state only if it is
+      // unexpired according to database time. No callback may reuse the row.
+      const saved = await consumeOAuthState(
+        DB + "rpc/consume_firm_dropbox_oauth_state",
+        serviceHeaders,
+        stateHash,
+      );
       // OAuth state identifies the initiator only; it is not continuing authorization.
       await requireExistingAuthUser(saved.user_id);
       await requireActiveFirmAdmin(saved.user_id, saved.firm_id);
@@ -261,7 +265,7 @@ Deno.serve(async (req: Request) => {
     }
     return json({ error: "Unknown action." }, 400);
   } catch (error) {
-    const status = error instanceof AuthorizationError ? error.status : 400;
+    const status = error instanceof AuthorizationError || error instanceof OAuthStateConsumptionError ? error.status : 400;
     return json({ error: error instanceof Error ? error.message : "Request failed." }, status);
   }
 });

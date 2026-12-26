@@ -12,7 +12,7 @@ if (!baseUrl || !serviceKey) {
   process.stdout.write("Control-plane validation reporting is not configured; local CI results remain available in GitHub Actions.\n");
   process.exit(0);
 }
-if (!/^\d+\.\d+\.\d+$/.test(version) || !/^[0-9a-f]{64}$/.test(manifestSha)) {
+if (!/^\d+\.\d+\.\d+$/.test(version) || !/^[0-9a-f]{64}$/.test(manifestSha) || !/^[0-9a-f]{64}$/.test(bundleSha)) {
   throw new Error("Invalid template version or manifest checksum supplied to validation reporter.");
 }
 

@@ -38,6 +38,7 @@ create table control.tenant_projects (
   project_status text not null default 'creating'
     check (project_status in ('creating','ready','error','suspended')),
   secret_bundle_ref text not null,
+  tenant_firm_id uuid,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   check (project_url ~ '^https://[^/?#]+$'),
@@ -217,7 +218,7 @@ create or replace function public.claim_admin_confirmation_job(p_worker_id text,
 returns table (
   job_id uuid,firm_id uuid,invitation_id uuid,token_hash text,admin_email text,
   firm_name text,firm_slug text,canonical_origin text,expires_at timestamptz,
-  project_ref text,project_url text,publishable_key text,secret_bundle_ref text,lease_token uuid
+  project_ref text,project_url text,publishable_key text,secret_bundle_ref text,tenant_firm_id uuid,lease_token uuid
 )
 language plpgsql
 security definer
@@ -243,7 +244,7 @@ begin
   where id=v_job.id;
   return query
   select v_job.id,v_job.firm_id,v_inv.id,v_inv.token_hash,f.admin_email,f.name,f.slug,o.canonical_origin,v_inv.expires_at,
-    tp.project_ref,tp.project_url,tp.publishable_key,tp.secret_bundle_ref,v_token
+    tp.project_ref,tp.project_url,tp.publishable_key,tp.secret_bundle_ref,tp.tenant_firm_id,v_token
   from control.platform_firms f
   join control.tenant_origins o on o.firm_id=f.id and o.origin_id='tekgo-primary' and o.status='verified'
   join control.tenant_projects tp on tp.firm_id=f.id
@@ -739,6 +740,36 @@ end;
 $function$;
 
 
+create or replace function public.register_tenant_firm(
+  p_job_id uuid,p_worker_id text,p_lease_token uuid,p_tenant_firm_id uuid
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare v_job control.provisioning_jobs%rowtype; v_changed integer;
+begin
+  if p_tenant_firm_id is null then raise exception 'Tenant firm ID is required'; end if;
+  select * into v_job from control.provisioning_jobs
+  where id=p_job_id and worker_id=p_worker_id and lease_token=p_lease_token
+    and lease_expires_at>clock_timestamp() and state='TEMPLATE_INSTALLING'
+  for update;
+  if not found then return false; end if;
+  if not exists(select 1 from control.platform_firms f where f.id=v_job.firm_id and f.status='provisioning') then
+    raise exception 'Firm is not in provisioning state';
+  end if;
+  update control.tenant_projects set tenant_firm_id=p_tenant_firm_id,updated_at=clock_timestamp()
+  where firm_id=v_job.firm_id and project_status='ready'
+    and (tenant_firm_id is null or tenant_firm_id=p_tenant_firm_id);
+  get diagnostics v_changed=row_count;
+  if v_changed<>1 then raise exception 'Tenant firm mapping is missing or conflicts with an existing mapping'; end if;
+  insert into control.platform_audit_events(actor_user_id,firm_id,action,outcome,metadata)
+  values(null,v_job.firm_id,'tenant.firm_registered','success',jsonb_build_object('tenant_firm_id',p_tenant_firm_id));
+  return true;
+end;
+$function$;
+
 create or replace function public.record_provisioning_step(
   p_job_id uuid,
   p_worker_id text,
@@ -777,6 +808,7 @@ begin
   if exists (select 1 from jsonb_object_keys(coalesce(p_metadata,'{}'::jsonb)) as key_row(key_name) where lower(key_name) ~ '(secret|password|token|credential|api_key|service_role)') then raise exception 'Sensitive values are not permitted in provisioning metadata'; end if;
   if p_safe_error_code is not null and p_safe_error_code !~ '^[A-Z0-9_]{1,64}$' then raise exception 'Invalid safe error code'; end if;
   if p_step is null or p_step !~ '^[A-Z0-9_]{1,64}$' then raise exception 'Invalid provisioning step'; end if;
+  if p_new_state='CONFIGURING' and not exists(select 1 from control.tenant_projects tp where tp.firm_id=(select j.firm_id from control.provisioning_jobs j where j.id=p_job_id) and tp.tenant_firm_id is not null) then raise exception 'Tenant firm identity has not been registered'; end if;
   if p_new_state='AWAITING_ADMIN' and not exists (
     select 1 from control.tenant_projects tp
     join control.tenant_licenses l on l.firm_id=tp.firm_id and l.status in ('trial','active')
@@ -933,6 +965,7 @@ $function$;
 
 -- The central control-plane worker is trusted only through service_role RPC grants.
 revoke all on function public.claim_admin_confirmation_job(text,integer) from public,anon,authenticated,service_role;
+revoke all on function public.register_tenant_firm(uuid,text,uuid,uuid) from public,anon,authenticated,service_role;
 revoke all on function public.release_admin_confirmation_job(uuid,text,uuid) from public,anon,authenticated,service_role;
 revoke all on function public.owner_create_firm_request(text,text,text,text,text,text,uuid) from public,anon,authenticated,service_role;
 revoke all on function public.owner_list_platform_firms() from public,anon,authenticated,service_role;
@@ -954,6 +987,7 @@ revoke all on function public.register_tenant_project(uuid,text,uuid,text,text,t
 revoke all on function public.record_provisioning_step(uuid,text,uuid,text,text,text,text,text,jsonb) from public,anon,authenticated,service_role;
 
 grant execute on function public.claim_admin_confirmation_job(text,integer) to service_role;
+grant execute on function public.register_tenant_firm(uuid,text,uuid,uuid) to service_role;
 grant execute on function public.release_admin_confirmation_job(uuid,text,uuid) to service_role;
 grant execute on function public.owner_create_firm_request(text,text,text,text,text,text,uuid) to authenticated;
 grant execute on function public.owner_list_platform_firms() to authenticated;

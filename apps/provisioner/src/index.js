@@ -20,7 +20,6 @@ function requireEnvironment(env) {
   const missing = required.filter((key) => !env[key]);
   if (!env.TEMPLATE_BUCKET || !env.TENANT_SECRET_STORE) missing.push("TEMPLATE_BUCKET/TENANT_SECRET_STORE");
   if (missing.length) throw new ProvisioningError("WORKER_CONFIGURATION_MISSING", false);
-  normalizeCanonicalOrigin("https://configuration-check.invalid");
 }
 
 async function controlRpc(env, name, args) {
@@ -120,10 +119,11 @@ function readText(bundle, path) {
   return new TextDecoder().decode(value);
 }
 
-async function getOrCreateDatabasePassword(env, firmId) {
+async function getOrCreateDatabasePassword(env, firmId, allowCreate) {
   const key = `tenant/${firmId}/bootstrap-db-password.enc`;
   const existing = await env.TENANT_SECRET_STORE.get(key);
   if (existing) return (await decryptJson(existing, env.TENANT_SECRET_ENCRYPTION_KEY)).database_password;
+  if (!allowCreate) throw new ProvisioningError("DATABASE_PASSWORD_BUNDLE_MISSING", false);
   const password = randomHex(32);
   await env.TENANT_SECRET_STORE.put(key, await encryptJson({ database_password: password }, env.TENANT_SECRET_ENCRYPTION_KEY));
   return password;
@@ -133,7 +133,7 @@ async function ensureProject(env, job, workerId) {
   const name = projectName(job.firm_slug, job.job_id);
   const projects = await managementApi.listProjects(env);
   let project = (Array.isArray(projects) ? projects : []).find((item) => item.name === name);
-  const dbPassword = await getOrCreateDatabasePassword(env, job.firm_id);
+  const dbPassword = await getOrCreateDatabasePassword(env, job.firm_id, !project);
   if (!project) {
     try {
       project = await managementApi.createProject(env, {
@@ -285,10 +285,13 @@ async function resendEmail(env, invite) {
   if (!response.ok) throw new ProvisioningError("ADMIN_INVITATION_EMAIL_FAILED", true);
 }
 
-async function ensureInvitation(env, job, project, workerId, leaseToken, existingInvitation = null) {
+async function ensureInvitation(env, job, project, existingInvitation = null) {
   const pendingKey = `pending-invite:${job.firm_id}`;
   const encrypted = await env.TENANT_SECRET_STORE.get(pendingKey);
   let invite = encrypted ? await decryptJson(encrypted, env.TENANT_SECRET_ENCRYPTION_KEY) : null;
+  if (!invite && existingInvitation?.invitation_id) {
+    throw new ProvisioningError("ADMIN_INVITATION_TOKEN_BUNDLE_MISSING", false);
+  }
   if (!invite) {
     const token = randomHex(32);
     const tokenHash = await sha256Hex(token);
@@ -296,8 +299,11 @@ async function ensureInvitation(env, job, project, workerId, leaseToken, existin
     invite = { token, token_hash: tokenHash, expires_at: expiresAt, email_sent: false };
     await env.TENANT_SECRET_STORE.put(pendingKey, await encryptJson(invite, env.TENANT_SECRET_ENCRYPTION_KEY));
   }
+  if (existingInvitation?.token_hash && existingInvitation.token_hash !== invite.token_hash) {
+    throw new ProvisioningError("ADMIN_INVITATION_TOKEN_HASH_MISMATCH", false);
+  }
   const tenantFirmId = await tenantInitializeFirm(project, job);
-  const centralId = existingInvitation?.invitation_id || await controlPlane.createInvitation(env, job.firm_id, job.admin_email, invite.token_hash, invite.expires_at);
+  const centralId = await controlPlane.createInvitation(env, job.firm_id, job.admin_email, invite.token_hash, invite.expires_at);
   invite.invitation_id = centralId;
   invite.tenant_firm_id = tenantFirmId;
   invite.email = job.admin_email;
@@ -320,39 +326,31 @@ async function ensureInvitation(env, job, project, workerId, leaseToken, existin
     invite.email_sent = true;
     await env.TENANT_SECRET_STORE.put(pendingKey, await encryptJson(invite, env.TENANT_SECRET_ENCRYPTION_KEY));
   }
-  await controlPlane.releaseAdmin(env, job.job_id, workerId, leaseToken);
+  return invite;
 }
 
 async function processOneAdminConfirmation(env, workerId) {
   const rows = await controlPlane.claimAdmin(env, workerId);
   const job = Array.isArray(rows) ? rows[0] : rows;
   if (!job) return;
-  const encrypted = await env.TENANT_SECRET_STORE.get(job.secret_bundle_ref);
-  if (!encrypted) {
-    await controlPlane.releaseAdmin(env, job.job_id, workerId, job.lease_token);
-    throw new ProvisioningError("TENANT_SECRET_BUNDLE_MISSING", false);
-  }
-  const secrets = await decryptJson(encrypted, env.TENANT_SECRET_ENCRYPTION_KEY);
-  const project = {
-    projectUrl: job.project_url,
-    serviceKey: secrets.service_key,
-    publishableKey: job.publishable_key,
-    ref: job.project_ref,
-  };
   try {
-    if (!job.invitation_id) {
-      await ensureInvitation(env, {
-        job_id: job.job_id, firm_id: job.firm_id, admin_email: job.admin_email,
-        firm_name: "your TEK.Go firm", canonical_origin: "https://invalid.example",
-      }, project, workerId, job.lease_token, null);
-      return;
-    }
+    const encrypted = await env.TENANT_SECRET_STORE.get(job.secret_bundle_ref);
+    if (!encrypted) throw new ProvisioningError("TENANT_SECRET_BUNDLE_MISSING", false);
+    const secrets = await decryptJson(encrypted, env.TENANT_SECRET_ENCRYPTION_KEY);
+    const project = {
+      projectUrl: job.project_url,
+      serviceKey: secrets.service_key,
+      publishableKey: job.publishable_key,
+      ref: job.project_ref,
+    };
+    const invite = await ensureInvitation(env, job, project, job.invitation_id ? { invitation_id: job.invitation_id, token_hash: job.token_hash } : null);
     const statusRows = await tenantRpc(project.projectUrl, project.serviceKey, "get_first_admin_bootstrap_status", {
-      p_central_invitation_id: job.invitation_id,
+      p_central_invitation_id: invite.invitation_id,
     });
     const status = Array.isArray(statusRows) ? statusRows[0] : statusRows;
     if (status?.bootstrap_complete && status.admin_user_id && status.admin_email && status.email_confirmed_at) {
-      await controlPlane.confirmAdmin(env, job.invitation_id, job.token_hash, status.admin_user_id, status.admin_email, status.email_confirmed_at);
+      await controlPlane.confirmAdmin(env, invite.invitation_id, invite.token_hash, status.admin_user_id, status.admin_email, status.email_confirmed_at);
+      await env.TENANT_SECRET_STORE.delete(`pending-invite:${job.firm_id}`);
     } else {
       await controlPlane.releaseAdmin(env, job.job_id, workerId, job.lease_token);
     }
@@ -384,7 +382,6 @@ async function processJob(env, job, workerId) {
     await verifyTenant(env, project);
     await recordStep(env, job, workerId, "VERIFYING", "AWAITING_ADMIN", "AWAITING_ADMIN", project.ref);
     state = "AWAITING_ADMIN";
-    await processOneAdminConfirmation(env, workerId);
   } catch (error) {
     const code = error instanceof ProvisioningError ? error.code : "UNEXPECTED_PROVISIONING_ERROR";
     const next = error instanceof ProvisioningError && !error.retryable ? "MANUAL_REVIEW" : "RETRYABLE_FAILED";

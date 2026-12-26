@@ -54,6 +54,7 @@ create table control.tenant_origins (
     check (status in ('pending','verified','disabled')),
   verification_method text,
   verification_token_hash text,
+  verification_token text,
   verified_at timestamptz,
   created_at timestamptz not null default now(),
   check (canonical_origin ~ '^https://[^/?#@]+$' and canonical_origin=lower(canonical_origin)),
@@ -201,9 +202,10 @@ create or replace function public.owner_create_firm_request(
   p_admin_email text,
   p_region text,
   p_template_version text,
+  p_canonical_origin text,
   p_idempotency_key uuid
 )
-returns table (firm_id uuid, job_id uuid)
+returns table (firm_id uuid, job_id uuid, canonical_origin text, verification_token text)
 language plpgsql
 security definer
 set search_path = ''
@@ -213,6 +215,8 @@ declare
   v_slug text := lower(btrim(coalesce(p_slug,'')));
   v_email text := lower(btrim(coalesce(p_admin_email,'')));
   v_fingerprint text;
+  v_origin text := lower(btrim(coalesce(p_canonical_origin,'')));
+  v_origin_token text;
   v_existing control.provisioning_jobs%rowtype;
   v_firm_id uuid;
   v_job_id uuid;
@@ -222,15 +226,18 @@ begin
   if v_slug !~ '^[a-z0-9]+(-[a-z0-9]+)*$' then raise exception 'Invalid firm slug'; end if;
   if v_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' then raise exception 'Invalid administrator email'; end if;
   if p_region is null or btrim(p_region)='' then raise exception 'A project region is required'; end if;
+  if v_origin !~ '^https://[^/?#@]+$' then raise exception 'Canonical origin must be an HTTPS origin without path, query, fragment or credentials'; end if;
   if p_idempotency_key is null then raise exception 'An idempotency key is required'; end if;
   if not exists (select 1 from control.release_versions rv where rv.template_version=p_template_version and rv.release_state='approved') then
     raise exception 'The requested template release is not approved';
   end if;
-  v_fingerprint := pg_catalog.md5(concat_ws('|',v_name,v_slug,v_email,p_region,p_template_version));
+  v_fingerprint := pg_catalog.md5(concat_ws('|',v_name,v_slug,v_email,p_region,p_template_version,v_origin));
   select * into v_existing from control.provisioning_jobs j where j.idempotency_key=p_idempotency_key;
   if found then
     if v_existing.request_fingerprint <> v_fingerprint then raise exception 'Idempotency key was already used for a different request'; end if;
-    return query select v_existing.firm_id,v_existing.id;
+    return query
+      select v_existing.firm_id,v_existing.id,o.canonical_origin,o.verification_token
+      from control.tenant_origins o where o.firm_id=v_existing.firm_id and o.origin_id='tekgo-primary';
     return;
   end if;
   v_firm_id := gen_random_uuid();
@@ -238,6 +245,10 @@ begin
   values(v_firm_id,v_name,v_slug,v_email,'provisioning',(select auth.uid()));
   insert into control.tenant_licenses(firm_id,plan_code,status)
   values(v_firm_id,'pending','pending');
+  v_origin_token := gen_random_uuid()::text;
+  insert into control.tenant_origins(firm_id,origin_id,canonical_origin,status,verification_method,verification_token_hash,verification_token)
+  values(v_firm_id,'tekgo-primary',v_origin,'pending','dns_txt',
+    encode(extensions.digest(convert_to(v_origin_token,'UTF8'),'sha256'),'hex'),v_origin_token);
   insert into control.provisioning_jobs(firm_id,idempotency_key,request_fingerprint,requested_by,requested_template_version,requested_region)
   values(v_firm_id,p_idempotency_key,v_fingerprint,(select auth.uid()),p_template_version,btrim(p_region))
   returning id into v_job_id;
@@ -246,7 +257,7 @@ begin
     jsonb_build_object('firm_slug',v_slug,'template_version',p_template_version,'region',p_region));
   insert into control.platform_audit_events(actor_user_id,firm_id,action,outcome,metadata)
   values((select auth.uid()),v_firm_id,'firm.provisioning.requested','success',jsonb_build_object('job_id',v_job_id,'slug',v_slug));
-  return query select v_firm_id,v_job_id;
+  return query select v_firm_id,v_job_id,v_origin,v_origin_token;
 end;
 $function$;
 
@@ -563,6 +574,27 @@ begin
 end;
 $function$;
 
+
+create or replace function public.mark_tenant_origin_verified(
+  p_firm_id uuid,p_origin_id text,p_verification_token text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  if p_verification_token is null or length(p_verification_token)<32 or length(p_verification_token)>256 then return false; end if;
+  update control.tenant_origins
+  set status='verified',verified_at=clock_timestamp(),verification_token=null,verification_token_hash=null
+  where firm_id=p_firm_id and origin_id=p_origin_id and status='pending'
+    and verification_token_hash=encode(extensions.digest(convert_to(p_verification_token,'UTF8'),'sha256'),'hex');
+  if found then return true; end if;
+  return exists(select 1 from control.tenant_origins
+    where firm_id=p_firm_id and origin_id=p_origin_id and status='verified' and verified_at is not null);
+end;
+$function$;
+
 create or replace function public.create_tenant_admin_invitation(
   p_firm_id uuid,p_email text,p_token_hash text,p_expires_at timestamptz
 )
@@ -626,7 +658,7 @@ end;
 $function$;
 
 -- The central control-plane worker is trusted only through service_role RPC grants.
-revoke all on function public.owner_create_firm_request(text,text,text,text,text,uuid) from public,anon,authenticated,service_role;
+revoke all on function public.owner_create_firm_request(text,text,text,text,text,text,uuid) from public,anon,authenticated,service_role;
 revoke all on function public.owner_list_platform_firms() from public,anon,authenticated,service_role;
 revoke all on function public.owner_list_approved_releases() from public,anon,authenticated,service_role;
 revoke all on function public.owner_set_platform_firm_status(uuid,text) from public,anon,authenticated,service_role;
@@ -634,12 +666,13 @@ revoke all on function public.owner_set_tenant_license(uuid,text,text,timestampt
 revoke all on function public.owner_set_provisioning_cost_quote(uuid,numeric,text,text,text,timestamptz) from public,anon,authenticated,service_role;
 revoke all on function public.owner_approve_provisioning_cost(uuid,numeric,text,text) from public,anon,authenticated,service_role;
 revoke all on function public.create_tenant_admin_invitation(uuid,text,text,timestamptz) from public,anon,authenticated,service_role;
+revoke all on function public.mark_tenant_origin_verified(uuid,text,text) from public,anon,authenticated,service_role;
 revoke all on function public.confirm_tenant_admin_bootstrap(uuid,text,uuid,text,timestamptz) from public,anon,authenticated,service_role;
 revoke all on function public.tenant_route_lookup(text,text) from public,anon,authenticated,service_role;
 revoke all on function public.claim_provisioning_job(text,integer) from public,anon,authenticated,service_role;
 revoke all on function public.record_provisioning_step(uuid,text,uuid,text,text,text,text,text,jsonb) from public,anon,authenticated,service_role;
 
-grant execute on function public.owner_create_firm_request(text,text,text,text,text,uuid) to authenticated;
+grant execute on function public.owner_create_firm_request(text,text,text,text,text,text,uuid) to authenticated;
 grant execute on function public.owner_list_platform_firms() to authenticated;
 grant execute on function public.owner_list_approved_releases() to authenticated;
 grant execute on function public.owner_set_platform_firm_status(uuid,text) to authenticated;
@@ -647,6 +680,7 @@ grant execute on function public.owner_set_tenant_license(uuid,text,text,timesta
 grant execute on function public.owner_set_provisioning_cost_quote(uuid,numeric,text,text,text,timestamptz) to authenticated;
 grant execute on function public.owner_approve_provisioning_cost(uuid,numeric,text,text) to authenticated;
 grant execute on function public.create_tenant_admin_invitation(uuid,text,text,timestamptz) to service_role;
+grant execute on function public.mark_tenant_origin_verified(uuid,text,text) to service_role;
 grant execute on function public.confirm_tenant_admin_bootstrap(uuid,text,uuid,text,timestamptz) to service_role;
 grant execute on function public.tenant_route_lookup(text,text) to anon,authenticated;
 grant execute on function public.claim_provisioning_job(text,integer) to service_role;

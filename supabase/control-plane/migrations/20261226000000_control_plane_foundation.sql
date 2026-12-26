@@ -41,7 +41,6 @@ create table control.tenant_projects (
   tenant_firm_id uuid,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
   check (project_url ~ '^https://[^/?#]+$'),
   check (length(publishable_key) > 10),
   check (length(secret_bundle_ref) > 0)

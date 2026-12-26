@@ -88,5 +88,17 @@ begin
   if not has_function_privilege('authenticated','public.bootstrap_first_firm_admin(text)','execute') then
     raise exception 'Authenticated users cannot execute first-admin bootstrap';
   end if;
+  if has_function_privilege('authenticated','public.install_firm_admin_invitation(uuid,uuid,text,text,timestamptz)','execute') then
+    raise exception 'Authenticated users can install tenant invitations';
+  end if;
+  if not has_function_privilege('service_role','public.install_firm_admin_invitation(uuid,uuid,text,text,timestamptz)','execute') then
+    raise exception 'Service role cannot install tenant invitations';
+  end if;
+  if has_function_privilege('authenticated','public.get_first_admin_bootstrap_status(uuid)','execute') then
+    raise exception 'Authenticated users can read bootstrap confirmation status';
+  end if;
+  if has_function_privilege('authenticated','public.set_tekgo_reminder_cron_secret(text)','execute') then
+    raise exception 'Authenticated users can change reminder Vault secrets';
+  end if;
 end
 $$;

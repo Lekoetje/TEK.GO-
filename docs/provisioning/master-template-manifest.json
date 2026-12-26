@@ -1,18 +1,18 @@
 {
-  "manifest_version": "0.4.5",
+  "manifest_version": "0.5.0",
   "template_id": "TEKGO-TENANT-TEMPLATE",
   "status": "INCOMPLETE_NOT_PROVISIONING_READY",
   "classification": "recovery_manifest",
   "source_project_ref": "uqmvyivngvmmdafwiyuy",
   "source_branch": "feat/owner-dashboard-navigation",
-  "source_branch_head_at_recovery": "a2f0636e0849c3d42c21c135051b1292174e3a45",
+  "source_branch_head_at_recovery": "140bb06ff5f0e2d224b72e48391b7528afd793c6",
   "migration_history": {
     "applied_record_count": 21,
     "original_sql_sources_recovered": 0,
-    "status": "records_confirmed_sources_missing",
+    "status": "21_HISTORICAL_RECORDS_CONFIRMED_ORIGINAL_SQL_0_OF_21_RECONSTRUCTED_BASELINE_CREATED",
     "policy": "Do not invent historical migration SQL. Any future reconstructed baseline must be separately named, versioned, and labelled reconstructed.",
     "repository_history_search": "No commits found for supabase/migrations; main and feature branch trees contain no original migration directory.",
-    "reconstructed_baseline": "NOT_CREATED — insufficient authoritative DDL in repository; do not invent historical files."
+    "reconstructed_baseline": "CREATED: supabase/tenant-template/migrations/20261226000000_reconstructed_tenant_baseline.sql; derived from read-only schema inventory and explicitly labelled reconstructed, not original historical migration source."
   },
   "database": {
     "public_table_count": 12,
@@ -25,7 +25,7 @@
       "TEK Legal Chambers",
       "Tender Market"
     ],
-    "status": "inventory_recorded_schema_source_not_reproducible_yet"
+    "status": "reconstructed tenant baseline created; local PostgreSQL schema/integration checks pass; no real clean Supabase tenant project has been installed"
   },
   "storage": {
     "bucket": "case-files",
@@ -51,7 +51,7 @@
       "name": "send-calendar-reminders",
       "deployed_version": 9,
       "repository_source": "supabase/functions/send-calendar-reminders/index.ts",
-      "status": "DEPLOYED_V9_SOURCE_RECOVERED_AND_RESTORED_IN_REPOSITORY_VERIFIER_DEPENDENCIES_PARTIALLY_UNRESOLVED",
+      "status": "DEPLOYED_V9_SOURCE_RECOVERED_EXACTLY; TENANT_PROVISIONER_DEPLOY_ARTIFACT; DENO_TYPECHECK_PASSED; REAL_TENANT_RUNTIME_NOT_VERIFIED",
       "deployed_source_sha256": "33a920a66a4a34b0413499d68dbebf503f044751f871597f28f869b86c4ab9be",
       "deployment_verify_jwt": true,
       "findings": [
@@ -59,7 +59,7 @@
         "Previous repository outer catch exposed internal exception text in the HTTP 500 response; deployed v9 logs the error server-side and returns a generic error.",
         "Exact deployed v9 source has been recovered and restored to the repository; no HMAC algorithm or verifier implementation was reconstructed."
       ],
-      "required_action": "Preserve exact deployed v9 source and verify_jwt=true. Recover verifier/cron SQL into reviewed artifacts, document secure Vault secret provisioning and JWT credential, reconcile cron timestamp consistency, recover claim RPC dependencies, and execute regression tests in an isolated environment before template release.",
+      "required_action": "Keep the recovered v9 HMAC gate. The tenant provisioner sets the per-tenant Vault HMAC secret and packages the calendar function. Before release acceptance, verify cron JWT credential provisioning, run valid/invalid/replay/freshness tests in a real disposable Supabase tenant, and separately approve any clock_timestamp() cron correction.",
       "repository_source_provenance": "Exact index.ts content recovered read-only from deployed version 9 and copied without functional edits.",
       "repository_blob_sha_after_restore": "2f6d38262877814a3bbcb92ef39e881bc3e3dd96",
       "deployment_settings": {
@@ -113,12 +113,10 @@
         "static_comparison": "Completed; deployed v9 includes the authentication gate absent from prior repository source."
       },
       "unresolved_dependencies": [
-        "Verifier and cron SQL definitions are not yet exported into versioned repository artifacts.",
-        "Vault secret tekgo_reminder_cron_hmac provisioning and rotation procedure not recovered; secret value intentionally excluded.",
-        "Cron JWT credential source not recovered.",
-        "claim_due_calendar_reminders definition, grants and table dependencies not recovered.",
-        "Cron double clock_timestamp() evaluation requires a separately approved migration to compute the timestamp once.",
-        "Regression checklist documented but not executed in isolated environment."
+        "Original 21 historical migration SQL sources remain unrecovered; the current baseline is reconstructed from a read-only inventory.",
+        "The live cron evaluates clock_timestamp() twice; a separately approved migration is required to compute one timestamp and reuse it.",
+        "The cron gateway JWT credential source and its Vault provisioning/rotation procedure are not yet verified in a real new tenant.",
+        "Calendar Edge Function runtime behavior, Vault access, cron delivery and reminder email delivery have not been tested in a real disposable Supabase project."
       ],
       "cron": {
         "job_name": "tekgo-send-calendar-reminders",
@@ -131,30 +129,41 @@
         "proposed_fix": "Compute epoch timestamp once and reuse it for header and HMAC input; requires separately approved migration.",
         "sql_source_status": "READ_ONLY_FINDINGS_DOCUMENTED_SQL_ARTIFACT_NOT_YET_RECOVERED",
         "jwt_credential_source": "NOT_RECOVERED"
+      },
+      "tenant_template_deployment": {
+        "function": "send-calendar-reminders",
+        "source": "supabase/functions/send-calendar-reminders/index.ts",
+        "hmac_verifier": "public.verify_tekgo_reminder_cron",
+        "vault_secret_provisioning_rpc": "public.set_tekgo_reminder_cron_secret(text)",
+        "provisioner": "apps/provisioner/src/index.js",
+        "gateway_verify_jwt": "legacy service_role JWT when available; otherwise false with the function's timestamped HMAC verifier as the application-level gate",
+        "deno_typecheck": "PASSED_IN_GITHUB_ACTIONS",
+        "deployed_to_new_tenant": "NOT_RUN"
       }
     },
     {
       "name": "dropbox-backup",
       "deployed_version": 13,
       "repository_source": "supabase/functions/dropbox-backup/index.ts",
-      "status": "RECOVERED_V13_WITH_ADMIN_AUTH_ATOMIC_STATE_AND_TRANSITIONAL_ORIGIN_BINDING_ARTIFACTS_STATIC_REVIEW_ONLY_RUNTIME_TESTS_NOT_RUN",
+      "status": "V13_SOURCE_RECOVERED; FEATURE_BRANCH_ADMIN_AUTH_ATOMIC_OAUTH_STATE_AND_ORIGIN_BINDING; DENO_AND_LOCAL_POSTGRES_TESTS_PASS; NOT_DEPLOYED",
       "recovery_provenance": {
         "source": "Live deployed Supabase Edge Function",
         "deployed_version": 13,
         "recovered_entrypoint": "supabase/functions/dropbox-backup/index.ts",
         "deployed_source_sha256": "554e62b5a2e5761b761a643032975d76251bbb2a647accbd3953d0d0",
-        "review_status": "static_review_complete_changes_proposed_not_implemented",
+        "review_status": "static review and local automated regression checks complete; no live deployment",
         "original_git_history": "not found"
       },
       "security_review": "docs/security/phase-0c-dropbox-security-review.md plus docs/security/phase-0d-task-4a-origin-hardening.md",
       "findings": [
-        "HIGH finding in deployed v13: active non-admin members could execute backups; the feature-branch handler now requires a current active firm administrator before every authenticated Dropbox action.",
-        "HIGH finding in deployed v13: OAuth callback previously trusted stored state without current authorization; the feature-branch callback now checks the Auth user and revalidates exact active admin membership and active firm before token exchange and immediately before connection upsert.",
-        "MEDIUM finding: OAuth state consumption is now represented by an atomic DELETE ... RETURNING RPC and client helper; Deno and isolated PostgreSQL concurrency/ACL tests remain unrun.",
-        "MEDIUM finding: feature branch now uses validated server-side single-origin configuration and binds OAuth state to a stable origin ID; live deployed v13 remains unchanged and future multi-tenant origin registry is not implemented.",
-        "Runtime and migration artifacts have static review only; no live migration, secret update, deployment or merge has occurred."
+        "The recovered live v13 deployment remains unchanged and still has the original authorization weaknesses; no live function or database was modified.",
+        "The feature branch requires current active firm-admin authorization for authenticated Dropbox actions and revalidates the Auth user and exact membership in the callback.",
+        "OAuth state consumption uses a single-use DELETE ... RETURNING RPC; Deno tests and local PostgreSQL integration/ACL tests pass in GitHub Actions.",
+        "The feature branch validates a canonical HTTPS origin, rejects missing/mismatched browser Origin values for protected POSTs, and binds OAuth state to a stable origin ID.",
+        "The future central control-plane migration now contains the tenant-origin registry, but it has not been applied to a dedicated control-plane project.",
+        "Dropbox backup is disabled in the v0.5.0 tenant UI and is not deployed by the provisioner until a central callback broker and secure tenant token handoff are designed and tested."
       ],
-      "required_action": "Run Deno unit tests and isolated PostgreSQL/ACL/concurrency tests against a disposable database; validate configured origin values in an isolated Edge Function environment; then request separate migration and deployment review.",
+      "required_action": "Complete and independently review the central Dropbox OAuth callback broker and token handoff for isolated tenant projects. Keep Dropbox disabled until the broker, tenant token storage, callback validation, replay tests and real-tenant integration tests pass.",
       "authorization_hardening": {
         "repository_source": "supabase/functions/dropbox-backup/index.ts",
         "regression_checklist": "docs/security/dropbox-admin-authorization-regression-checklist.md",
@@ -165,20 +174,20 @@
           "Authorization dependency failures fail closed with HTTP 503; denied access returns HTTP 403."
         ],
         "unauthorized_side_effects": "No connection upsert/delete, backup run creation, Dropbox API call, Storage read, or backup-history disclosure.",
-        "static_review": "Feature-branch static review complete; runtime tests remain unrun.",
-        "runtime_tests": "NOT_RUN",
+        "static_review": "PASSED",
+        "runtime_tests": "DENO_UNIT_AND_LOCAL_POSTGRESQL_INTEGRATION_TESTS_PASSED; REAL_EDGE_FUNCTION_RUNTIME_NOT_TESTED",
         "live_supabase_changed": false,
         "deployed": false,
         "atomic_oauth_state": {
-          "migration": "supabase/migrations/20261225200000_atomic_dropbox_oauth_state_consumption.sql",
+          "migration": "supabase/tenant-template/migrations/20261226020000_atomic_dropbox_oauth_state_consumption.sql",
           "rpc": "public.consume_firm_dropbox_oauth_state(text)",
           "rpc_execution_acl": "service_role only; PUBLIC, anon and authenticated revoked",
           "atomicity": "Single DELETE ... RETURNING keyed by state_hash primary key; expires_at compared to pg_catalog.clock_timestamp()",
           "edge_function": "POST /rest/v1/rpc/consume_firm_dropbox_oauth_state; proceeds only on exactly one valid row",
           "regression_tests": "supabase/functions/dropbox-backup/oauth-state.test.ts",
           "test_plan": "docs/security/dropbox-oauth-atomic-state-regression-tests.md",
-          "deno_tests": "NOT_RUN",
-          "isolated_postgres_tests": "NOT_RUN",
+          "deno_tests": "PASSED_IN_GITHUB_ACTIONS",
+          "isolated_postgres_tests": "PASSED_IN_GITHUB_ACTIONS_FOR_RPC_ACL_SINGLE_USE_AND_EXPIRY; CONCURRENT_LOAD_TEST_NOT_RUN",
           "live_supabase_changed": false,
           "deployed": false
         },
@@ -196,18 +205,18 @@
           "OAuth state stores stable origin_id",
           "Callback checks consumed origin_id and retains Auth-user and active-admin revalidation"
         ],
-        "migration": "supabase/migrations/20261226100000_bind_dropbox_oauth_state_to_origin.sql",
+        "migration": "supabase/tenant-template/migrations/20261226030000_bind_dropbox_oauth_state_to_origin.sql",
         "tests": [
           "supabase/functions/dropbox-backup/origin-config.test.ts",
           "supabase/functions/dropbox-backup/oauth-state.test.ts"
         ],
         "static_review": "Reviewed; migration corrected to drop and recreate the RPC because PostgreSQL cannot CREATE OR REPLACE a function with a changed RETURNS TABLE row type.",
-        "deno_tests": "NOT_RUN",
-        "isolated_postgres_tests": "NOT_RUN",
+        "deno_tests": "PASSED_IN_GITHUB_ACTIONS",
+        "isolated_postgres_tests": "PASSED_IN_GITHUB_ACTIONS",
         "migration_executed": false,
         "live_supabase_changed": false,
         "deployed": false,
-        "future_multi_tenant_registry": "NOT_IMPLEMENTED; must be owned by the future central control plane."
+        "future_multi_tenant_registry": "CONTROL_PLANE tenant_origins TABLE AND OWNER RPCS IMPLEMENTED AS A SEPARATE MIGRATION ARTIFACT; NOT APPLIED"
       }
     }
   ],
@@ -225,17 +234,20 @@
     "uuid-ossp"
   ],
   "auth": {
-    "status": "NOT_RECOVERED",
+    "status": "POLICY_SPEC_CREATED_NOT_VERIFIED_IN_REAL_PROJECT",
     "blockers": [
-      "SMTP settings",
-      "email verification settings",
-      "site URL",
-      "redirect allowlist"
+      "No dedicated control-plane or tenant project exists in which to verify SMTP, email confirmation, site URL, redirect allowlists or TOTP configuration.",
+      "SMTP/Resend credentials and verified sender domains are not configured in Cloudflare Worker secrets.",
+      "The first platform-owner Auth user and TOTP AAL2 enrollment have not been completed."
+    ],
+    "policy_specs": [
+      "supabase/tenant-template/config/auth-config-spec.json",
+      "supabase/control-plane/config/auth-config-spec.json"
     ]
   },
   "secrets": {
     "values_included": false,
-    "required_names_inventory": "PARTIAL",
+    "required_names_inventory": "PARTIAL; secret values intentionally excluded",
     "known_dropbox_function_environment_names": [
       "SUPABASE_URL",
       "SUPABASE_SERVICE_ROLE_KEY",
@@ -250,6 +262,21 @@
       "SUPABASE_SERVICE_ROLE_KEY",
       "RESEND_API_KEY",
       "TEKGO_FROM_EMAIL"
+    ],
+    "known_provisioner_environment_names": [
+      "CONTROL_PLANE_SUPABASE_URL",
+      "CONTROL_PLANE_SUPABASE_SECRET_KEY",
+      "SUPABASE_MANAGEMENT_TOKEN",
+      "SUPABASE_ORGANIZATION_SLUG",
+      "TENANT_SECRET_ENCRYPTION_KEY",
+      "SMTP_HOST",
+      "SMTP_PORT",
+      "SMTP_USERNAME",
+      "SMTP_PASSWORD",
+      "SMTP_SENDER_EMAIL",
+      "SMTP_SENDER_NAME",
+      "RESEND_API_KEY",
+      "MAIL_FROM"
     ]
   },
   "feature_branch_review_artifacts": [
@@ -268,57 +295,119 @@
     "docs/security/phase-0d-task-4a-origin-hardening.md",
     "supabase/migrations/20261226100000_bind_dropbox_oauth_state_to_origin.sql",
     "supabase/functions/dropbox-backup/origin-config.ts",
-    "supabase/functions/dropbox-backup/origin-config.test.ts"
+    "supabase/functions/dropbox-backup/origin-config.test.ts",
+    "supabase/tenant-template/migrations/20261226000000_reconstructed_tenant_baseline.sql",
+    "supabase/tenant-template/migrations/20261226020000_atomic_dropbox_oauth_state_consumption.sql",
+    "supabase/tenant-template/migrations/20261226030000_bind_dropbox_oauth_state_to_origin.sql",
+    "supabase/tenant-template/migrations/20261226120000_first_admin_invitation.sql",
+    "supabase/tenant-template/tests/first-admin-bootstrap.integration.sql",
+    "supabase/tenant-template/README.md",
+    "supabase/control-plane/migrations/20261226000000_control_plane_foundation.sql",
+    "supabase/control-plane/tests/control-plane.integration.sql",
+    "supabase/control-plane/config/auth-config-spec.json",
+    "docs/provisioning/bootstrap-first-platform-owner.sql",
+    "docs/provisioning/bootstrap-first-platform-owner.md",
+    "docs/provisioning/tenant-template-contract-v1.md",
+    "docs/provisioning/provisioning-state-machine-v1.md",
+    "apps/provisioner/src/index.js",
+    "apps/provisioner/src/control-plane.js",
+    "apps/provisioner/src/management-api.js",
+    "apps/provisioner/src/security.js",
+    "apps/provisioner/src/security.test.js",
+    "apps/provisioner/wrangler.toml",
+    "apps/provisioner/package.json",
+    "apps/provisioner/README.md",
+    "apps/tenant/runtime-config.js",
+    "apps/tenant/tenant-app.mjs",
+    "scripts/build-tenant-release.sh",
+    ".github/workflows/tekgo-security-tests.yml",
+    ".github/workflows/build-tenant-template-release.yml"
   ],
   "provisioning_ready": false,
   "blocking_items": [
-    "Original migration SQL absent from repository history and branches inspected",
-    "No authoritative full schema export has yet been assembled into source control",
-    "Auth SMTP, email verification, site URL and redirect allowlist remain unverified",
-    "Complete deployed secret-name and non-secret function configuration inventory remains outstanding",
-    "Recovered Dropbox source is a deployment snapshot and requires code review",
-    "Exact cron definitions and function runtime settings need source-controlled export",
-    "Clean independent tenant provisioning has not been tested",
-    "Dropbox v13 backup action lacks server-side admin authorization",
-    "Dropbox OAuth callback does not revalidate active administrator membership",
-    "Dropbox OAuth state consumption is non-atomic and needs a single-use concurrency-safe operation",
-    "send-calendar-reminders deployed v9 contains an HMAC cron guard missing from repository source; source parity must be restored without redeploying the weaker repository copy",
-    "claim_due_calendar_reminders definition and privilege/dependency inventory remain unrecovered",
-    "send-calendar-reminders v9 regression checklist has not yet been executed in an isolated test environment",
-    "Reminder verifier and cron SQL definitions are documented from read-only inspection but not yet exported into versioned repository artifacts",
-    "Vault secret tekgo_reminder_cron_hmac provisioning/rotation procedure and cron gateway JWT credential source remain unrecovered",
-    "Live reminder cron has a double clock_timestamp() evaluation defect; correction requires a separately approved migration",
-    "claim_due_calendar_reminders definition, grants and table dependencies remain unrecovered",
-    "send-calendar-reminders v9 regression checklist has not been executed in an isolated test environment",
-    "Task 4A origin-configuration Deno tests and full Edge Function runtime tests have not been run",
-    "Task 4A PostgreSQL migration/integration tests have not been run; migration remains an artifact only",
-    "Future multi-tenant canonical-origin registry and callback routing remain unimplemented"
+    "Original SQL sources for the 21 historical migrations remain unrecovered; the tenant baseline is reconstructed and clearly labelled, not historical source.",
+    "The dedicated central control-plane Supabase project has not been created; its migration has not been executed.",
+    "The first platform-owner Auth user has not been created/bootstrapped and TOTP AAL2 has not been verified.",
+    "The control-plane frontend runtime configuration is empty and the owner dashboard has not been deployed or browser-accepted.",
+    "Supabase Management API token and organization slug are not configured for the provisioner.",
+    "Cloudflare private R2 bucket, KV namespace IDs and Worker secrets are not configured; the provisioner is not deployed and remains disabled.",
+    "No real independent Supabase tenant project has been created; real Auth, SMTP, Storage, Edge Function, cron and tenant-isolation acceptance remains outstanding.",
+    "Tenant frontend control-plane URL/publishable key and canonical tenant-domain routing are not configured or deployed.",
+    "Resend and SMTP credentials/sender domain are not configured or verified.",
+    "Dropbox OAuth callback broker and secure token handoff to independent tenant projects remain unimplemented; Dropbox is intentionally disabled in the tenant template.",
+    "The existing live Dropbox v13 function remains unchanged; no live database migration, secret change, function deployment or production release has occurred.",
+    "The calendar cron's double clock_timestamp() evaluation remains a documented issue requiring a separately reviewed migration.",
+    "The cron gateway JWT credential source and Vault provisioning/rotation have not been verified in a real tenant.",
+    "Real tenant backup and restore drills have not been performed.",
+    "Two real independent firms have not been provisioned and tested against cross-tenant data access."
   ],
-  "recovery_update": "0.4.5",
+  "recovery_update": "0.5.0",
   "provisioning_readiness": {
-    "clean_project_reproduction": "NOT_VERIFIED",
+    "clean_project_reproduction": "LOCAL_POSTGRESQL_SCHEMA_AND_INTEGRATION_TESTS_PASSED; REAL_SUPABASE_PROJECT_NOT_TESTED",
     "readiness_gates": [
-      "Complete authoritative schema export and object inventory",
-      "Versioned migration baseline plus forward migrations",
-      "RLS/grants/function/trigger/index/constraint parity checks",
-      "Storage bucket and policies reproducible",
-      "Auth/SMTP/redirect configuration reproducible",
-      "Edge Function source and per-function configuration reviewed",
-      "Cron schedules and extension setup reproducible",
-      "Secrets provisioned through secure environment, never committed",
-      "Seed only required tenant bootstrap data; no existing firm data copied",
-      "End-to-end clean-tenant test and security regression suite pass",
-      "Dropbox admin-only authorization and callback membership revalidation tests pass",
-      "OAuth state is atomically single-use and tenant redirects are strictly allowlisted",
-      "send-calendar-reminders deployed v9 HMAC guard is reconciled into maintained source and deployment configuration",
-      "send-calendar-reminders v9 source parity verified against deployed source hash",
-      "verify_tekgo_reminder_cron implementation, secret configuration, replay/freshness behavior and cron caller recovered and reviewed",
-      "Reminder v9 valid/invalid/missing/expired/verifier-unavailable/no-claim regression tests pass in isolated environment",
-      "Verifier and cron SQL definitions are source-controlled and reviewed",
-      "Vault secret provisioning/rotation and cron JWT credential documented without exposing values",
-      "Reminder cron signs and sends one identical timestamp value",
-      "claim_due_calendar_reminders dependencies and grants are reproducible",
-      "Reminder v9 security regression checklist passes in isolated test environment"
+      "Dedicated control-plane project created and migration applied after cost/organization approval",
+      "First platform owner Auth user bootstrapped and TOTP AAL2 verified",
+      "Control-plane frontend configured, deployed and browser-tested",
+      "Private R2 bucket, KV namespace, Worker secrets and Management API token configured",
+      "Immutable tenant release 0.5.0 uploaded to private R2 and registered/approved after all required validation suites pass",
+      "Tenant frontend runtime config and canonical domain routing deployed",
+      "Real clean Supabase tenant project provisioned from the approved release",
+      "All migrations, Auth/SMTP, private Storage, Vault, Edge Function and cron settings verified in the real tenant",
+      "First administrator invitation, email verification, atomic bootstrap and central activation completed end to end",
+      "Two independent real tenants pass RLS and Storage isolation tests",
+      "Dropbox callback broker/token handoff implemented and tested before enabling Dropbox",
+      "Backup and restore drills pass for database, Storage and tenant secrets",
+      "Calendar reminder HMAC, cron delivery, email delivery and timestamp consistency pass in a real tenant",
+      "No live production/shared-project modifications are required for clean tenant onboarding"
     ]
+  },
+  "control_plane": {
+    "migration": "supabase/control-plane/migrations/20261226000000_control_plane_foundation.sql",
+    "scope": "central firm registry, tenant origin registry, tenant project registry, licensing/cost authorization, immutable release registry and validation gate, provisioning jobs/leases/audit, first-admin invitation and activation coordination",
+    "integration_tests": "LOCAL_POSTGRESQL_CI_PASSED",
+    "dedicated_project_created": false,
+    "migration_executed": false,
+    "frontend_runtime_config": "apps/control-plane/runtime-config.js is intentionally empty until the dedicated control-plane project is created",
+    "first_owner_bootstrap": "docs/provisioning/bootstrap-first-platform-owner.sql; manual one-time SQL operation required after verified Auth user creation"
+  },
+  "provisioner": {
+    "worker_source": "apps/provisioner/src/index.js",
+    "deployment_config": "apps/provisioner/wrangler.toml",
+    "enabled_by_default": false,
+    "cron": "*/5 * * * *",
+    "functions": [
+      "project creation/reconciliation",
+      "immutable R2 release verification",
+      "ordered tenant migration application",
+      "Auth/SMTP and private Storage configuration",
+      "calendar Edge Function deployment",
+      "tenant identity registration",
+      "first-admin invitation and central activation"
+    ],
+    "secrets": "encrypted tenant secret bundles stored in Cloudflare KV; no service-role keys or DB passwords in the control-plane database or browser",
+    "unit_tests": "PASSED_IN_GITHUB_ACTIONS",
+    "module_resolution": "PASSED_IN_GITHUB_ACTIONS",
+    "real_management_api_execution": "NOT_RUN",
+    "deployed": false,
+    "required_resources": [
+      "private Cloudflare R2 template bucket",
+      "Cloudflare KV namespace",
+      "Worker secret configuration",
+      "Supabase Management API token and organization slug",
+      "verified SMTP/Resend sender"
+    ]
+  },
+  "tenant_template": {
+    "candidate_version": "0.5.0",
+    "baseline": "supabase/tenant-template/migrations/20261226000000_reconstructed_tenant_baseline.sql",
+    "original_historical_migration_sources_recovered": "0/21",
+    "local_postgres_integration_tests": "PASSED_IN_GITHUB_ACTIONS",
+    "Deno_unit_tests": "PASSED_IN_GITHUB_ACTIONS",
+    "calendar_function_typecheck": "PASSED_IN_GITHUB_ACTIONS",
+    "release_bundle_build_and_zip_integrity": "PASSED_IN_GITHUB_ACTIONS",
+    "dropbox_backup_enabled": false,
+    "real_clean_supabase_install": "NOT_RUN",
+    "real_tenant_isolation": "NOT_RUN",
+    "backup_restore_acceptance": "NOT_RUN"
   }
 }

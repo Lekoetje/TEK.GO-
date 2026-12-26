@@ -5,9 +5,12 @@ declare
   v_owner uuid := 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
   v_admin uuid := 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
   v_firm uuid;
+  v_firm2 uuid;
   v_job uuid;
   v_job2 uuid;
   v_lease uuid;
+  v_lease2 uuid;
+  v_claimed_job uuid;
   v_invitation uuid;
   v_invitation_token text := 'central-first-admin-invitation-token-0123456789abcdef';
   v_invitation_hash text;
@@ -95,28 +98,21 @@ begin
   if v_route_count <> 1 then raise exception 'Active tenant route was not returned'; end if;
 
   -- A non-zero infrastructure quote must be explicitly approved at the exact amount.
-  declare
-    v_firm2 uuid;
-    v_job2 uuid;
-    v_claimed_job uuid;
-    v_lease2 uuid;
+  select firm_id,job_id into v_firm2,v_job2
+  from public.owner_create_firm_request('Paid Test Firm','paid-test-firm','admin2@firm.test','eu-west-2','1.0.0','dddddddd-dddd-4ddd-8ddd-dddddddddddd');
+  perform public.owner_set_tenant_license(v_firm2,'pilot','trial',null);
+  perform public.owner_set_provisioning_cost_quote(v_job2,5.00,'USD','monthly','Supabase project monthly cost quote',now()+interval '1 day');
+  select job_id into v_claimed_job from public.claim_provisioning_job('ci-worker-2',180);
+  if v_claimed_job is not null then raise exception 'Paid project was provisioned before cost approval'; end if;
   begin
-    select firm_id,job_id into v_firm2,v_job2
-    from public.owner_create_firm_request('Paid Test Firm','paid-test-firm','admin2@firm.test','eu-west-2','1.0.0','dddddddd-dddd-4ddd-8ddd-dddddddddddd');
-    perform public.owner_set_tenant_license(v_firm2,'pilot','trial',null);
-    perform public.owner_set_provisioning_cost_quote(v_job2,5.00,'USD','monthly','monthly','Supabase project monthly cost quote',now()+interval '1 day');
-    select job_id into v_claimed_job from public.claim_provisioning_job('ci-worker-2',180);
-    if v_claimed_job is not null then raise exception 'Paid project was provisioned before cost approval'; end if;
-    begin
-      perform public.owner_approve_provisioning_cost(v_job2,4.00,'USD','monthly');
-      raise exception 'Mismatched cost approval was accepted';
-    exception when others then
-      if sqlerrm='Mismatched cost approval was accepted' then raise; end if;
-    end;
-    if not public.owner_approve_provisioning_cost(v_job2,5.00,'USD') then raise exception 'Exact cost approval failed'; end if;
-    select job_id,lease_token into v_claimed_job,v_lease2 from public.claim_provisioning_job('ci-worker-2',180);
-    if v_claimed_job is distinct from v_job2 or v_lease2 is null then raise exception 'Approved paid project was not claimable'; end if;
+    perform public.owner_approve_provisioning_cost(v_job2,4.00,'USD','monthly');
+    raise exception 'Mismatched cost approval was accepted';
+  exception when others then
+    if sqlerrm='Mismatched cost approval was accepted' then raise; end if;
   end;
+  if not public.owner_approve_provisioning_cost(v_job2,5.00,'USD','monthly') then raise exception 'Exact cost approval failed'; end if;
+  select job_id,lease_token into v_claimed_job,v_lease2 from public.claim_provisioning_job('ci-worker-2',180);
+  if v_claimed_job is distinct from v_job2 or v_lease2 is null then raise exception 'Approved paid project was not claimable'; end if;
 
   perform set_config('request.jwt.claim.sub','dddddddd-dddd-4ddd-8ddd-dddddddddddd',false);
   perform set_config('request.jwt.claims',jsonb_build_object('sub','dddddddd-dddd-4ddd-8ddd-dddddddddddd','aal','aal2')::text,false);

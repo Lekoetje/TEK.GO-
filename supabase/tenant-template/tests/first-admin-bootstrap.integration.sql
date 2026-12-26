@@ -5,6 +5,7 @@ declare
   v_user uuid := 'f1111111-1111-4111-8111-111111111111';
   v_other uuid := 'f2222222-2222-4222-8222-222222222222';
   v_token text := 'first-admin-invitation-token-0123456789abcdef';
+  v_token2 text := 'replacement-admin-invitation-token-0123456789';
   v_expired_token text := 'expired-admin-invitation-token-0123456789abcdef';
   v_result boolean;
 begin
@@ -13,9 +14,19 @@ begin
   on conflict (id) do nothing;
   select public.initialize_tenant_firm('First Admin Test','first-admin-test') into v_firm;
   if (select status from public.firm_accounts where id=v_firm) <> 'provisioning' then raise exception 'New tenant firm must start in provisioning state'; end if;
-  insert into public.firm_admin_invitations(central_invitation_id,firm_id,email,token_hash,expires_at)
-  values('f3333333-3333-4333-8333-333333333333',v_firm,'first-admin@tenant.test',
-    encode(extensions.digest(convert_to(v_token,'UTF8'),'sha256'),'hex'),now()+interval '1 day');
+  perform set_config('request.jwt.claim.role','service_role',false);
+  if not public.install_firm_admin_invitation('f3333333-3333-4333-8333-333333333333',v_firm,'first-admin@tenant.test',
+    encode(extensions.digest(convert_to(v_token,'UTF8'),'sha256'),'hex'),now()+interval '1 day') then
+    raise exception 'Initial tenant invitation installation failed';
+  end if;
+  if not public.install_firm_admin_invitation('f5555555-5555-4555-8555-555555555555',v_firm,'first-admin@tenant.test',
+    encode(extensions.digest(convert_to(v_token2,'UTF8'),'sha256'),'hex'),now()+interval '1 day') then
+    raise exception 'Replacement tenant invitation installation failed';
+  end if;
+  if not exists(select 1 from public.firm_admin_invitations where central_invitation_id='f3333333-3333-4333-8333-333333333333' and revoked_at is not null) then
+    raise exception 'Previous pending tenant invitation was not revoked';
+  end if;
+  perform set_config('request.jwt.claim.role','',false);
   perform set_config('request.jwt.claim.sub',v_user::text,false);
   select public.bootstrap_first_firm_admin(v_token) into v_result;
   if not v_result then raise exception 'First admin bootstrap returned false'; end if;
@@ -24,7 +35,7 @@ begin
   end if;
   if (select status from public.firm_accounts where id=v_firm) <> 'active' then raise exception 'Firm did not activate with first administrator'; end if;
   if not exists(
-    select 1 from public.get_first_admin_bootstrap_status('f3333333-3333-4333-8333-333333333333') s
+    select 1 from public.get_first_admin_bootstrap_status('f5555555-5555-4555-8555-555555555555') s
     where s.bootstrap_complete is true and s.admin_user_id=v_user
       and s.admin_email='first-admin@tenant.test' and s.email_confirmed_at is not null and s.firm_id=v_firm
   ) then raise exception 'Central provisioning service cannot verify first-admin bootstrap'; end if;

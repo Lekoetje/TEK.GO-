@@ -52,9 +52,9 @@ begin
     raise exception 'First-admin audit must be written exactly once';
   end if;
 
-  insert into public.firm_admin_invitations(central_invitation_id,firm_id,email,token_hash,expires_at)
+  insert into public.firm_admin_invitations(central_invitation_id,firm_id,email,token_hash,expires_at,created_at)
   values('f4444444-4444-4444-8444-444444444444',v_firm,'other@tenant.test',
-    encode(extensions.digest(convert_to(v_expired_token,'UTF8'),'sha256'),'hex'),now()-interval '1 hour');
+    encode(extensions.digest(convert_to(v_expired_token,'UTF8'),'sha256'),'hex'),now()-interval '1 hour',now()-interval '2 hours');
   perform set_config('request.jwt.claim.sub',v_other::text,false);
   begin
     perform public.bootstrap_first_firm_admin(v_expired_token);

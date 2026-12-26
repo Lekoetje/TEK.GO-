@@ -173,7 +173,7 @@ as $function$
       and exists(
         select 1 from public.firm_members m
         where m.user_id=i.consumed_by and m.firm_id=i.firm_id
-          and m.role='admin' and m.status='active'
+          and m.role='admin' and m.active is true
       )
     ),
     i.consumed_by,u.email::text,u.email_confirmed_at,i.firm_id

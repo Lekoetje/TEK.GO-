@@ -146,12 +146,14 @@ jobs:
           psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -f supabase/tenant-template/migrations/20261226120000_first_admin_invitation.sql
           psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -f supabase/tenant-template/migrations/20261226020000_atomic_dropbox_oauth_state_consumption.sql
           psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -f supabase/tenant-template/migrations/20261226030000_bind_dropbox_oauth_state_to_origin.sql
+          psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -f supabase/tenant-template/migrations/20261229000000_calendar_cron_vault_configuration.sql
       - name: Test clean tenant bootstrap and OAuth state
         env:
           PGPASSWORD: postgres
         run: |
           psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -f supabase/tenant-template/tests/first-admin-bootstrap.integration.sql
           psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -f supabase/functions/dropbox-backup/oauth-state.integration.sql
+          psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -f supabase/tenant-template/tests/calendar-cron-config.integration.sql
           psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -c "select count(*) = 12 as tenant_tables_with_invites from pg_tables where schemaname='public';"
           psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -c "select count(*) = 0 as no_platform_owner_table from pg_tables where schemaname='public' and tablename='platform_owners';"
 

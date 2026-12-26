@@ -30,6 +30,13 @@ begin
   ) then raise exception 'Central provisioning service cannot verify first-admin bootstrap'; end if;
   select public.bootstrap_first_firm_admin(v_token) into v_result;
   if not v_result then raise exception 'Same-user idempotent replay failed'; end if;
+  perform set_config('request.jwt.claim.role','service_role',false);
+  if not public.set_tekgo_reminder_cron_secret(repeat('a',64)) then raise exception 'Reminder HMAC secret creation failed'; end if;
+  if not public.set_tekgo_reminder_cron_secret(repeat('b',64)) then raise exception 'Reminder HMAC secret rotation failed'; end if;
+  if (select decrypted_secret from vault.decrypted_secrets where name='tekgo_reminder_cron_hmac')<>repeat('b',64) then
+    raise exception 'Reminder HMAC secret was not rotated in Vault';
+  end if;
+  perform set_config('request.jwt.claim.role','',false);
   if (select count(*) from private.firm_first_admin_audit where firm_id=v_firm)<>1 then
     raise exception 'First-admin audit must be written exactly once';
   end if;

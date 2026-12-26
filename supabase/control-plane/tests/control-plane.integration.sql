@@ -86,7 +86,7 @@ begin
   if not public.confirm_tenant_admin_bootstrap(v_invitation,v_invitation_hash,v_admin,'admin@firm.test',now()) then
     raise exception 'First administrator bootstrap was not confirmed';
   end if;
-  if not public.confirm_tenant_admin_bootstrap(v_invitation,repeat('d',64),v_admin,'admin@firm.test',now()) then
+  if not public.confirm_tenant_admin_bootstrap(v_invitation,v_invitation_hash,v_admin,'admin@firm.test',now()) then
     raise exception 'Idempotent bootstrap confirmation failed';
   end if;
 

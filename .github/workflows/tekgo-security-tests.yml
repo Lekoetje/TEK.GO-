@@ -30,6 +30,7 @@ jobs:
           node --check apps/tenant/runtime-config.js
           node --check apps/control-plane/app.js
           node --check apps/control-plane/runtime-config.js
+          node --check scripts/record-template-validation.mjs
           node --check apps/tenant/tenant-bootstrap.js
           node --check apps/tenant/tenant-route.js
           node --check scripts/record-template-validation.mjs

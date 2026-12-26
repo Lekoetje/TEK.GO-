@@ -1,15 +1,19 @@
 {
   "signup_enabled": true,
+  "disable_signup": false,
   "email_confirmation_required": true,
   "mailer_autoconfirm": false,
+  "mailer_allow_unverified_email_sign_ins": false,
+  "mailer_secure_email_change_enabled": true,
   "minimum_password_length": 12,
-  "secure_password_change": true,
+  "password_hibp_enabled": true,
+  "mailer_otp_exp_seconds": 3600,
+  "mailer_otp_length": 8,
+  "custom_smtp_enabled": true,
+  "email_rate_limit_per_hour": 30,
   "site_url": "{{canonical_origin}}",
-  "additional_redirect_urls": [
-    "{{canonical_origin}}/tenant.html"
-  ],
+  "uri_allow_list": "{{canonical_origin}}/tenant.html",
   "smtp": {
-    "enabled": true,
     "host": "{{SMTP_HOST}}",
     "port": "{{SMTP_PORT}}",
     "username": "{{SMTP_USERNAME}}",
@@ -20,7 +24,8 @@
   "notes": [
     "Signup remains enabled because ordinary firm members use access-code signup and administrator approval.",
     "The first firm administrator uses a separate one-time invitation token and atomic bootstrap RPC.",
-    "Do not enable email auto-confirmation.",
-    "All SMTP credentials are per-tenant secrets and must never enter browser configuration."
+    "Do not enable email auto-confirmation or unverified email sign-ins.",
+    "All SMTP credentials are per-tenant secrets and must never enter browser configuration.",
+    "Supabase Management API field names are mapped by the provisioner; this file is a declarative policy specification."
   ]
 }

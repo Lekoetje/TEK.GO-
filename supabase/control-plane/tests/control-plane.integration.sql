@@ -23,8 +23,8 @@ begin
   on conflict (id) do nothing;
   insert into control.platform_owners(user_id) values(v_owner);
 
-  insert into control.release_versions(template_version,manifest_sha256,release_state,minimum_platform_version)
-  values('1.0.0',repeat('a',64),'approved','1.0.0');
+  insert into control.release_versions(template_version,manifest_sha256,release_state,minimum_platform_version,bundle_key,bundle_sha256)
+  values('1.0.0',repeat('a',64),'approved','1.0.0','ci/tekgo-tenant-template.zip',repeat('b',64));
 
   perform set_config('request.jwt.claim.sub',v_owner::text,false);
   perform set_config('request.jwt.claims',jsonb_build_object('sub',v_owner::text,'aal','aal1')::text,false);

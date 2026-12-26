@@ -60,6 +60,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d tekgo_test -v ON_ERROR_STOP=1 -f supabase/reconstructed/shared-demo-reference-baseline.sql
+      - name: Apply tenant first-admin invitation migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d tekgo_test -v ON_ERROR_STOP=1 -f supabase/tenant-template/migrations/20261226120000_first_admin_invitation.sql
       - name: Apply atomic Dropbox OAuth state migration
         env:
           PGPASSWORD: postgres
@@ -79,4 +83,5 @@ jobs:
           psql -h localhost -U postgres -d tekgo_test -v ON_ERROR_STOP=1 -c "select count(*) = 12 as twelve_tables from pg_tables where schemaname='public';"
           psql -h localhost -U postgres -d tekgo_test -v ON_ERROR_STOP=1 -c "select count(*) = 23 as twenty_three_policies from pg_policies where schemaname in ('public','storage');"
           psql -h localhost -U postgres -d tekgo_test -v ON_ERROR_STOP=1 -f supabase/control-plane/tests/control-plane.integration.sql
+          psql -h localhost -U postgres -d tekgo_test -v ON_ERROR_STOP=1 -f supabase/tenant-template/tests/first-admin-bootstrap.integration.sql
           psql -h localhost -U postgres -d tekgo_test -v ON_ERROR_STOP=1 -f supabase/functions/dropbox-backup/oauth-state.integration.sql"

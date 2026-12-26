@@ -376,6 +376,7 @@ async function processJob(env, job, workerId) {
     await recordStep(env, job, workerId, "PROJECT_READY", "TEMPLATE_INSTALLING", "TEMPLATE_INSTALL", project.ref);
     state = "TEMPLATE_INSTALLING";
     await applyMigrations(env, project.ref, release);
+    await tenantInitializeFirm(project, job);
     await recordStep(env, job, workerId, "TEMPLATE_INSTALLING", "CONFIGURING", "CONFIGURE", project.ref);
     state = "CONFIGURING";
     await configureRuntime(env, job, project, release);

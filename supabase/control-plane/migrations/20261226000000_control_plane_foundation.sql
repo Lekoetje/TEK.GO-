@@ -957,7 +957,7 @@ begin
   ) then raise exception 'Tenant project or origin is not ready'; end if;
   select id into v_job_id from control.provisioning_jobs where firm_id=v_inv.firm_id and state='AWAITING_ADMIN' for update;
   if v_job_id is null then raise exception 'Tenant is not awaiting first-admin bootstrap'; end if;
-  update control.tenant_admin_invitations set consumed_at=now(),admin_user_id=p_admin_user_id,admin_email_confirmed_at=p_email_confirmed_at,bootstrap_completed_at=now() where id=p_invitation_id;
+  update control.tenant_admin_invitations set consumed_at=clock_timestamp(),admin_user_id=p_admin_user_id,admin_email_confirmed_at=p_email_confirmed_at,bootstrap_completed_at=p_bootstrap_completed_at where id=p_invitation_id;
   update control.provisioning_jobs set state='ACTIVE',current_step='FIRST_ADMIN_BOOTSTRAPPED',worker_id=null,lease_token=null,lease_expires_at=null,updated_at=now() where id=v_job_id;
   update control.platform_firms set status='active',updated_at=now() where id=v_inv.firm_id;
   insert into control.provisioning_events(job_id,actor_kind,actor_id,from_state,to_state,step,outcome,metadata)

@@ -37,6 +37,8 @@ Required server-only values (names are proposed deployment bindings; do not comm
 
 The worker must never return or log any of these values. The owner browser app uses only the public control-plane URL and publishable key. A tenant's service-role/secret API key and database password must be encrypted before storage; the control-plane SQL tables hold only a secret-bundle reference. The browser receives only a tenant project URL and publishable key.
 
+The manual GitHub release workflow builds the immutable ZIP. It uploads to the private R2 bucket only when repository secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and TEMPLATE_BUCKET are configured; otherwise it leaves a downloadable CI artifact and does not publish. Use an R2-scoped write token, not an account-wide token.
+
 ## Provisioning execution order
 
 1. Owner submits firm name, unique slug, designated administrator email, region, canonical HTTPS origin, approved template version, and an idempotency key.

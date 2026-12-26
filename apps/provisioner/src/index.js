@@ -419,23 +419,9 @@ async function processJob(env, job, workerId) {
   }
 }
 
-async function retryPendingEmails(env) {
-  const keys = await env.TENANT_SECRET_STORE.list({ prefix: "pending-invite:" });
-  for (const item of keys.keys || []) {
-    const encrypted = await env.TENANT_SECRET_STORE.get(item.name);
-    if (!encrypted) continue;
-    const invite = await decryptJson(encrypted, env.TENANT_SECRET_ENCRYPTION_KEY);
-    if (invite.email_sent || !invite.invitation_id) continue;
-    await resendEmail(env, invite);
-    invite.email_sent = true;
-    await env.TENANT_SECRET_STORE.put(item.name, await encryptJson(invite, env.TENANT_SECRET_ENCRYPTION_KEY));
-  }
-}
-
 async function run(env) {
   requireEnvironment(env);
   const workerId = env.WORKER_ID || "tekgo-provisioner";
-  await retryPendingEmails(env);
   const rows = await controlPlane.claim(env, workerId);
   const job = Array.isArray(rows) ? rows[0] : rows;
   if (job) await processJob(env, job, workerId);

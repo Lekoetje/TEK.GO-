@@ -61,4 +61,40 @@ revoke all on function public.set_tekgo_reminder_cron_config(text,text,text)
 grant execute on function public.set_tekgo_reminder_cron_config(text,text,text)
   to service_role;
 
+
+-- Recreate the reminder job with one timestamp value shared by the header and HMAC.
+select cron.unschedule(jobid)
+from cron.job
+where jobname='tekgo-send-calendar-reminders';
+
+select cron.schedule(
+  'tekgo-send-calendar-reminders',
+  '*/5 * * * *',
+  $cron$
+    with request_stamp as (
+      select extract(epoch from clock_timestamp())::bigint::text as request_timestamp
+    )
+    select net.http_post(
+      url := (select decrypted_secret from vault.decrypted_secrets where name = 'project_url') || '/functions/v1/send-calendar-reminders',
+      headers := jsonb_build_object(
+        'Content-Type', 'application/json',
+        'apikey', (select decrypted_secret from vault.decrypted_secrets where name = 'anon_jwt'),
+        'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'anon_jwt'),
+        'x-tekgo-cron-timestamp', request_stamp.request_timestamp,
+        'x-tekgo-cron-signature', encode(
+          extensions.hmac(
+            convert_to(request_stamp.request_timestamp || '.{}', 'UTF8'),
+            convert_to((select decrypted_secret from vault.decrypted_secrets where name = 'tekgo_reminder_cron_hmac'), 'UTF8'),
+            'sha256'
+          ),
+          'hex'
+        )
+      ),
+      body := '{}'::jsonb,
+      timeout_milliseconds := 10000
+    ) as request_id
+    from request_stamp;
+  $cron$
+);
+
 commit;

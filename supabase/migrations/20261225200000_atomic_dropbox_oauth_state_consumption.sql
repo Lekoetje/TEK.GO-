@@ -6,7 +6,8 @@
 -- firm_dropbox_oauth_states.state_hash is the table primary key.
 -- DELETE ... RETURNING is the single atomic consume operation. PostgreSQL row
 -- locking ensures competing callbacks cannot both return the same state.
--- Expiry is evaluated by the database at statement start.
+-- clock_timestamp() returns the actual wall-clock time when evaluated; unlike
+-- statement_timestamp(), it is not fixed at statement start.
 
 begin;
 

@@ -8,7 +8,17 @@ const APP_KEY = Deno.env.get("DROPBOX_APP_KEY")!;
 const APP_SECRET = Deno.env.get("DROPBOX_APP_SECRET")!;
 const REDIRECT_URI = Deno.env.get("DROPBOX_REDIRECT_URI")!;
 const ENCRYPTION_KEY = Deno.env.get("BACKUP_ENCRYPTION_KEY")!;
-const APP_ORIGIN = "https://tek-go.lekoetjeteboho.workers.dev";
+const APP_ORIGIN = Deno.env.get("TEKGO_APP_ORIGIN") || "";
+const ORIGIN_ID = Deno.env.get("TEKGO_ORIGIN_ID") || "";
+function validOriginConfig() {
+  if (!APP_ORIGIN || !ORIGIN_ID || !/^[a-z0-9][a-z0-9._-]{2,63}$/.test(ORIGIN_ID)) return false;
+  try {
+    const parsed = new URL(APP_ORIGIN);
+    return parsed.protocol === "https:" && parsed.origin === APP_ORIGIN &&
+      parsed.pathname === "/" && !parsed.search && !parsed.hash &&
+      !parsed.username && !parsed.password;
+  } catch { return false; }
+}
 const DB = SUPABASE_URL + "/rest/v1/";
 const serviceHeaders = { apikey: SERVICE_KEY, Authorization: "Bearer " + SERVICE_KEY, "Content-Type": "application/json" };
 const cors = { "Access-Control-Allow-Origin": APP_ORIGIN, "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-retry-count, traceparent, tracestate, baggage", "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS", "Vary": "Origin" };
@@ -194,9 +204,15 @@ async function runBackup(firmId: string, userId: string, options: { scope?: stri
 
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("Origin");
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (!validOriginConfig()) return new Response("Dropbox origin configuration is invalid.", { status: 503 });
+  if (req.method === "OPTIONS") {
+    if (origin !== APP_ORIGIN) return new Response("Origin is not allowed.", { status: 403 });
+    return new Response("ok", { headers: cors });
+  }
   try {
-    if (origin && origin !== APP_ORIGIN) return json({ error: "This request did not come from the TEK.Go app." }, 403);
+    if ((origin && origin !== APP_ORIGIN) || (req.method === "POST" && !origin)) {
+      return json({ error: "This request did not come from the registered TEK.Go app." }, 403);
+    }
     if (!APP_KEY || !APP_SECRET || !REDIRECT_URI || !ENCRYPTION_KEY) return json({ error: "Dropbox connection is not configured. Check the four Dropbox secrets in Supabase." }, 503);
     const url = new URL(req.url);
     if (req.method === "GET" && url.searchParams.has("code")) {
@@ -211,7 +227,11 @@ Deno.serve(async (req: Request) => {
         serviceHeaders,
         stateHash,
       );
-      // OAuth state identifies the initiator only; it is not continuing authorization.
+      if (saved.origin_id !== ORIGIN_ID) {
+        return new Response("Dropbox authorization origin is invalid or no longer active.", { status: 400 });
+      }
+      // OAuth state identifies the initiating firm, user and trusted app origin;
+      // it is not continuing authorization.
       await requireExistingAuthUser(saved.user_id);
       await requireActiveFirmAdmin(saved.user_id, saved.firm_id);
       const token = await dropboxToken(code);
@@ -234,7 +254,7 @@ Deno.serve(async (req: Request) => {
     const body = await req.json();
     if (body.action === "connect") {
       const state = b64(crypto.getRandomValues(new Uint8Array(32))).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
-      const saved = await fetch(DB + "firm_dropbox_oauth_states", { method: "POST", headers: { ...serviceHeaders, Prefer: "return=minimal" }, body: JSON.stringify({ state_hash: await sha(state), firm_id: firmId, user_id: user.id, expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString() }) });
+      const saved = await fetch(DB + "firm_dropbox_oauth_states", { method: "POST", headers: { ...serviceHeaders, Prefer: "return=minimal" }, body: JSON.stringify({ state_hash: await sha(state), firm_id: firmId, user_id: user.id, origin_id: ORIGIN_ID, expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString() }) });
       if (!saved.ok) throw new Error("Could not start secure Dropbox authorization.");
       const auth = new URL("https://www.dropbox.com/oauth2/authorize");
       auth.searchParams.set("client_id", APP_KEY);

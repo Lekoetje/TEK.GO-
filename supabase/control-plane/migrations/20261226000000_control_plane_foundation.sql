@@ -293,7 +293,7 @@ begin
   if not control.is_platform_owner() then raise exception 'Platform owner access required'; end if;
   if char_length(v_name) < 2 or char_length(v_name) > 120 then raise exception 'Invalid firm name'; end if;
   if v_slug !~ '^[a-z0-9]+(-[a-z0-9]+)*$' then raise exception 'Invalid firm slug'; end if;
-  if v_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' then raise exception 'Invalid administrator email'; end if;
+  if v_email !~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$' then raise exception 'Invalid administrator email'; end if;
   if p_region is null or btrim(p_region)='' then raise exception 'A project region is required'; end if;
   if v_origin !~ '^https://[^/?#@]+$' then raise exception 'Canonical origin must be an HTTPS origin without path, query, fragment or credentials'; end if;
   if p_idempotency_key is null then raise exception 'An idempotency key is required'; end if;
@@ -428,10 +428,10 @@ set search_path = ''
 as $function$
 begin
   if not control.is_platform_owner() then raise exception 'Platform owner access required'; end if;
-  if p_template_version is null or p_template_version !~ '^\d+\.\d+\.\d+$' then raise exception 'Invalid template version'; end if;
-  if p_minimum_platform_version is null or p_minimum_platform_version !~ '^\d+\.\d+\.\d+$' then raise exception 'Invalid minimum platform version'; end if;
+  if p_template_version is null or p_template_version !~ '^[0-9]+[.][0-9]+[.][0-9]+$' then raise exception 'Invalid template version'; end if;
+  if p_minimum_platform_version is null or p_minimum_platform_version !~ '^[0-9]+[.][0-9]+[.][0-9]+$' then raise exception 'Invalid minimum platform version'; end if;
   if p_manifest_sha256 is null or p_bundle_sha256 is null or p_manifest_sha256 !~ '^[0-9a-f]{64}$' or p_bundle_sha256 !~ '^[0-9a-f]{64}$' then raise exception 'Invalid release checksum'; end if;
-  if p_bundle_key is null or p_bundle_key !~ '^releases/[0-9]+\.[0-9]+\.[0-9]+/[A-Za-z0-9._-]+$' then raise exception 'Invalid release bundle key'; end if;
+  if p_bundle_key is null or p_bundle_key !~ '^releases/[0-9]+[.][0-9]+[.][0-9]+/[A-Za-z0-9._-]+$' then raise exception 'Invalid release bundle key'; end if;
   insert into control.release_versions(template_version,manifest_sha256,release_state,minimum_platform_version,bundle_key,bundle_sha256)
   values(p_template_version,p_manifest_sha256,'testing',p_minimum_platform_version,p_bundle_key,p_bundle_sha256)
   on conflict (template_version) do nothing;
@@ -1130,7 +1130,7 @@ begin
   if not control.is_platform_owner() then raise exception 'Platform owner access required'; end if;
   if char_length(v_name) < 2 or char_length(v_name) > 120 then raise exception 'Invalid firm name'; end if;
   if v_slug !~ '^[a-z0-9]+(-[a-z0-9]+)*$' then raise exception 'Invalid firm slug'; end if;
-  if v_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' then raise exception 'Invalid administrator email'; end if;
+  if v_email !~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$' then raise exception 'Invalid administrator email'; end if;
   if p_region is null or btrim(p_region)='' then raise exception 'A project region is required'; end if;
   if v_origin !~ '^https://[^/?#@]+$' then raise exception 'Canonical origin must be an HTTPS origin without path, query, fragment or credentials'; end if;
   if p_idempotency_key is null then raise exception 'An idempotency key is required'; end if;

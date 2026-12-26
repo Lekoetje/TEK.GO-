@@ -71,7 +71,7 @@ begin
   end if;
 
   if (select status from control.platform_firms where id=v_firm) <> 'active' then raise exception 'Firm did not activate after verified admin bootstrap'; end if;
-  select count(*) into v_route_count from public.tenant_route_lookup('test-firm');
+  select count(*) into v_route_count from public.tenant_route_lookup('https://firm.example');
   if v_route_count <> 1 then raise exception 'Active tenant route was not returned'; end if;
 
   perform set_config('request.jwt.claim.sub','dddddddd-dddd-4ddd-8ddd-dddddddddddd',false);

@@ -9,6 +9,8 @@ declare
   v_job2 uuid;
   v_lease uuid;
   v_invitation uuid;
+  v_invitation_token text := 'central-first-admin-invitation-token-0123456789abcdef';
+  v_invitation_hash text;
   v_route_count integer;
 begin
   insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data)
@@ -73,10 +75,15 @@ begin
   if not public.record_provisioning_step(v_job,'ci-worker',v_lease,'CONFIGURING','VERIFYING','VERIFY') then raise exception 'VERIFYING transition failed'; end if;
   if not public.record_provisioning_step(v_job,'ci-worker',v_lease,'VERIFYING','AWAITING_ADMIN','AWAITING_ADMIN') then raise exception 'AWAITING_ADMIN transition failed'; end if;
 
-  select public.create_tenant_admin_invitation(v_firm,'admin@firm.test',repeat('d',64),now()+interval '1 day') into v_invitation;
+  v_invitation_hash := encode(extensions.digest(convert_to(v_invitation_token,'UTF8'),'sha256'),'hex');
+  select public.create_tenant_admin_invitation(v_firm,'admin@firm.test',v_invitation_hash,now()+interval '1 day') into v_invitation;
+  select count(*) into v_route_count from public.tenant_route_lookup('https://firm.example',null);
+  if v_route_count <> 0 then raise exception 'Provisioning tenant route was exposed without invitation token'; end if;
+  select count(*) into v_route_count from public.tenant_route_lookup('https://firm.example',v_invitation_token);
+  if v_route_count <> 1 then raise exception 'Valid first-admin invitation could not resolve its tenant route'; end if;
   if v_invitation is null then raise exception 'Administrator invitation was not created'; end if;
 
-  if not public.confirm_tenant_admin_bootstrap(v_invitation,repeat('d',64),v_admin,'admin@firm.test',now()) then
+  if not public.confirm_tenant_admin_bootstrap(v_invitation,v_invitation_hash,v_admin,'admin@firm.test',now()) then
     raise exception 'First administrator bootstrap was not confirmed';
   end if;
   if not public.confirm_tenant_admin_bootstrap(v_invitation,repeat('d',64),v_admin,'admin@firm.test',now()) then

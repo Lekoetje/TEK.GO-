@@ -46,7 +46,7 @@ create table auth.users (
   created_at timestamptz default now(),
   banned_until timestamptz
 );
-create or replace function auth.uid() returns uuid language sql stable as $ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $;
+create or replace function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 create or replace function auth.jwt() returns jsonb language sql stable as $$ select '{}'::jsonb $$;
 
 create table storage.buckets (

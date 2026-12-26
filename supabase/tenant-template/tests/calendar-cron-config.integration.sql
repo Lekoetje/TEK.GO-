@@ -74,7 +74,7 @@ begin
   end if;
 
   v_timestamp := extract(epoch from clock_timestamp())::bigint::text;
-  v_signature := encode(extensions.hmac(convert_to(v_timestamp || '.{}','UTF8'),convert_to(repeat('a',64),'UTF8'),'sha256'),'hex');
+  v_signature := encode(extensions.hmac(convert_to(v_timestamp || '.{}','UTF8'),convert_to(repeat('b',64),'UTF8'),'sha256'),'hex');
   if public.verify_tekgo_reminder_cron(v_timestamp,v_signature) is not true then
     raise exception 'Valid current reminder HMAC was rejected';
   end if;
@@ -85,11 +85,11 @@ begin
     raise exception 'Uppercase reminder HMAC was accepted';
   end if;
   v_stale_timestamp := (extract(epoch from clock_timestamp())::bigint-301)::text;
-  v_signature := encode(extensions.hmac(convert_to(v_stale_timestamp || '.{}','UTF8'),convert_to(repeat('a',64),'UTF8'),'sha256'),'hex');
+  v_signature := encode(extensions.hmac(convert_to(v_stale_timestamp || '.{}','UTF8'),convert_to(repeat('b',64),'UTF8'),'sha256'),'hex');
   if public.verify_tekgo_reminder_cron(v_stale_timestamp,v_signature) is not false then
     raise exception 'Expired reminder HMAC was accepted';
   end if;
-  if public.verify_tekgo_reminder_cron(null,repeat('a',64)) is not false
+  if public.verify_tekgo_reminder_cron(null,repeat('b',64)) is not false
      or public.verify_tekgo_reminder_cron(v_timestamp,'malformed') is not false then
     raise exception 'Malformed reminder HMAC input was accepted';
   end if;

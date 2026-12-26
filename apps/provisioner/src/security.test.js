@@ -1,6 +1,6 @@
 import {
   decryptJson, dnsTxtMatches, encryptJson, isSupabaseProjectRef,
-  isInvitationExpired, normalizeCanonicalOrigin, projectName, randomHex, selectCronGatewayToken, sha256Hex,
+  hmacSha256Hex, isInvitationExpired, normalizeCanonicalOrigin, projectName, randomHex, selectCronGatewayToken, sha256Hex,
 } from "./security.js";
 
 function assert(condition, message) {
@@ -64,4 +64,9 @@ Deno.test("first-admin invitation expiry is fail-closed and clock-aware", () => 
   assert(!isInvitationExpired({ expires_at: "2026-12-26T07:00:01.000Z" }, now), "active invitation was treated as expired");
   assert(isInvitationExpired({ expires_at: "not-a-date" }, now), "malformed expiry was accepted");
   assert(isInvitationExpired(null, now), "missing invitation was accepted");
+});
+
+Deno.test("HMAC helper emits lowercase SHA-256 hex compatible with the tenant verifier", async () => {
+  const signature = await hmacSha256Hex("key", "The quick brown fox jumps over the lazy dog");
+  assert(signature === "f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8", "HMAC-SHA256 output mismatch");
 });

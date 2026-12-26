@@ -109,13 +109,15 @@ begin
     if sqlerrm='Owner unexpectedly activated a tenant before first-admin bootstrap' then raise; end if;
   end;
 
-  insert into control.tenant_projects(firm_id,project_ref,project_url,publishable_key,region,template_version,project_status,secret_bundle_ref)
-  values(v_firm,'tenant-project-ref','https://tenant-project.supabase.co','sb_publishable_test_key_123456','eu-west-2','1.0.0','ready','cloudflare:tekgo/test-firm');
   if v_canonical_origin<>'https://firm.example' or v_origin_token is null then raise exception 'Canonical-origin verification challenge was not returned'; end if;
   if not public.mark_tenant_origin_verified(v_firm,'tekgo-primary',v_origin_token) then raise exception 'Canonical-origin verification failed'; end if;
   update control.tenant_licenses set status='trial' where firm_id=v_firm;
 
   if not public.record_provisioning_step(v_job,'ci-worker',v_lease,'CLAIMED','PROJECT_CREATING','PROJECT_CREATE') then raise exception 'PROJECT_CREATING transition failed'; end if;
+  if not public.register_tenant_project(v_job,'ci-worker',v_lease,'abcdefghijklmnopqrst','https://abcdefghijklmnopqrst.supabase.co',
+    'sb_publishable_test_key_123456','eu-west-2','1.0.0',format('tenant/%s/bundle.enc',v_firm)) then
+    raise exception 'Tenant project registration failed';
+  end if;
   if not public.record_provisioning_step(v_job,'ci-worker',v_lease,'PROJECT_CREATING','PROJECT_READY','PROJECT_READY') then raise exception 'PROJECT_READY transition failed'; end if;
   if not public.record_provisioning_step(v_job,'ci-worker',v_lease,'PROJECT_READY','TEMPLATE_INSTALLING','TEMPLATE_INSTALL') then raise exception 'TEMPLATE_INSTALLING transition failed'; end if;
   if not public.record_provisioning_step(v_job,'ci-worker',v_lease,'TEMPLATE_INSTALLING','CONFIGURING','CONFIGURE') then raise exception 'CONFIGURING transition failed'; end if;

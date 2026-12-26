@@ -38,6 +38,11 @@ jobs:
           deno test supabase/functions/dropbox-backup/runtime-config.test.ts
           deno test apps/tenant/tenant-route.test.ts
           deno test apps/provisioner/src/security.test.js
+      - name: Resolve and load Cloudflare provisioner modules
+        working-directory: apps/provisioner
+        run: |
+          npm install --omit=dev --ignore-scripts
+          node --input-type=module -e "import('./src/index.js').then(() => process.stdout.write('provisioner module loaded\\n'))"
 
   reconstructed-schema-syntax:
     runs-on: ubuntu-latest

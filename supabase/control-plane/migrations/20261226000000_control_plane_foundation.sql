@@ -784,28 +784,28 @@ begin
     where tp.firm_id=(select j.firm_id from control.provisioning_jobs j where j.id=p_job_id)
       and tp.project_status='ready'
   ) then raise exception 'Tenant is not ready for administrator invitation'; end if;
-  update control.provisioning_jobs
+  update control.provisioning_jobs as pj
   set state=p_new_state,current_step=p_step,safe_error_code=p_safe_error_code,
       resource_ref=p_resource_ref,updated_at=clock_timestamp(),
       worker_id=case when p_new_state in ('AWAITING_ADMIN','RETRYABLE_FAILED','MANUAL_REVIEW') then null else worker_id end,
       lease_token=case when p_new_state in ('AWAITING_ADMIN','RETRYABLE_FAILED','MANUAL_REVIEW') then null else lease_token end,
       lease_expires_at=case when p_new_state in ('AWAITING_ADMIN','RETRYABLE_FAILED','MANUAL_REVIEW') then null else lease_expires_at end
-  where id=p_job_id and worker_id=p_worker_id and lease_token=p_lease_token
-    and lease_expires_at > clock_timestamp() and state=p_expected_state
+  where pj.id=p_job_id and pj.worker_id=p_worker_id and pj.lease_token=p_lease_token
+    and pj.lease_expires_at > clock_timestamp() and pj.state=p_expected_state
     and (
       p_new_state in ('RETRYABLE_FAILED','MANUAL_REVIEW')
       or exists(
         select 1 from control.platform_firms f
         join control.tenant_licenses l on l.firm_id=f.id and l.status in ('trial','active')
-        join control.release_versions r on r.template_version=control.provisioning_jobs.requested_template_version and r.release_state='approved'
-        where f.id=control.provisioning_jobs.firm_id and f.status='provisioning'
-          and control.provisioning_jobs.cost_quoted_at is not null
-          and control.provisioning_jobs.cost_quote_expires_at>clock_timestamp()
-          and (control.provisioning_jobs.cost_quote_amount=0 or
-            (control.provisioning_jobs.cost_approved_at is not null and control.provisioning_jobs.cost_approved_by is not null))
+        join control.release_versions r on r.template_version=pj.requested_template_version and r.release_state='approved'
+        where f.id=pj.firm_id and f.status='provisioning'
+          and pj.cost_quoted_at is not null
+          and pj.cost_quote_expires_at>clock_timestamp()
+          and (pj.cost_quote_amount=0 or
+            (pj.cost_approved_at is not null and pj.cost_approved_by is not null))
       )
     )
-  returning firm_id into v_firm_id;
+  returning pj.firm_id into v_firm_id;
   get diagnostics v_changed = row_count;
   if v_changed <> 1 then return false; end if;
   v_outcome := case when p_new_state in ('RETRYABLE_FAILED','MANUAL_REVIEW') then 'failed' else 'completed' end;

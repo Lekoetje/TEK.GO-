@@ -239,7 +239,7 @@ AS $function$
   where fm.user_id=(select auth.uid())
     and fm.active=true
   limit 1
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION private.is_firm_admin(p_firm_id uuid)
@@ -261,7 +261,7 @@ AS $function$
     from public.platform_owners po
     where po.user_id = (select auth.uid())
   );
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION private.prevent_last_platform_owner_delete()
@@ -277,7 +277,7 @@ begin
   end if;
   return old;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.handle_firm_signup()
@@ -294,7 +294,7 @@ begin
  end if;
  return new;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.queue_calendar_reminders()
@@ -348,7 +348,7 @@ begin
 
   return new;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.claim_due_calendar_reminders(p_limit integer DEFAULT 100)
@@ -382,7 +382,7 @@ begin
   where r.id = due.id
   returning r.*;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.verify_tekgo_reminder_cron(p_timestamp text, p_signature text)
@@ -428,7 +428,7 @@ begin
 exception when others then
   return false;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.admin_get_firm_join_code()
@@ -444,7 +444,7 @@ begin
  if selected_firm is null then raise exception 'Admin access required'; end if;
  return query select f.name,f.join_code from public.firm_accounts f where f.id=selected_firm and f.status='active';
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.admin_list_firm_accounts()
@@ -460,7 +460,7 @@ begin
  return query select u.id,u.email::text,coalesce(u.raw_user_meta_data->>'full_name',''),u.email_confirmed_at,fm.role,fm.active,u.created_at
  from public.firm_members fm join auth.users u on u.id=fm.user_id where fm.firm_id=selected_firm order by u.created_at desc;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.admin_set_firm_member(p_email text, p_role text, p_active boolean)
@@ -488,7 +488,7 @@ begin
  update public.firm_members set role=p_role,active=coalesce(p_active,false) where user_id=target_id and firm_id=selected_firm;
  return 'Member access updated.';
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.owner_create_firm(p_name text)
@@ -508,7 +508,7 @@ begin
   returning firm_accounts.id into new_id;
   return query select f.id,f.name,f.slug,f.join_code,f.status,f.created_at from public.firm_accounts f where f.id=new_id;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.owner_list_firms()
@@ -527,7 +527,7 @@ begin
   from public.firm_accounts f
   order by f.created_at desc;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.owner_rotate_firm_code(p_firm_id uuid)
@@ -544,7 +544,7 @@ begin
   if not found then raise exception 'Firm not found'; end if;
   return new_code;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.owner_set_firm_status(p_firm_id uuid, p_status text)
@@ -560,7 +560,7 @@ begin
   if not found then raise exception 'Firm not found'; end if;
   return 'Firm status updated.';
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.rls_auto_enable()
@@ -593,7 +593,7 @@ BEGIN
      END IF;
   END LOOP;
 END;
-$function$
+$function$;
 
 alter table public."activity_logs" enable row level security;
 alter table public."calendar_events" enable row level security;

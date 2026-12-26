@@ -242,5 +242,11 @@ begin
   if not has_function_privilege('service_role','public.register_tenant_firm(uuid,text,uuid,uuid)','execute') then
     raise exception 'Service role cannot register tenant-local firm identities';
   end if;
+  if has_function_privilege('authenticated','public.service_get_template_release_validation_context(text)','execute') then
+    raise exception 'Authenticated users can read service release validation context';
+  end if;
+  if not has_function_privilege('service_role','public.service_get_template_release_validation_context(text)','execute') then
+    raise exception 'Service role cannot read release validation context';
+  end if;
 end
 $$;

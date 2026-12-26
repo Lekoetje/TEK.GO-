@@ -29,6 +29,7 @@ jobs:
           node --check apps/tenant/tenant-app.mjs
           node --check apps/tenant/tenant-bootstrap.js
           node --check apps/tenant/tenant-route.js
+          node --check scripts/record-template-validation.mjs
           node --check apps/provisioner/src/index.js
           node --check apps/provisioner/src/control-plane.js
           node --check apps/provisioner/src/management-api.js

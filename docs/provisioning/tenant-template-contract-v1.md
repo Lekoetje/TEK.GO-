@@ -1,20 +1,18 @@
 # TEK.Go tenant template contract — v1
 
-Status: required release contract; the current template does not yet satisfy it.
+Status: release candidate v0.5.0 package contract; implementation artifacts and CI checks exist, but the template is not yet accepted for production provisioning.
 
 ## Release package
 
 Every template release must contain:
 
-1. `manifest.json` — template ID, semver, minimum platform version, ordered migration names/checksums, function names/checksums/settings, bucket definitions, Auth checklist version, cron jobs, test suite version.
+1. `release.json` — template ID/format, semver, ordered migration names, feature gates, function names/deploy states, config file references, and per-file SHA-256 checksums. The control-plane release registry separately stores minimum platform version, manifest checksum, bundle checksum and R2 object key.
 2. `supabase/migrations/` — complete clean-install baseline plus ordered forward migrations. Reconstructed baselines must be explicitly labelled reconstructed and must not be misrepresented as the original historical migrations.
 3. `supabase/functions/` — all deployed function entrypoints and local dependencies.
-4. `supabase/config.toml` or an equivalent declarative configuration artifact — function gateway JWT settings and supported project config.
-5. `storage/` — private bucket definitions, MIME allowlists, size limits, and Storage RLS policies.
-6. `auth/` — provider, verification, redirect, SMTP, and invitation requirements. Secret values are supplied by the deployment environment, never committed.
-7. `cron/` — named schedules and SQL definitions with required Vault secret names and credential setup instructions.
-8. `tests/` — unit, SQL integration, RLS isolation, storage isolation, OAuth, bootstrap, migration replay, and clean-project smoke tests.
-9. `recovery/` — backup/restore contract, migration rollback/recovery notes, and version compatibility matrix.
+4. `config/` — declarative Auth, Storage and cron policy specifications. Function gateway JWT settings are declared in release metadata and applied by the provisioner.
+5. Storage, Auth and cron are represented by tenant migrations plus `config/storage-config.json`, `config/auth-config-spec.json` and `config/cron-config.json`; credentials are supplied by the deployment environment, never committed.
+6. `tests/` — automated unit and SQL integration tests remain in the repository/CI rather than the tenant runtime bundle.
+7. Recovery and backup/restore procedures are maintained in repository documentation and must be tested before production acceptance.
 
 ## Tenant baseline rules
 
@@ -30,13 +28,13 @@ Every template release must contain:
 
 ## Current recovery status
 
-- 21 historical migration records confirmed on the shared source project.
-- Original migration SQL files recovered: 0/21.
-- Current live schema inventory includes 12 public tables, RLS policies, indexes, functions, triggers, one private `case-files` bucket, three Storage policies, two Edge Functions, and two cron jobs.
-- The live project contains two firms and is not a clean template.
-- A reconstructed SQL baseline is not yet complete or validated.
-- Auth provider/SMTP/redirect configuration and complete secret inventory remain unverified.
-- Clean project installation and tenant isolation tests have not run.
+- 21 historical migration records confirmed on the shared source project; original SQL sources recovered: 0/21.
+- A separately named reconstructed tenant baseline now exists, based on the read-only live database inventory; it is not represented as the original migration chain.
+- The inventory includes 12 public tables, RLS policies, indexes, functions, triggers, the private `case-files` bucket, three Storage policies, two Edge Functions and two cron jobs.
+- Local PostgreSQL integration tests, Deno unit tests, calendar-function type checking, provisioner module loading and release ZIP packaging/integrity checks pass in GitHub Actions.
+- The shared source project contains two firms and is never used as a clean tenant.
+- No disposable real Supabase tenant has been provisioned; Auth/SMTP, Management API, Storage, Edge Function runtime, browser, isolation and backup/restore acceptance remain outstanding.
+- Dropbox backup is disabled in the v0.5.0 tenant UI until a central OAuth callback broker and safe token handoff are implemented.
 
 ## Acceptance gate
 

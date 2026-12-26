@@ -9,6 +9,7 @@
 begin;
 create schema if not exists private;
 create schema if not exists extensions;
+set search_path to public, extensions;
 -- Supabase-managed auth, storage, vault, cron and pg_net schemas/extensions are prerequisites.
 create or replace function private.current_firm_id() returns uuid language sql stable set search_path = '' as $$ select null::uuid $$;
 

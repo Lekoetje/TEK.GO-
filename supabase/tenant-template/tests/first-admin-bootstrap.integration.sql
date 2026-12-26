@@ -28,7 +28,7 @@ begin
   end if;
   perform set_config('request.jwt.claim.role','',false);
   perform set_config('request.jwt.claim.sub',v_user::text,false);
-  select public.bootstrap_first_firm_admin(v_token) into v_result;
+  select public.bootstrap_first_firm_admin(v_token2) into v_result;
   if not v_result then raise exception 'First admin bootstrap returned false'; end if;
   if not exists(select 1 from public.firm_members where user_id=v_user and firm_id=v_firm and role='admin' and active is true) then
     raise exception 'First administrator membership was not activated';
@@ -39,7 +39,7 @@ begin
     where s.bootstrap_complete is true and s.admin_user_id=v_user
       and s.admin_email='first-admin@tenant.test' and s.email_confirmed_at is not null and s.firm_id=v_firm
   ) then raise exception 'Central provisioning service cannot verify first-admin bootstrap'; end if;
-  select public.bootstrap_first_firm_admin(v_token) into v_result;
+  select public.bootstrap_first_firm_admin(v_token2) into v_result;
   if not v_result then raise exception 'Same-user idempotent replay failed'; end if;
   perform set_config('request.jwt.claim.role','service_role',false);
   if not public.set_tekgo_reminder_cron_secret(repeat('a',64)) then raise exception 'Reminder HMAC secret creation failed'; end if;

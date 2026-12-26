@@ -36,7 +36,12 @@ begin
   end if;
 
   select lease_token into v_lease from public.claim_provisioning_job('ci-worker',180);
-  if v_lease is null then raise exception 'Provisioning job was not claimed'; end if;
+  if v_lease is not null then raise exception 'Provisioning started before a cost quote existed'; end if;
+  if not public.owner_set_provisioning_cost_quote(v_job,0,'USD','Supabase project quote: zero monthly cost',now()+interval '1 day') then
+    raise exception 'Zero-cost quote was not recorded';
+  end if;
+  select lease_token into v_lease from public.claim_provisioning_job('ci-worker',180);
+  if v_lease is null then raise exception 'Zero-cost provisioning job was not claimed'; end if;
 
   begin
     perform public.record_provisioning_step(v_job,'ci-worker',v_lease,'CLAIMED','VERIFYING','SKIP_TO_VERIFY');
@@ -78,6 +83,29 @@ begin
   if (select status from control.platform_firms where id=v_firm) <> 'active' then raise exception 'Firm did not activate after verified admin bootstrap'; end if;
   select count(*) into v_route_count from public.tenant_route_lookup('https://firm.example');
   if v_route_count <> 1 then raise exception 'Active tenant route was not returned'; end if;
+
+  -- A non-zero infrastructure quote must be explicitly approved at the exact amount.
+  declare
+    v_firm2 uuid;
+    v_job2 uuid;
+    v_claimed_job uuid;
+    v_lease2 uuid;
+  begin
+    select firm_id,job_id into v_firm2,v_job2
+    from public.owner_create_firm_request('Paid Test Firm','paid-test-firm','admin2@firm.test','eu-west-2','1.0.0','dddddddd-dddd-4ddd-8ddd-dddddddddddd');
+    perform public.owner_set_provisioning_cost_quote(v_job2,5.00,'USD','Supabase project monthly cost quote',now()+interval '1 day');
+    select job_id into v_claimed_job from public.claim_provisioning_job('ci-worker-2',180);
+    if v_claimed_job is not null then raise exception 'Paid project was provisioned before cost approval'; end if;
+    begin
+      perform public.owner_approve_provisioning_cost(v_job2,4.00,'USD');
+      raise exception 'Mismatched cost approval was accepted';
+    exception when others then
+      if sqlerrm='Mismatched cost approval was accepted' then raise; end if;
+    end;
+    if not public.owner_approve_provisioning_cost(v_job2,5.00,'USD') then raise exception 'Exact cost approval failed'; end if;
+    select job_id,lease_token into v_claimed_job,v_lease2 from public.claim_provisioning_job('ci-worker-2',180);
+    if v_claimed_job is distinct from v_job2 or v_lease2 is null then raise exception 'Approved paid project was not claimable'; end if;
+  end;
 
   perform set_config('request.jwt.claim.sub','dddddddd-dddd-4ddd-8ddd-dddddddddddd',false);
   perform set_config('request.jwt.claims',jsonb_build_object('sub','dddddddd-dddd-4ddd-8ddd-dddddddddddd','aal','aal2')::text,false);

@@ -285,7 +285,7 @@ loginOverlay?.addEventListener("click",e=>{if(e.target===loginOverlay)closeLogin
 
 const $=id=>document.getElementById(id);
 const DBKEY="tekgo_v2_data", FILEKEY="tekgo_v2_files", AUTHKEY="tekgo_v2_auth";
-let currentUserEmail="",currentUserId="",currentUserRole="",currentUserFirmId="",currentIsPlatformOwner=false,platformOwnerVerified=false,ownerFirmRows=[],legacyDatesToMigrate=[],current="dashboard",data,files={},viewerUrl=null,calendarChannel=null;
+let currentUserEmail="",currentUserId="",currentUserRole="",currentUserFirmId="",currentIsPlatformOwner=false,platformOwnerVerified=false,ownerFirmRows=[],ownerPendingRegistrations=[],legacyDatesToMigrate=[],current="dashboard",data,files={},viewerUrl=null,calendarChannel=null;
 const navs=[["dashboard","Dashboard"],["cases","Case Files"],["documents","Documents"],["calendar","Calendar"],["research","Research Assistant"],["backups","Backups"],["security","Access & Members"]];
 function blank(){return {cases:[],docs:[],dates:[],activity:[]}}
 function load(){try{const saved=JSON.parse(localStorage.getItem(DBKEY))||{};if((saved.cases?.length||saved.docs?.length)&&!localStorage.getItem("tekgo_v2_legacy_backup"))localStorage.setItem("tekgo_v2_legacy_backup",JSON.stringify({cases:saved.cases||[],docs:saved.docs||[],files:JSON.parse(localStorage.getItem(FILEKEY)||"{}")}));legacyDatesToMigrate=Array.isArray(saved.dates)?saved.dates:[];data={...blank(),dates:[]}}catch{data=blank();legacyDatesToMigrate=[]}files={}}
@@ -423,6 +423,49 @@ async function saveMemberAccess(email,role,active){
 }
 
 
+async function loadOwnerPendingRegistrations(){
+ const host=$("ownerPendingContent");if(!host)return;
+ host.innerHTML='<div class="muted">Loading pending registrations…</div>';
+ const {data,error}=await sb.rpc("owner_list_pending_registrations");
+ if(error){host.innerHTML='<div class="empty">Could not load registrations: '+esc(error.message||"Please try again.")+'</div>';return}
+ ownerPendingRegistrations=Array.isArray(data)?data:[];
+ if(!ownerPendingRegistrations.length){host.innerHTML='<div class="empty">No inactive registrations are waiting for review.</div>';return}
+ const groups=new Map();
+ ownerPendingRegistrations.forEach(row=>{
+  if(!groups.has(row.firm_id))groups.set(row.firm_id,{name:row.firm_name,status:row.firm_status,hasAdmin:!!row.has_active_admin,rows:[]});
+  groups.get(row.firm_id).rows.push(row);
+ });
+ host.innerHTML=[...groups.entries()].map(([firmId,group])=>`
+  <section class="panel" style="margin:12px 0;padding:14px;box-shadow:none">
+   <div class="toolbar" style="justify-content:space-between;align-items:center"><strong>${esc(group.name||"Unnamed firm")}</strong><span class="pill ${group.status==="active"?"green":"orange"}">${esc(group.status||"unknown")}</span></div>
+   <div class="muted" style="font-size:13px;margin:4px 0 10px">${group.hasAdmin?"This firm already has an active administrator.":"No active administrator is recorded."}</div>
+   <div class="tablewrap"><table><thead><tr><th>Candidate</th><th>Email</th><th>Email verification</th><th>Current role</th><th>Action</th></tr></thead><tbody>
+   ${group.rows.map(row=>{
+    const verified=!!row.email_confirmed_at;
+    const eligible=group.status==="active"&&!group.hasAdmin&&verified&&!row.active;
+    const reason=group.status!=="active"?"Firm is not active":group.hasAdmin?"An active administrator already exists":!verified?"Email verification required":"";
+    return '<tr><td>'+esc(row.full_name||"—")+'</td><td>'+esc(row.email||"—")+'</td><td><span class="pill '+(verified?'green':'orange')+'">'+(verified?'Verified':'Not verified')+'</span></td><td>'+esc(row.role||"—")+'</td><td><button class="btn small primary" type="button" data-owner-appoint="true" data-firm-id="'+esc(firmId)+'" data-user-id="'+esc(row.user_id)+'" '+(eligible?'':'disabled title="'+esc(reason)+'"')+'>Appoint as first administrator</button></td></tr>';
+   }).join("")}
+   </tbody></table></div>
+  </section>`).join("");
+ host.querySelectorAll("[data-owner-appoint]").forEach(button=>button.addEventListener("click",()=>ownerAppointFirstAdmin(button.dataset.firmId,button.dataset.userId,button)));
+}
+async function ownerAppointFirstAdmin(firmId,userId,button){
+ if(!platformOwnerVerified)return toast("Platform owner access required.");
+ if(!await showConfirm("This will activate the selected account and make it the first administrator of this firm. The appointment cannot be completed if another active administrator exists.","Appoint first firm administrator","Appoint administrator"))return;
+ if(button)button.disabled=true;
+ try{
+  const {data,error}=await sb.rpc("owner_appoint_first_firm_admin",{p_firm_id:firmId,p_user_id:userId});
+  if(error)throw error;
+  if(data!==true)throw new Error("The server did not confirm the appointment.");
+  await loadOwnerDashboard();
+  toast("First firm administrator appointed successfully.");
+ }catch(error){
+  toast(error.message||"Could not appoint the first administrator.");
+  if(button)button.disabled=false;
+ }
+}
+
 async function renderOwnerDashboard(rows){
  currentIsPlatformOwner=true;ownerFirmRows=rows||[];
  $("who").textContent=(currentUserEmail||"Owner")+" · Platform Owner";
@@ -446,6 +489,11 @@ async function renderOwnerDashboard(rows){
   <form id="ownerCreateForm" class="toolbar"><input id="ownerFirmName" required minlength="2" maxlength="120" placeholder="Law firm name"><button class="btn primary" type="submit">Create firm</button></form>
  </div>
  <div class="panel">
+  <div class="toolbar" style="justify-content:space-between;align-items:center"><h2>First Administrator Setup</h2><button class="btn small" id="ownerPendingRefresh" type="button">Refresh registrations</button></div>
+  <p class="muted">Review inactive registrations. Only verified candidates in active firms without an active administrator can be appointed.</p>
+  <div id="ownerPendingContent"><div class="muted">Loading pending registrations…</div></div>
+ </div>
+ <div class="panel">
   <div class="toolbar" style="justify-content:space-between;align-items:center"><h2>All firms</h2><button class="btn small" id="ownerRefresh">Refresh</button></div>
   ${ownerFirmRows.length?`<div class="tablewrap"><table><thead><tr><th>Firm</th><th>Status</th><th>Members</th><th>Cases</th><th>Documents</th><th>Access code</th><th>Management</th></tr></thead><tbody>
   ${ownerFirmRows.map(f=>`<tr><td><strong>${esc(f.name)}</strong><div class="muted">${esc(f.slug)}</div></td><td><span class="pill ${f.status==="active"?"green":"orange"}">${esc(f.status)}</span></td><td>${Number(f.member_count||0)}</td><td>${Number(f.case_count||0)}</td><td>${Number(f.document_count||0)}</td><td><button class="btn small" data-owner-view-code="${esc(f.id)}">View code</button> <span class="muted" data-owner-code="${esc(f.id)}">Hidden</span></td><td><button class="btn small" data-owner-status="${esc(f.id)}" data-next-status="${f.status==="active"?"suspended":"active"}">${f.status==="active"?"Suspend":"Activate"}</button> <button class="btn small" data-owner-rotate="${esc(f.id)}">Reset code</button></td></tr>`).join("")}
@@ -458,6 +506,8 @@ async function renderOwnerDashboard(rows){
  $("main").querySelectorAll("[data-owner-status]").forEach(b=>b.onclick=()=>ownerSetStatus(b.dataset.ownerStatus,b.dataset.nextStatus));
  $("main").querySelectorAll("[data-owner-rotate]").forEach(b=>b.onclick=()=>ownerRotateCode(b.dataset.ownerRotate));
  $("main").querySelectorAll("[data-owner-view-code]").forEach(b=>b.onclick=()=>ownerGetFirmCode(b.dataset.ownerViewCode,b));
+ $("ownerPendingRefresh")?.addEventListener("click",loadOwnerPendingRegistrations);
+ await loadOwnerPendingRegistrations();
 }
 async function ownerGetFirmCode(id,button){
  const output=[...($("main")?.querySelectorAll("[data-owner-code]")||[])].find(el=>el.dataset.ownerCode===id);

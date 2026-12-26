@@ -90,7 +90,7 @@ begin
   where f.id=v_inv.firm_id
   for update;
   if not found then raise exception 'Firm not found'; end if;
-  if v_firm_status<>'active' then raise exception 'Firm is not active'; end if;
+  if v_firm_status<>'provisioning' then raise exception 'Firm is not awaiting its first administrator'; end if;
 
   perform 1 from public.firm_members m
   where m.firm_id=v_inv.firm_id and m.active is true and m.role='admin'
@@ -110,6 +110,9 @@ begin
     insert into public.firm_members(user_id,firm_id,role,active)
     values(v_user_id,v_inv.firm_id,'admin',true);
   end if;
+
+  update public.firm_accounts set status='active' where id=v_inv.firm_id and status='provisioning';
+  if not found then raise exception 'Firm activation state changed; retry onboarding'; end if;
 
   update public.firm_admin_invitations
   set consumed_at=clock_timestamp(),consumed_by=v_user_id

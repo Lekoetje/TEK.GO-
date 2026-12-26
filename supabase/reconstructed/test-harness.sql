@@ -74,7 +74,6 @@ create table storage.objects (
 );
 alter table storage.objects enable row level security;
 
-create table vault.decrypted_secrets (id uuid primary key default gen_random_uuid(), name text unique not null, decrypted_secret text);
 create table cron.job (jobid bigserial primary key, jobname text unique, schedule text, command text);
 create or replace function cron.unschedule(bigint) returns boolean language sql as $$ select true $$;
 create or replace function cron.schedule(text,text,text) returns bigint language sql as $$ select 1::bigint $$;

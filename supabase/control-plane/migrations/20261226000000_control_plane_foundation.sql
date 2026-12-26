@@ -811,8 +811,13 @@ begin
     join control.tenant_origins o on o.firm_id=tp.firm_id and o.status='verified' and o.verified_at is not null
     where tp.firm_id=p_firm_id and tp.project_status='ready'
   ) then raise exception 'Tenant is not ready for administrator invitation'; end if;
+  select i.id into v_invitation_id
+  from control.tenant_admin_invitations i
+  where i.firm_id=p_firm_id and i.token_hash=p_token_hash
+    and i.consumed_at is null and i.revoked_at is null and i.expires_at>now();
+  if v_invitation_id is not null then return v_invitation_id; end if;
   update control.tenant_admin_invitations set revoked_at=now()
-  where firm_id=p_firm_id and consumed_at is null and revoked_at is null and expires_at<=now();
+  where firm_id=p_firm_id and consumed_at is null and revoked_at is null;
   insert into control.tenant_admin_invitations(firm_id,email,token_hash,expires_at,created_by)
   values(p_firm_id,lower(btrim(p_email)),p_token_hash,p_expires_at,v_created_by)
   returning id into v_invitation_id;

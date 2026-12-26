@@ -58,6 +58,7 @@
           <div class="field"><label for="firmName">Firm name</label><input id="firmName" maxlength="120" required></div>
           <div class="field"><label for="firmSlug">Unique firm slug</label><input id="firmSlug" pattern="[a-z0-9]+(-[a-z0-9]+)*" required></div>
           <div class="field"><label for="adminEmail">Designated administrator email</label><input id="adminEmail" type="email" required></div>
+          <div class="field"><label for="canonicalOrigin">Canonical HTTPS origin</label><input id="canonicalOrigin" type="url" placeholder="https://firm.example" pattern="https://[^/?#]+" required></div>
           <div class="field"><label for="region">Supabase project region</label><select id="region" required>
             <option value="eu-west-1">Europe West (Ireland)</option><option value="eu-west-2">Europe West (London)</option>
             <option value="eu-central-1">Europe Central (Frankfurt)</option><option value="eu-north-1">Europe North (Stockholm)</option>
@@ -71,7 +72,7 @@
     <section class="panel">
       <h2>Firms and provisioning status</h2>
       <div class="table-wrap"><table><thead><tr>
-        <th>Firm</th><th>Administrator</th><th>Tenant</th><th>Provisioning</th><th>Infrastructure quote</th><th>Actions</th>
+        <th>Firm</th><th>Administrator</th><th>Origin verification</th><th>Tenant</th><th>Provisioning</th><th>Infrastructure quote</th><th>Actions</th>
       </tr></thead><tbody id="firmsBody"></tbody></table></div>
     </section>
   </section>

@@ -457,16 +457,27 @@ async function renderOwnerDashboard(rows){
  $("ownerOpenMyFirm")?.addEventListener("click",()=>{if(!platformOwnerVerified||!currentUserFirmId)return toast("Your firm workspace is not available.");const ownFirm=ownerFirmRows.find(f=>f.id===currentUserFirmId&&f.status==="active");if(!ownFirm)return toast("Your firm is not active or is not linked to this account.");currentIsPlatformOwner=false;current="dashboard";render();startCalendarRealtime();toast("Opened "+ownFirm.name+".");});
  $("main").querySelectorAll("[data-owner-status]").forEach(b=>b.onclick=()=>ownerSetStatus(b.dataset.ownerStatus,b.dataset.nextStatus));
  $("main").querySelectorAll("[data-owner-rotate]").forEach(b=>b.onclick=()=>ownerRotateCode(b.dataset.ownerRotate));
- $("main").querySelectorAll("[data-owner-view-code]").forEach(b=>b.onclick=()=>ownerGetFirmCode(b.dataset.ownerViewCode));
+ $("main").querySelectorAll("[data-owner-view-code]").forEach(b=>b.onclick=()=>ownerGetFirmCode(b.dataset.ownerViewCode,b));
 }
-async function ownerGetFirmCode(id){
+async function ownerGetFirmCode(id,button){
  const output=[...($("main")?.querySelectorAll("[data-owner-code]")||[])].find(el=>el.dataset.ownerCode===id);
- if(output)output.textContent="Loading…";
- const {data,error}=await sb.rpc("owner_get_firm_join_code",{p_firm_id:id});
- if(error){if(output)output.textContent="Unavailable";toast(error.message||"Could not retrieve firm access code.");return}
- const code=data?.[0]?.join_code;
- if(!code){if(output)output.textContent="No code available";return}
- if(output){output.textContent=code;output.classList.remove("muted");}
+ if(!output||!button)return;
+ if(output.dataset.visible==="true"){
+  output.textContent="Hidden";output.classList.add("muted");delete output.dataset.visible;
+  button.textContent="View code";return;
+ }
+ button.disabled=true;output.textContent="Loading…";
+ try{
+  const {data,error}=await sb.rpc("owner_get_firm_join_code",{p_firm_id:id});
+  if(error)throw error;
+  const code=data?.[0]?.join_code;
+  if(!code)throw new Error("No access code available.");
+  output.textContent=code;output.classList.remove("muted");output.dataset.visible="true";
+  button.textContent="Hide code";
+ }catch(error){
+  output.textContent="Unavailable";
+  toast(error.message||"Could not retrieve firm access code.");
+ }finally{button.disabled=false;}
 }
 async function loadOwnerDashboard(){
  const {data,error}=await sb.rpc("owner_list_firms");
@@ -478,7 +489,7 @@ async function ownerCreateFirm(e){
  const b=e.submitter;b.disabled=true;
  try{const {data,error}=await sb.rpc("owner_create_firm",{p_name:name});if(error)throw error;
   const firm=data?.[0];if(!firm)throw new Error("Firm was not returned by the server.");
-  input.value="";await loadOwnerDashboard();await ownerGetFirmCode(firm.id);toast("Firm created. Its access code is now displayed in the firm list.");
+  input.value="";await loadOwnerDashboard();toast("Firm created. Use View code to retrieve its access code.");
  }catch(err){toast(err.message||"Could not create firm.");}finally{b.disabled=false;}
 }
 async function ownerSetStatus(id,status){
@@ -492,7 +503,8 @@ async function ownerRotateCode(id){
  if(!await showConfirm("The firm's current access code will stop working for new registrations. Existing members keep their accounts. Continue?","Reset firm access code","Reset code"))return;
  const {data,error}=await sb.rpc("owner_rotate_firm_code",{p_firm_id:id});
  if(error){toast(error.message||"Could not reset access code.");return}
- await loadOwnerDashboard();await ownerGetFirmCode(id);toast("Access code reset. The new code is displayed in the firm list.");
+ if(data!==true){toast("Code rotation could not be confirmed.");return}
+ await loadOwnerDashboard();toast("Access code reset. Use View code to retrieve it.");
 }
 
 function render(){renderNav();let p=current==="detail"?caseDetail(currentCaseId):({dashboard,cases:casesPage,documents:documentsPage,calendar:calendarPage,research:researchPage,backups:backupPage,security:securityPage}[current]||dashboard)();$("main").innerHTML=p;$("main").onclick=e=>{const doc=e.target.closest("[data-delete-doc]"),cas=e.target.closest("[data-delete-case]"),opened=e.target.closest("[data-open-case]");if(doc)deleteDocument(doc.dataset.deleteDoc);if(cas)deleteCase(cas.dataset.deleteCase);if(opened){const c=activeCase(opened.dataset.openCase);if(c)log("Case opened",c.number+" — "+c.name)}};bindCommon()}

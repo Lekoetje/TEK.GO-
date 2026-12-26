@@ -5,18 +5,22 @@
       "schedule": "*/5 * * * *",
       "edge_function": "send-calendar-reminders",
       "enabled": true,
-      "required_vault_secret": "tekgo_reminder_cron_hmac",
       "required_vault_secrets": [
         "project_url",
         "anon_jwt",
         "tekgo_reminder_cron_hmac"
       ],
-      "vault_configuration_rpc": "public.set_tekgo_reminder_cron_config(text,text,text)"
+      "vault_configuration_rpc": "public.set_tekgo_reminder_cron_config(text,text,text)",
+      "gateway_headers": [
+        "apikey",
+        "Authorization"
+      ],
+      "notes": "The cron command computes one timestamp and reuses it for both the timestamp header and HMAC signature."
     },
     {
-      "name": "tekgo-archive-old-calendar-events",
-      "schedule": "0 2 * * *",
-      "sql_function": "public.archive_old_calendar_events",
+      "name": "tekgo-calendar-archive-after-7-days",
+      "schedule": "0 1 * * *",
+      "sql_command": "UPDATE public.calendar_events SET archived_at = now() WHERE archived_at IS NULL AND event_date < (current_date - 7)",
       "enabled": true
     }
   ],
@@ -24,6 +28,7 @@
     "Use a unique HMAC secret per tenant.",
     "Store the tenant project URL, legacy anon JWT (when available) or modern publishable key, and HMAC secret in Vault using the service-only configuration RPC.",
     "If a legacy anon JWT is unavailable, deploy the Edge Function with verify_jwt=false; its timestamped HMAC verifier remains the application-level gate.",
+    "The gateway token is sent in both apikey and Authorization headers so legacy JWT and modern publishable-key configurations are supported.",
     "Do not enable reminder cron until the corresponding Edge Function is deployed and all three tenant Vault secrets are verified."
   ]
 }

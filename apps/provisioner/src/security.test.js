@@ -1,6 +1,6 @@
 import {
   decryptJson, dnsTxtMatches, encryptJson, isSupabaseProjectRef,
-  normalizeCanonicalOrigin, projectName, randomHex, selectCronGatewayToken, sha256Hex,
+  isInvitationExpired, normalizeCanonicalOrigin, projectName, randomHex, selectCronGatewayToken, sha256Hex,
 } from "./security.js";
 
 function assert(condition, message) {
@@ -56,4 +56,12 @@ Deno.test("SHA-256 and encrypted secret bundles round-trip", async () => {
 Deno.test("random invitation token has the required hex length", () => {
   const token = randomHex(32);
   assert(/^[0-9a-f]{64}$/.test(token), "invalid invitation token");
+});
+
+Deno.test("first-admin invitation expiry is fail-closed and clock-aware", () => {
+  const now = Date.parse("2026-12-26T07:00:00.000Z");
+  assert(isInvitationExpired({ expires_at: "2026-12-26T06:59:59.000Z" }, now), "expired invitation was treated as active");
+  assert(!isInvitationExpired({ expires_at: "2026-12-26T07:00:01.000Z" }, now), "active invitation was treated as expired");
+  assert(isInvitationExpired({ expires_at: "not-a-date" }, now), "malformed expiry was accepted");
+  assert(isInvitationExpired(null, now), "missing invitation was accepted");
 });

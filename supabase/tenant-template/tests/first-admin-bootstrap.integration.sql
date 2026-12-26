@@ -39,6 +39,11 @@ begin
     where s.bootstrap_complete is true and s.admin_user_id=v_user
       and s.admin_email='first-admin@tenant.test' and s.email_confirmed_at is not null and s.firm_id=v_firm
   ) then raise exception 'Central provisioning service cannot verify first-admin bootstrap'; end if;
+  perform set_config('request.jwt.claim.role','service_role',false);
+  if not public.install_firm_admin_invitation('f5555555-5555-4555-8555-555555555555',v_firm,'first-admin@tenant.test',
+    encode(extensions.digest(convert_to(v_token2,'UTF8'),'sha256'),'hex'),now()-interval '1 day') then
+    raise exception 'Completed first-admin invitation retry was not idempotent';
+  end if;
   select public.bootstrap_first_firm_admin(v_token2) into v_result;
   if not v_result then raise exception 'Same-user idempotent replay failed'; end if;
   perform set_config('request.jwt.claim.role','service_role',false);

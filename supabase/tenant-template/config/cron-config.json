@@ -5,7 +5,13 @@
       "schedule": "*/5 * * * *",
       "edge_function": "send-calendar-reminders",
       "enabled": true,
-      "required_vault_secret": "tekgo_reminder_cron_hmac"
+      "required_vault_secret": "tekgo_reminder_cron_hmac",
+      "required_vault_secrets": [
+        "project_url",
+        "anon_jwt",
+        "tekgo_reminder_cron_hmac"
+      ],
+      "vault_configuration_rpc": "public.set_tekgo_reminder_cron_config(text,text,text)"
     },
     {
       "name": "tekgo-archive-old-calendar-events",
@@ -16,6 +22,8 @@
   ],
   "notes": [
     "Use a unique HMAC secret per tenant.",
-    "Do not enable reminder cron until the corresponding Edge Function is deployed and the tenant Vault secret is verified."
+    "Store the tenant project URL, legacy anon JWT (when available) or modern publishable key, and HMAC secret in Vault using the service-only configuration RPC.",
+    "If a legacy anon JWT is unavailable, deploy the Edge Function with verify_jwt=false; its timestamped HMAC verifier remains the application-level gate.",
+    "Do not enable reminder cron until the corresponding Edge Function is deployed and all three tenant Vault secrets are verified."
   ]
 }

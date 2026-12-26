@@ -1,0 +1,28 @@
+name: TEK.Go Edge Function Unit Tests
+
+on:
+  push:
+    branches:
+      - feat/owner-dashboard-navigation
+  pull_request:
+    branches:
+      - main
+      - feat/owner-dashboard-navigation
+
+permissions:
+  contents: read
+
+jobs:
+  dropbox-security-unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Run Dropbox OAuth and origin unit tests
+        run: |
+          deno test --no-check supabase/functions/dropbox-backup/origin-config.test.ts
+          deno test --no-check supabase/functions/dropbox-backup/oauth-state.test.ts

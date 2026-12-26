@@ -112,6 +112,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d tekgo_test -v ON_ERROR_STOP=1 -f supabase/control-plane/migrations/20261227000000_tenant_license_pricing_zar.sql
+      - name: Apply service-only release validation context RPC
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d tekgo_test -v ON_ERROR_STOP=1 -f supabase/control-plane/migrations/20261228000000_service_release_validation_context.sql
       - name: Verify reconstructed and control-plane objects
         env:
           PGPASSWORD: postgres
@@ -148,3 +152,44 @@ jobs:
           psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -f supabase/functions/dropbox-backup/oauth-state.integration.sql
           psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -c "select count(*) = 12 as tenant_tables_with_invites from pg_tables where schemaname='public';"
           psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -c "select count(*) = 0 as no_platform_owner_table from pg_tables where schemaname='public' and tablename='platform_owners';"
+
+  record-control-plane-validation:
+    name: Record passed local suites in control plane when configured
+    needs: [reconstructed-schema-syntax, dropbox-security-unit-tests]
+    if: ${{ needs.reconstructed-schema-syntax.result == 'success' && needs.dropbox-security-unit-tests.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: tekgo-tenant-template-0.5.0
+          path: release-output
+      - name: Compute immutable release checksums
+        id: checksums
+        run: |
+          unzip -p release-output/tenant-template-0.5.0.zip release.json > release.json
+          echo "manifest_sha=$(sha256sum release.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "bundle_sha=$(sha256sum release-output/tenant-template-0.5.0.zip | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Check optional control-plane reporting credentials
+        id: cp
+        env:
+          CONTROL_PLANE_SUPABASE_URL: ${{ secrets.CONTROL_PLANE_SUPABASE_URL }}
+          CONTROL_PLANE_SUPABASE_SECRET_KEY: ${{ secrets.CONTROL_PLANE_SUPABASE_SECRET_KEY }}
+        run: |
+          if [ -n "$CONTROL_PLANE_SUPABASE_URL" ] && [ -n "$CONTROL_PLANE_SUPABASE_SECRET_KEY" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Record verified local validation results
+        if: steps.cp.outputs.configured == 'true'
+        env:
+          CONTROL_PLANE_SUPABASE_URL: ${{ secrets.CONTROL_PLANE_SUPABASE_URL }}
+          CONTROL_PLANE_SUPABASE_SECRET_KEY: ${{ secrets.CONTROL_PLANE_SUPABASE_SECRET_KEY }}
+          TEMPLATE_VERSION: "0.5.0"
+          MANIFEST_SHA256: ${{ steps.checksums.outputs.manifest_sha }}
+          BUNDLE_SHA256: ${{ steps.checksums.outputs.bundle_sha }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: node scripts/record-template-validation.mjs
+

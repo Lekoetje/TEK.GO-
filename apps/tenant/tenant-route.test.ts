@@ -6,6 +6,7 @@ const valid = {
   canonical_origin: "https://firm.example",
   origin_id: "tekgo-primary",
   template_version: "1.0.0",
+  bootstrap_required: false,
 };
 
 function assert(condition: unknown, message: string): asserts condition {
@@ -14,6 +15,7 @@ function assert(condition: unknown, message: string): asserts condition {
 
 Deno.test("accepts tenant config only for the exact verified canonical origin", () => {
   assert(validateTenantRoute(valid, "https://firm.example")?.originId === "tekgo-primary", "valid tenant route rejected");
+  assert(validateTenantRoute({ ...valid, bootstrap_required: true }, "https://firm.example")?.bootstrapRequired === true, "invitation bootstrap state rejected");
   assert(validateTenantRoute(valid, "https://attacker.example") === null, "origin mismatch accepted");
 });
 

@@ -675,7 +675,7 @@ begin
     tp.publishable_key,tp.secret_bundle_ref,v_job.current_step,v_token,v_job.attempt_count+1
   from control.platform_firms f
   join control.tenant_origins o on o.firm_id=f.id and o.origin_id='tekgo-primary'
-  join control.release_versions rv on rv.template_version=v_job.requested_template_version
+  join control.release_versions rv on rv.template_version=v_job.requested_template_version and rv.release_state='approved'
   left join control.tenant_projects tp on tp.firm_id=f.id
   where f.id=v_job.firm_id;
 end;

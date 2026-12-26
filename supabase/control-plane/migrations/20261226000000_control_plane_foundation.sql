@@ -440,6 +440,7 @@ begin
     and j.cost_quoted_at is not null
     and j.cost_quote_expires_at > clock_timestamp()
     and (j.cost_quote_amount=0 or (j.cost_approved_at is not null and j.cost_approved_by is not null))
+    and exists (select 1 from control.tenant_licenses l where l.firm_id=j.firm_id and l.status in ('trial','active') and (l.starts_at is null or l.starts_at<=clock_timestamp()) and (l.ends_at is null or l.ends_at>clock_timestamp()))
     and (j.lease_expires_at is null or j.lease_expires_at < clock_timestamp())
   order by j.created_at
   for update skip locked

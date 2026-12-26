@@ -113,13 +113,14 @@ Observed from deployed source/metadata:
 
 **Not recovered / not independently verifiable through the available read-only function endpoint:**
 
-- SQL/function body and grants for `verify_tekgo_reminder_cron`.
-- HMAC canonical message, digest algorithm, timestamp tolerance, replay prevention, and constant-time comparison behavior.
-- Verifier secret location/name, secure provisioning, and rotation requirements.
-- Cron scheduler definition, caller code, signature generation, and gateway JWT credential source.
-- SQL/function body, grants, and table dependencies for `claim_due_calendar_reminders`.
+- `verify_tekgo_reminder_cron` details are documented from the separate read-only database inspection in `docs/security/phase-0d-calendar-reminder-parity-review.md`: signature contract, 300-second timestamp window, HMAC-SHA256, canonical input, Vault secret name, SECURITY DEFINER properties and EXECUTE ACL.
+- The verifier SQL definition and cron SQL definition still need to be exported into versioned repository artifacts; the read-only findings are documented but their source definitions are not yet in the migration/template source chain.
+- Secret value, provisioning procedure and rotation process for Vault secret `tekgo_reminder_cron_hmac` remain outside repository recovery; never commit the value.
+- Active cron job `tekgo-send-calendar-reminders` and five-minute schedule are documented in the parity-review artifact, but the exact SQL definition and JWT credential source still need a versioned artifact.
+- Cron has a timestamp consistency defect: it independently evaluates `clock_timestamp()` for the header and HMAC input. Proposed fix is to compute the timestamp once and reuse it; do not alter live SQL without separate approval.
+- SQL/function body, grants, and table dependencies for `claim_due_calendar_reminders` remain unrecovered.
 
-These are explicitly unresolved. No algorithm, secret name, cron configuration, or database implementation has been invented. No SQL was executed to retrieve them.
+Verifier contract details above come from the existing read-only parity-review artifact, not from newly executed SQL in this task. The secret value remains undisclosed. No live SQL was executed and no live scheduler or database object was changed.
 
 ### Regression checklist
 
@@ -142,7 +143,7 @@ It covers:
 
 ### Current release gate
 
-The repository source now preserves the exact deployed v9 entrypoint and HMAC gate. Do not deploy a changed implementation or declare the cron authentication chain reproducible until the verifier body, secret/configuration, timestamp/replay semantics, cron caller/signature generation, gateway JWT credential, and claim RPC dependencies are recovered and reviewed. Run the checklist only in an isolated test environment.
+The repository source now preserves the exact deployed v9 entrypoint and HMAC gate. Do not deploy a changed implementation or declare the cron authentication chain reproducible until verifier and cron SQL definitions are exported into versioned artifacts, the Vault secret provisioning/rotation procedure and gateway JWT credential are documented, the cron double-timestamp defect is corrected through a separately approved migration, and claim RPC dependencies are recovered and reviewed. Run the checklist only in an isolated test environment.
 
 No live Supabase changes, SQL execution, project creation, deployment, merge, or branch switch occurred.
 

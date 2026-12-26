@@ -1,5 +1,5 @@
 {
-  "manifest_version": "0.4.0",
+  "manifest_version": "0.4.1",
   "template_id": "TEKGO-TENANT-TEMPLATE",
   "status": "INCOMPLETE_NOT_PROVISIONING_READY",
   "classification": "recovery_manifest",
@@ -59,7 +59,7 @@
         "Previous repository outer catch exposed internal exception text in the HTTP 500 response; deployed v9 logs the error server-side and returns a generic error.",
         "Exact deployed v9 source has been recovered and restored to the repository; no HMAC algorithm or verifier implementation was reconstructed."
       ],
-      "required_action": "Keep deployed v9 security behavior. Do not alter verifier semantics or deploy until verifier, secret, cron caller, JWT credential and claim RPC dependencies are recovered and reviewed.",
+      "required_action": "Preserve exact deployed v9 source and verify_jwt=true. Recover verifier/cron SQL into reviewed artifacts, document secure Vault secret provisioning and JWT credential, reconcile cron timestamp consistency, recover claim RPC dependencies, and execute regression tests in an isolated environment before template release.",
       "repository_source_provenance": "Exact index.ts content recovered read-only from deployed version 9 and copied without functional edits.",
       "repository_blob_sha_after_restore": "2f6d38262877814a3bbcb92ef39e881bc3e3dd96",
       "deployment_settings": {
@@ -87,7 +87,24 @@
         ],
         "verifier_expected_result": "JSON boolean true",
         "claim_rpc": "claim_due_calendar_reminders",
-        "ordering": "Verifier must return true before claim RPC is called."
+        "ordering": "Verifier must return true before claim RPC is called.",
+        "verifier_details": {
+          "returns": "boolean",
+          "security_definer": true,
+          "owner": "postgres",
+          "search_path": "pg_catalog, extensions",
+          "execute_acl": [
+            "postgres",
+            "service_role"
+          ],
+          "timestamp_window_seconds": 300,
+          "hmac_algorithm": "HMAC-SHA256",
+          "hmac_message": "UTF-8 bytes of p_timestamp || '.{}'",
+          "vault_secret_name": "tekgo_reminder_cron_hmac",
+          "secret_value_recorded": false,
+          "verifier_signature_hex": "lowercase hexadecimal",
+          "source_evidence": "docs/security/phase-0d-calendar-reminder-parity-review.md"
+        }
       },
       "recovery_evidence": {
         "source_retrieval": "Supabase read-only get_edge_function response",
@@ -96,13 +113,25 @@
         "static_comparison": "Completed; deployed v9 includes the authentication gate absent from prior repository source."
       },
       "unresolved_dependencies": [
-        "Authoritative definition/body of verify_tekgo_reminder_cron not recovered.",
-        "HMAC canonical message, algorithm, timestamp freshness tolerance and replay protections not independently verified.",
-        "Verifier secret/config storage location, variable name, provisioning and rotation requirements not recovered.",
-        "Cron scheduler definition and caller implementation that generates signature headers not recovered.",
-        "Gateway JWT credential source for verify_jwt=true cron invocation not recovered.",
-        "Authoritative definition and privileges/dependencies of claim_due_calendar_reminders not recovered."
-      ]
+        "Verifier and cron SQL definitions are not yet exported into versioned repository artifacts.",
+        "Vault secret tekgo_reminder_cron_hmac provisioning and rotation procedure not recovered; secret value intentionally excluded.",
+        "Cron JWT credential source not recovered.",
+        "claim_due_calendar_reminders definition, grants and table dependencies not recovered.",
+        "Cron double clock_timestamp() evaluation requires a separately approved migration to compute the timestamp once.",
+        "Regression checklist documented but not executed in isolated environment."
+      ],
+      "cron": {
+        "job_name": "tekgo-send-calendar-reminders",
+        "schedule": "*/5 * * * *",
+        "signature_headers": [
+          "x-tekgo-cron-timestamp",
+          "x-tekgo-cron-signature"
+        ],
+        "finding": "Cron SQL independently evaluates clock_timestamp() for the timestamp header and HMAC input; possible one-second-boundary mismatch.",
+        "proposed_fix": "Compute epoch timestamp once and reuse it for header and HMAC input; requires separately approved migration.",
+        "sql_source_status": "READ_ONLY_FINDINGS_DOCUMENTED_SQL_ARTIFACT_NOT_YET_RECOVERED",
+        "jwt_credential_source": "NOT_RECOVERED"
+      }
     },
     {
       "name": "dropbox-backup",
@@ -192,12 +221,15 @@
     "Dropbox production origin is hardcoded; tenant-origin allowlisting and redirect binding are not implemented",
     "Dropbox runtime configuration validation is incomplete",
     "send-calendar-reminders deployed v9 contains an HMAC cron guard missing from repository source; source parity must be restored without redeploying the weaker repository copy",
-    "send-calendar-reminders v9 verifier RPC definition and HMAC algorithm/configuration remain unrecovered",
-    "Reminder cron caller, signature generation, replay/freshness contract and gateway JWT credential remain unrecovered",
     "claim_due_calendar_reminders definition and privilege/dependency inventory remain unrecovered",
-    "send-calendar-reminders v9 regression checklist has not yet been executed in an isolated test environment"
+    "send-calendar-reminders v9 regression checklist has not yet been executed in an isolated test environment",
+    "Reminder verifier and cron SQL definitions are documented from read-only inspection but not yet exported into versioned repository artifacts",
+    "Vault secret tekgo_reminder_cron_hmac provisioning/rotation procedure and cron gateway JWT credential source remain unrecovered",
+    "Live reminder cron has a double clock_timestamp() evaluation defect; correction requires a separately approved migration",
+    "claim_due_calendar_reminders definition, grants and table dependencies remain unrecovered",
+    "send-calendar-reminders v9 regression checklist has not been executed in an isolated test environment"
   ],
-  "recovery_update": "0.4.0",
+  "recovery_update": "0.4.1",
   "provisioning_readiness": {
     "clean_project_reproduction": "NOT_VERIFIED",
     "readiness_gates": [
@@ -216,7 +248,12 @@
       "send-calendar-reminders deployed v9 HMAC guard is reconciled into maintained source and deployment configuration",
       "send-calendar-reminders v9 source parity verified against deployed source hash",
       "verify_tekgo_reminder_cron implementation, secret configuration, replay/freshness behavior and cron caller recovered and reviewed",
-      "Reminder v9 valid/invalid/missing/expired/verifier-unavailable/no-claim regression tests pass in isolated environment"
+      "Reminder v9 valid/invalid/missing/expired/verifier-unavailable/no-claim regression tests pass in isolated environment",
+      "Verifier and cron SQL definitions are source-controlled and reviewed",
+      "Vault secret provisioning/rotation and cron JWT credential documented without exposing values",
+      "Reminder cron signs and sends one identical timestamp value",
+      "claim_due_calendar_reminders dependencies and grants are reproducible",
+      "Reminder v9 security regression checklist passes in isolated test environment"
     ]
   }
 }

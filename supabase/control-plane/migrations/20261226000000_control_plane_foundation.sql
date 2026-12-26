@@ -620,6 +620,56 @@ begin
 end;
 $function$;
 
+
+create or replace function public.register_tenant_project(
+  p_job_id uuid,p_worker_id text,p_lease_token uuid,p_project_ref text,p_project_url text,
+  p_publishable_key text,p_region text,p_template_version text,p_secret_bundle_ref text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_job control.provisioning_jobs%rowtype;
+  v_existing control.tenant_projects%rowtype;
+begin
+  select * into v_job from control.provisioning_jobs where id=p_job_id for update;
+  if not found then raise exception 'Provisioning job not found'; end if;
+  if v_job.state<>'PROJECT_CREATING' or v_job.worker_id<>p_worker_id or v_job.lease_token<>p_lease_token
+    or v_job.lease_expires_at<=clock_timestamp() then
+    raise exception 'Provisioning lease or state is invalid';
+  end if;
+  if p_template_version<>v_job.template_version or p_region<>v_job.project_region then
+    raise exception 'Project configuration does not match the approved request';
+  end if;
+  if p_project_ref !~ '^[a-z0-9]{20}$' or p_project_url<>'https://' || p_project_ref || '.supabase.co' then
+    raise exception 'Invalid Supabase project reference or URL';
+  end if;
+  if p_publishable_key is null or length(p_publishable_key)<20 then raise exception 'Invalid publishable key'; end if;
+  if p_secret_bundle_ref !~ '^tenant/[0-9a-f-]{36}/[A-Za-z0-9._-]+$' then raise exception 'Invalid encrypted secret bundle reference'; end if;
+  if not exists(select 1 from control.tenant_origins o where o.firm_id=v_job.firm_id and o.origin_id='tekgo-primary' and o.status='verified') then
+    raise exception 'Canonical tenant origin must be verified before project registration';
+  end if;
+  select * into v_existing from control.tenant_projects where firm_id=v_job.firm_id for update;
+  if found then
+    if v_existing.project_ref<>p_project_ref or v_existing.project_url<>p_project_url
+      or v_existing.publishable_key<>p_publishable_key or v_existing.region<>p_region
+      or v_existing.template_version<>p_template_version or v_existing.secret_bundle_ref<>p_secret_bundle_ref then
+      raise exception 'A different project is already registered for this firm';
+    end if;
+  else
+    insert into control.tenant_projects(firm_id,project_ref,project_url,publishable_key,region,template_version,project_status,secret_bundle_ref)
+    values(v_job.firm_id,p_project_ref,p_project_url,p_publishable_key,p_region,p_template_version,'ready',p_secret_bundle_ref);
+  end if;
+  update control.provisioning_jobs set resource_ref=p_project_ref,updated_at=clock_timestamp() where id=p_job_id;
+  insert into control.platform_audit_events(actor_user_id,firm_id,action,outcome,metadata)
+  values(null,v_job.firm_id,'tenant.project_registered','success',
+    jsonb_build_object('project_ref',p_project_ref,'region',p_region,'template_version',p_template_version));
+  return true;
+end;
+$function$;
+
 create or replace function public.record_provisioning_step(
   p_job_id uuid,
   p_worker_id text,
@@ -809,6 +859,7 @@ revoke all on function public.mark_tenant_origin_verified(uuid,text,text) from p
 revoke all on function public.confirm_tenant_admin_bootstrap(uuid,text,uuid,text,timestamptz) from public,anon,authenticated,service_role;
 revoke all on function public.tenant_route_lookup(text,text) from public,anon,authenticated,service_role;
 revoke all on function public.claim_provisioning_job(text,integer) from public,anon,authenticated,service_role;
+revoke all on function public.register_tenant_project(uuid,text,uuid,text,text,text,text,text,text) from public,anon,authenticated,service_role;
 revoke all on function public.record_provisioning_step(uuid,text,uuid,text,text,text,text,text,jsonb) from public,anon,authenticated,service_role;
 
 grant execute on function public.owner_create_firm_request(text,text,text,text,text,text,uuid) to authenticated;
@@ -827,6 +878,7 @@ grant execute on function public.mark_tenant_origin_verified(uuid,text,text) to 
 grant execute on function public.confirm_tenant_admin_bootstrap(uuid,text,uuid,text,timestamptz) to service_role;
 grant execute on function public.tenant_route_lookup(text,text) to anon,authenticated;
 grant execute on function public.claim_provisioning_job(text,integer) to service_role;
+grant execute on function public.register_tenant_project(uuid,text,uuid,text,text,text,text,text,text) to service_role;
 grant execute on function public.record_provisioning_step(uuid,text,uuid,text,text,text,text,text,jsonb) to service_role;
 
 commit;

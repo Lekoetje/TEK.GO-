@@ -23,6 +23,8 @@ declare
   v_invitation uuid;
   v_invitation_token text := 'central-first-admin-invitation-token-0123456789abcdef';
   v_invitation_hash text;
+  v_invitation_created_at timestamptz;
+  v_bootstrap_completed_at timestamptz;
   v_route_count integer;
 begin
   insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data)
@@ -139,7 +141,8 @@ begin
   if not public.record_provisioning_step(v_job,'ci-worker',v_lease,'VERIFYING','AWAITING_ADMIN','AWAITING_ADMIN') then raise exception 'AWAITING_ADMIN transition failed'; end if;
 
   v_invitation_hash := encode(extensions.digest(convert_to(v_invitation_token,'UTF8'),'sha256'),'hex');
-  select public.create_tenant_admin_invitation(v_firm,'admin@firm.test',v_invitation_hash,now()+interval '1 day') into v_invitation;
+  select public.create_tenant_admin_invitation(v_firm,'admin@firm.test',v_invitation_hash,clock_timestamp()+interval '1 second') into v_invitation;
+  select created_at into v_invitation_created_at from control.tenant_admin_invitations where id=v_invitation;
   select count(*) into v_route_count from public.tenant_route_lookup('https://firm.example',null);
   if v_route_count <> 0 then raise exception 'Provisioning tenant route was exposed without invitation token'; end if;
   select count(*) into v_route_count from public.tenant_route_lookup('https://firm.example',v_invitation_token);
@@ -159,11 +162,27 @@ begin
   if v_claimed_invitation is distinct from v_invitation or v_admin_lease is null then
     raise exception 'Completed first-admin confirmation job could not be reclaimed';
   end if;
-  if not public.confirm_tenant_admin_bootstrap(v_invitation,v_invitation_hash,v_admin,'admin@firm.test',now()) then
-    raise exception 'First administrator bootstrap was not confirmed';
+  if not public.release_admin_confirmation_job(v_job,'ci-admin-worker',v_admin_lease) then
+    raise exception 'First-admin confirmation lease could not be released before delayed retry';
   end if;
-  if not public.confirm_tenant_admin_bootstrap(v_invitation,v_invitation_hash,v_admin,'admin@firm.test',now()) then
-    raise exception 'Idempotent bootstrap confirmation failed';
+  v_bootstrap_completed_at := v_invitation_created_at + interval '500 milliseconds';
+  perform pg_sleep(2);
+  select invitation_id,lease_token into v_claimed_invitation,v_admin_lease
+  from public.claim_admin_confirmation_job('ci-admin-worker',180);
+  if v_claimed_invitation is distinct from v_invitation or v_admin_lease is null then
+    raise exception 'Expired invitation was not returned for delayed bootstrap confirmation';
+  end if;
+  if not public.confirm_tenant_admin_bootstrap(
+    v_invitation,v_invitation_hash,v_admin,'admin@firm.test',
+    v_invitation_created_at + interval '100 milliseconds',v_bootstrap_completed_at
+  ) then
+    raise exception 'Delayed first administrator bootstrap was not confirmed';
+  end if;
+  if not public.confirm_tenant_admin_bootstrap(
+    v_invitation,v_invitation_hash,v_admin,'admin@firm.test',
+    v_invitation_created_at + interval '100 milliseconds',v_bootstrap_completed_at
+  ) then
+    raise exception 'Idempotent delayed bootstrap confirmation failed';
   end if;
 
   if (select status from control.platform_firms where id=v_firm) <> 'active' then raise exception 'Firm did not activate after verified admin bootstrap'; end if;

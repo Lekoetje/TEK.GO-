@@ -6,10 +6,13 @@ Supabase project: `uqmvyivngvmmdafwiyuy`
 **Status:** Test plan prepared. SQL migration is not applied. Live database and GUI tests have not been run.
 
 ## RPC authorization
-- [ ] Anonymous caller cannot execute `owner_list_pending_registrations()`.
+- [ ] `anon` and `PUBLIC` cannot execute `owner_list_pending_registrations()`.
+- [ ] `service_role` cannot execute `owner_list_pending_registrations()`.
 - [ ] Ordinary authenticated member cannot list pending registrations.
+- [ ] `anon`, `PUBLIC` and `service_role` cannot execute `owner_appoint_first_firm_admin(uuid, uuid)`.
 - [ ] Ordinary authenticated member cannot call `owner_appoint_first_firm_admin(uuid, uuid)`.
 - [ ] Authenticated platform owner can list inactive registrations grouped by firm.
+- [ ] Function ACLs grant EXECUTE to `authenticated` and not to `PUBLIC`, `anon` or `service_role` for either RPC.
 - [ ] Caller without `auth.uid()` is rejected even if the request uses an elevated database role.
 
 ## Appointment validation

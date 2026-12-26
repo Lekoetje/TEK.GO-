@@ -204,13 +204,14 @@ begin
 end;
 $function$;
 
--- Public-schema RPCs are callable only by authenticated clients, and still
--- enforce platform-owner identity internally. Anonymous/PUBLIC execution is
--- explicitly removed; no firm_members or activity_logs grants are changed.
+-- Public-schema RPCs are executable only by authenticated clients. Explicitly
+-- revoke inherited/default execution from PUBLIC, anon and service_role; then
+-- grant authenticated. Both functions retain their internal platform-owner
+-- authorization checks. No firm_members or activity_logs grants are changed.
 revoke all on function public.owner_list_pending_registrations()
-  from public, anon;
+  from public, anon, service_role;
 revoke all on function public.owner_appoint_first_firm_admin(uuid, uuid)
-  from public, anon;
+  from public, anon, service_role;
 
 grant execute on function public.owner_list_pending_registrations()
   to authenticated;

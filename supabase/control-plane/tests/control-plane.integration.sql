@@ -215,5 +215,14 @@ begin
   if not has_function_privilege('service_role','public.register_tenant_project(uuid,text,uuid,text,text,text,text,text,text)','execute') then
     raise exception 'Service role cannot register tenant projects';
   end if;
+  if has_function_privilege('authenticated','public.claim_admin_confirmation_job(text,integer)','execute') then
+    raise exception 'Authenticated users can claim first-admin confirmation jobs';
+  end if;
+  if not has_function_privilege('service_role','public.claim_admin_confirmation_job(text,integer)','execute') then
+    raise exception 'Service role cannot claim first-admin confirmation jobs';
+  end if;
+  if has_function_privilege('authenticated','public.release_admin_confirmation_job(uuid,text,uuid)','execute') then
+    raise exception 'Authenticated users can release first-admin confirmation jobs';
+  end if;
 end
 $$;

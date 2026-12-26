@@ -88,3 +88,15 @@ export async function decryptJson(value, encodedKey) {
   const plaintext = await crypto.subtle.decrypt({ name: "AES-GCM", iv: decodeBase64(ivPart) }, key, decodeBase64(cipherPart));
   return JSON.parse(new TextDecoder().decode(plaintext));
 }
+
+export async function hmacSha256Hex(secret, message) {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message)));
+  return Array.from(signature, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}

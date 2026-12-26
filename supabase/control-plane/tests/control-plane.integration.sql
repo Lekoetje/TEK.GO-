@@ -33,6 +33,20 @@ begin
   select lease_token into v_lease from public.claim_provisioning_job('ci-worker',180);
   if v_lease is null then raise exception 'Provisioning job was not claimed'; end if;
 
+  begin
+    perform public.record_provisioning_step(v_job,'ci-worker',v_lease,'CLAIMED','VERIFYING','SKIP_TO_VERIFY');
+    raise exception 'Worker unexpectedly skipped provisioning stages';
+  exception when others then
+    if sqlerrm='Worker unexpectedly skipped provisioning stages' then raise; end if;
+  end;
+
+  begin
+    perform public.owner_set_platform_firm_status(v_firm,'active');
+    raise exception 'Owner unexpectedly activated a tenant before first-admin bootstrap';
+  exception when others then
+    if sqlerrm='Owner unexpectedly activated a tenant before first-admin bootstrap' then raise; end if;
+  end;
+
   insert into control.tenant_projects(firm_id,project_ref,project_url,publishable_key,region,template_version,project_status,secret_bundle_ref)
   values(v_firm,'tenant-project-ref','https://tenant-project.supabase.co','sb_publishable_test_key_123456','eu-west-2','1.0.0','ready','cloudflare:tekgo/test-firm');
   insert into control.tenant_origins(firm_id,origin_id,canonical_origin,status,verified_at)

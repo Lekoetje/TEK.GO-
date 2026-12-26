@@ -15,6 +15,7 @@ create table if not exists public.firm_admin_invitations (
   expires_at timestamptz not null,
   consumed_at timestamptz,
   consumed_by uuid references auth.users(id) on delete restrict,
+  revoked_at timestamptz,
   created_at timestamptz not null default now(),
   check (expires_at > created_at),
   check ((consumed_at is null) = (consumed_by is null))
@@ -22,7 +23,7 @@ create table if not exists public.firm_admin_invitations (
 
 create unique index if not exists firm_admin_invitation_one_pending_idx
   on public.firm_admin_invitations(firm_id)
-  where consumed_at is null;
+  where consumed_at is null and revoked_at is null;
 
 alter table public.firm_admin_invitations enable row level security;
 revoke all on table public.firm_admin_invitations from public,anon,authenticated,service_role;
@@ -80,7 +81,7 @@ begin
     if v_inv.consumed_by=v_user_id then return true; end if;
     raise exception 'Invitation has already been used';
   end if;
-  if v_inv.expires_at<=clock_timestamp() then raise exception 'Invitation is invalid or expired'; end if;
+  if v_inv.revoked_at is not null or v_inv.expires_at<=clock_timestamp() then raise exception 'Invitation is invalid or expired'; end if;
   if lower(btrim(v_email))<>v_inv.email then raise exception 'This invitation belongs to a different email address'; end if;
 
   -- Serialize first-admin bootstrap operations for this firm.

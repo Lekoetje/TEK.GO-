@@ -460,7 +460,7 @@ async function renderOwnerDashboard(rows){
  $("main").querySelectorAll("[data-owner-view-code]").forEach(b=>b.onclick=()=>ownerGetFirmCode(b.dataset.ownerViewCode));
 }
 async function ownerGetFirmCode(id){
- const output=$("main")?.querySelector(`[data-owner-code="${CSS.escape(id)}"]`);
+ const output=[...($("main")?.querySelectorAll("[data-owner-code]")||[])].find(el=>el.dataset.ownerCode===id);
  if(output)output.textContent="Loading…";
  const {data,error}=await sb.rpc("owner_get_firm_join_code",{p_firm_id:id});
  if(error){if(output)output.textContent="Unavailable";toast(error.message||"Could not retrieve firm access code.");return}

@@ -37,7 +37,7 @@ async function showApp(){
  if(inviteToken&&invitationUser&&invitationUser!==user.id){await sb.auth.signOut();showLogin();toast("This administrator invitation is bound to a different account.");return;}
  if(inviteToken){
   const {data:bootstrapped,error:bootstrapError}=await sb.rpc("bootstrap_first_firm_admin",{p_invitation_token:inviteToken});
-  if(bootstrapError||bootstrapped!==true){showLogin();toast(bootstrapError?.message||"First administrator setup could not be confirmed.");return;}
+  if(bootstrapError||bootstrapped!==true){await sb.auth.signOut();showLogin();toast(bootstrapError?.message||"First administrator setup could not be confirmed.");return;}
   sessionStorage.setItem("tekgo-admin-invite-user",user.id);
  }
  const {data:member,error:memberError}=await sb.from("firm_members").select("role,active,firm_id").eq("user_id",user.id).maybeSingle();

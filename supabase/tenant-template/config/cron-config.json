@@ -12,10 +12,10 @@
       ],
       "vault_configuration_rpc": "public.set_tekgo_reminder_cron_config(text,text,text)",
       "gateway_headers": [
-        "apikey",
-        "Authorization"
+        "apikey"
       ],
-      "notes": "The cron command always sends the gateway key in apikey and sends Authorization only when the configured key is a legacy JWT."
+      "notes": "The cron command always sends the gateway key in apikey and sends Authorization only when the configured key is a legacy JWT.",
+      "conditional_authorization": "legacy_jwt_only"
     },
     {
       "name": "tekgo-calendar-archive-after-7-days",

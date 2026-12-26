@@ -5,7 +5,7 @@
 **Repository:** `Lekoetje/TEK.GO-`  
 **Branch:** `feat/owner-dashboard-navigation`  
 **Live project:** `uqmvyivngvmmdafwiyuy`  
-**Review status:** Static evidence collected; no runtime tests or live changes performed.
+**Review status:** Original live inspection was read-only. Follow-up tenant-template implementation and isolated CI checks are now present; no live changes or deployment were performed.
 
 ## Evidence collected
 
@@ -23,9 +23,11 @@
 
 ### Repository source
 
-The feature-branch `supabase/functions/send-calendar-reminders/index.ts` does not contain the HMAC header checks or verifier call. It claims reminders immediately after configuration checks. Its outer catch also returns the internal error string to the caller.
+The maintained tenant-template source now contains the HMAC header checks and calls `public.verify_tekgo_reminder_cron` before `public.claim_due_calendar_reminders`. It rejects non-POST requests, malformed timestamp/signature headers, and verifier failures; it returns 503 when the verifier is unavailable, 401 for a false result, and a generic 500 for processing failures while logging details server-side.
 
-**Conclusion:** repository source is materially weaker than deployed v9. Do not deploy the current repository copy over v9.
+The tenant function uses the server-only Supabase key in the `apikey` header only. The cron gateway sends a legacy anon JWT in `Authorization` only when one exists; modern publishable-key mode uses `apikey` plus the application HMAC gate. The provisioner selects `verify_jwt=true` for a legacy JWT and `false` for a modern publishable key, but the HMAC check remains mandatory in both modes.
+
+**Conclusion:** the new-tenant template now preserves the v9 HMAC gate with modern Supabase key compatibility. It is not a byte-for-byte copy of the deployed function and has not been deployed to a real tenant.
 
 ### Live verifier
 
@@ -46,6 +48,8 @@ The active job is `tekgo-send-calendar-reminders`, scheduled `*/5 * * * *`.
 It signs the exact payload suffix `.{}` and supplies the timestamp/signature headers. However, its SQL expression independently evaluates `extract(epoch from clock_timestamp())` for the timestamp header and again for the HMAC input.
 
 **Finding CAL-01 — MEDIUM, intermittent authentication failure:** the timestamp is calculated twice. If the clock crosses a whole-second boundary between evaluations, the header timestamp and signed timestamp differ and the verifier rejects a legitimate request. The cron definition should calculate the epoch once (for example, in a single-row CTE/subquery) and reuse that value for both the header and HMAC input. This is a proposed change only; do not apply it to the live database without separate approval.
+
+**Tenant-template correction:** migration `supabase/tenant-template/migrations/20261229000000_calendar_cron_vault_configuration.sql` recreates the tenant reminder job using a single-row `request_context` CTE. One `clock_timestamp()` value is reused for the timestamp header and HMAC input. It sends the gateway key in `apikey` and includes `Authorization` only when the key is a legacy JWT. The isolated PostgreSQL integration test asserts the single-clock-call contract. The existing live job remains unchanged.
 
 ### Protocol detail
 
@@ -82,4 +86,4 @@ This review used source retrieval and read-only SQL inspection only. No secrets 
 
 The exact deployed function source is available from the deployed-function retrieval result. The verifier and cron SQL definitions were inspected live, but must still be exported into versioned artifacts and independently reviewed before a clean tenant can reproduce them.
 
-**Readiness:** calendar reminder parity is not yet implemented or runtime-tested. Master template remains `provisioning_ready=false`.
+**Readiness:** the tenant template now contains the verifier, HMAC-gated Edge Function, Vault configuration RPC, single-timestamp cron migration and isolated integration tests. CI validates SQL and function types; a real Supabase Edge Runtime/email test and live cron/restore acceptance remain outstanding. Master template remains `provisioning_ready=false`.

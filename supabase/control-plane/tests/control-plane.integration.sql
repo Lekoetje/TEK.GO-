@@ -55,6 +55,21 @@ begin
   if (select count(*) from public.owner_list_release_validation('1.1.0'))<>10 then raise exception 'Release validation report is incomplete'; end if;
   if not public.owner_approve_template_release('1.1.0') then raise exception 'Fully validated release was not approved'; end if;
   if (select release_state from control.release_versions where template_version='1.1.0')<>'approved' then raise exception 'Release approval state was not persisted'; end if;
+  perform public.owner_register_template_release('1.2.0',repeat('f',64),'1.0.0','releases/1.2.0/tenant-template.zip',repeat('1',64));
+  insert into control.release_validation_runs(template_version,manifest_sha256,test_suite,result,report_sha256,created_at)
+  select '1.2.0',repeat('f',64),suite,'passed',repeat('2',64),now()
+  from unnest(array['deno_unit','tenant_app_syntax','schema_sql','tenant_bootstrap','oauth_state','clean_supabase','auth_config','storage','edge_functions','backup_restore']) as suites(suite);
+  insert into control.release_validation_runs(template_version,manifest_sha256,test_suite,result,report_sha256,created_at)
+  values('1.2.0',repeat('f',64),'schema_sql','failed',repeat('3',64),now()+interval '1 second');
+  begin
+    perform public.owner_approve_template_release('1.2.0');
+    raise exception 'Release approved despite latest failed validation';
+  exception when others then
+    if sqlerrm='Release approved despite latest failed validation' then raise; end if;
+  end;
+  insert into control.release_validation_runs(template_version,manifest_sha256,test_suite,result,report_sha256,created_at)
+  values('1.2.0',repeat('f',64),'schema_sql','passed',repeat('4',64),now()+interval '2 seconds');
+  if not public.owner_approve_template_release('1.2.0') then raise exception 'Release with latest passing validation was not approved'; end if;
   select firm_id,job_id,canonical_origin,verification_token into v_firm,v_job,v_canonical_origin,v_origin_token
   from public.owner_create_firm_request('Test Firm','test-firm','admin@firm.test','eu-west-2','1.0.0','https://firm.example','cccccccc-cccc-4ccc-8ccc-cccccccccccc');
 
@@ -64,7 +79,7 @@ begin
 
   if (select count(*) from control.platform_firms where id=v_firm) <> 1 then raise exception 'Duplicate firm created'; end if;
   if (select count(*) from public.owner_list_platform_firms()) <> 1 then raise exception 'Owner firm listing failed'; end if;
-  if (select count(*) from public.owner_list_approved_releases()) <> 2 then raise exception 'Approved release listing failed'; end if;
+  if (select count(*) from public.owner_list_approved_releases()) <> 3 then raise exception 'Approved release listing failed'; end if;
   if not exists(select 1 from public.owner_list_platform_firms() where provisioning_state='REQUESTED' and current_step='VALIDATE') then
     raise exception 'Owner dashboard provisioning state is missing';
   end if;

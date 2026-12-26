@@ -46,6 +46,7 @@ const migrations=files.filter(x=>x.path.startsWith("migrations/")).map(x=>x.path
 const manifest={
   template_version:process.env.VERSION,
   release_format:"tekgo-tenant-template-v1",
+  features:{calendar_reminders:true,first_admin_invitation:true,dropbox_backup:false},
   migrations,
   edge_functions:[
     {name:"send-calendar-reminders",path:"functions/send-calendar-reminders",status:"deploy"},

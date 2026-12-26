@@ -25,7 +25,7 @@ This is the project-owner status record for the 11-phase delivery map. Code and 
 - Work branch: feat/owner-dashboard-navigation
 - Production/shared project remains protected; no merge, production deploy, live migration or live secret change was performed.
 - Tenant release candidate: 0.5.0.
-- Latest full validation: GitHub Actions run **356** passed the reconstructed/control-plane SQL checks, clean tenant migration/integration tests, Deno/Node security tests, calendar function type checking, provisioner module loading and immutable release ZIP build/integrity.
+- Latest full validation: GitHub Actions run **358** passed the reconstructed/control-plane SQL checks, clean tenant migration/integration tests, Deno/Node security tests, calendar function type checking, provisioner module loading and immutable release ZIP build/integrity.
 - Optional reporting of local suites into the control plane was skipped because no dedicated control-plane credentials/project are configured; the ten-suite release approval gate remains closed.
 - The control-plane and tenant migrations are artifacts only; neither has been applied to a cloud project. CI applies them only to ephemeral PostgreSQL containers.
 

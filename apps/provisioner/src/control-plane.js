@@ -4,7 +4,6 @@ async function rpc(env, name, args) {
     method: "POST",
     headers: {
       apikey: env.CONTROL_PLANE_SUPABASE_SECRET_KEY,
-      Authorization: `Bearer ${env.CONTROL_PLANE_SUPABASE_SECRET_KEY}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify(args),

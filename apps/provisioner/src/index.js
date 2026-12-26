@@ -155,8 +155,8 @@ async function ensureProject(env, job, workerId) {
 
   let keys = await managementApi.getApiKeys(env, ref);
   if (!Array.isArray(keys)) keys = [];
-  let publishable = keys.find((key) => key.type === "publishable" || key.name === "default");
-  let secret = keys.find((key) => key.type === "secret");
+  let publishable = keys.find((key) => key.type === "publishable") || keys.find((key) => key.name === "anon");
+  let secret = keys.find((key) => key.name === "service_role" || key.type === "service_role") || keys.find((key) => key.type === "secret");
   if (!publishable) publishable = await managementApi.createApiKey(env, ref, { type: "publishable", name: "default" });
   if (!secret) secret = await managementApi.createApiKey(env, ref, { type: "secret", name: "tekgo-provisioner" });
   const publishableKey = publishable.api_key || publishable.key;
@@ -166,7 +166,8 @@ async function ensureProject(env, job, workerId) {
   const projectUrl = `https://${ref}.supabase.co`;
   const secretBundleRef = `tenant/${job.firm_id}/bundle.enc`;
   const reminderHmac = randomHex(32);
-  const secretBundle = { database_password: dbPassword, service_key: serviceKey, reminder_hmac: reminderHmac, created_at: new Date().toISOString() };
+  const verifyJwt = secret.name === "service_role" || secret.type === "service_role";
+  const secretBundle = { database_password: dbPassword, service_key: serviceKey, service_key_type: verifyJwt ? "legacy_service_role" : "secret", reminder_hmac: reminderHmac, created_at: new Date().toISOString() };
   await env.TENANT_SECRET_STORE.put(secretBundleRef, await encryptJson(secretBundle, env.TENANT_SECRET_ENCRYPTION_KEY));
   await controlPlane.registerProject(env, {
     p_job_id: job.job_id, p_worker_id: workerId, p_lease_token: job.lease_token,
@@ -174,7 +175,7 @@ async function ensureProject(env, job, workerId) {
     p_region: job.project_region, p_template_version: job.template_version,
     p_secret_bundle_ref: secretBundleRef,
   });
-  return { ref, projectUrl, publishableKey, serviceKey, reminderHmac, secretBundleRef };
+  return { ref, projectUrl, publishableKey, serviceKey, verifyJwt, reminderHmac, secretBundleRef };
 }
 
 async function applyMigrations(env, projectRef, release) {
@@ -231,7 +232,7 @@ async function deployCalendarFunction(env, projectRef, release) {
   if (!files.some((file) => file.path === "index.ts")) throw new ProvisioningError("CALENDAR_FUNCTION_ENTRYPOINT_MISSING", false);
   await managementApi.deployFunction(env, projectRef, "send-calendar-reminders", files, {
     entrypoint_path: "index.ts",
-    verify_jwt: true,
+    verify_jwt: project.verifyJwt,
   });
 }
 

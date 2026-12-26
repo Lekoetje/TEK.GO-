@@ -8,7 +8,7 @@ async function managementRequest(env, path, options = {}) {
       ...(options.headers || {}),
     },
   });
-  if (!response.ok) throw new Error(`SUPABASE_MANAGEMENT_${response.status}`);
+  if (!response.ok) { const error = new Error(`SUPABASE_MANAGEMENT_${response.status}`); error.code = `SUPABASE_MANAGEMENT_${response.status}`; error.retryable = response.status >= 500 || response.status === 429; throw error; }
   if (response.status === 204) return null;
   return response.json();
 }

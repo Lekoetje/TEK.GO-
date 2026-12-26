@@ -1,6 +1,6 @@
 import {
   decryptJson, dnsTxtMatches, encryptJson, isSupabaseProjectRef,
-  normalizeCanonicalOrigin, projectName, randomHex, sha256Hex,
+  normalizeCanonicalOrigin, projectName, randomHex, selectCronGatewayToken, sha256Hex,
 } from "./security.js";
 
 function assert(condition, message) {
@@ -18,6 +18,23 @@ Deno.test("DNS TXT challenge requires an exact value", () => {
   assert(dnsTxtMatches([{ data: '"abc123"' }], "abc123"), "quoted DNS TXT value not normalized");
   assert(!dnsTxtMatches([{ data: '"abc123-extra"' }], "abc123"), "partial DNS token accepted");
   assert(!dnsTxtMatches([], "abc123"), "empty DNS answer accepted");
+});
+
+Deno.test("cron gateway uses a legacy anon JWT when available", () => {
+  const legacy = "eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiYW5vbiJ9.signature";
+  const selected = selectCronGatewayToken([
+    { name: "default", type: "publishable", api_key: "sb_publishable_example" },
+    { name: "anon", type: "legacy", api_key: legacy },
+  ], "sb_publishable_example");
+  assert(selected.token === legacy && selected.verifyJwt && selected.source === "legacy_anon", "legacy anon JWT was not selected");
+});
+
+Deno.test("cron gateway falls back to publishable key with HMAC-only gateway mode", () => {
+  const selected = selectCronGatewayToken([
+    { name: "default", type: "publishable", api_key: "sb_publishable_example" },
+    { name: "tekgo-provisioner", type: "secret", api_key: "sb_secret_example" },
+  ], "sb_publishable_example");
+  assert(selected.token === "sb_publishable_example" && !selected.verifyJwt && selected.source === "publishable", "modern publishable fallback was not selected");
 });
 
 Deno.test("project references and deterministic names are validated", () => {

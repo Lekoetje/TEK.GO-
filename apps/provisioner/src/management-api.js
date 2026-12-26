@@ -1,3 +1,4 @@
+import { zipSync } from "fflate";
 async function managementRequest(env, path, options = {}) {
   const response = await fetch(`https://api.supabase.com/v1${path}`, {
     ...options,
@@ -25,9 +26,12 @@ export const managementApi = {
   patchAuthConfig: (env, ref, body) => managementRequest(env, `/projects/${encodeURIComponent(ref)}/config/auth`, { method: "PATCH", body: JSON.stringify(body) }),
   setSecrets: (env, ref, secrets) => managementRequest(env, `/projects/${encodeURIComponent(ref)}/secrets`, { method: "POST", body: JSON.stringify(secrets) }),
   deployFunction: async (env, ref, slug, files, metadata) => {
+    const archive = {};
+    for (const file of files) archive[file.path] = new TextEncoder().encode(file.content);
+    const zipped = zipSync(archive, { level: 6 });
     const form = new FormData();
-    form.set("metadata", JSON.stringify(metadata));
-    for (const file of files) form.append("file", new Blob([file.content]), file.path);
+    form.set("metadata", JSON.stringify({ name: slug, ...metadata }));
+    form.set("file", new Blob([zipped], { type: "application/zip" }), "function.zip");
     return managementRequest(env, `/projects/${encodeURIComponent(ref)}/functions/deploy?slug=${encodeURIComponent(slug)}`, { method: "POST", body: form });
-  },
+  }
 };

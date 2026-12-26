@@ -1,0 +1,26 @@
+{
+  "signup_enabled": true,
+  "email_confirmation_required": true,
+  "mailer_autoconfirm": false,
+  "minimum_password_length": 12,
+  "secure_password_change": true,
+  "site_url": "{{canonical_origin}}",
+  "additional_redirect_urls": [
+    "{{canonical_origin}}/tenant.html"
+  ],
+  "smtp": {
+    "enabled": true,
+    "host": "{{SMTP_HOST}}",
+    "port": "{{SMTP_PORT}}",
+    "username": "{{SMTP_USERNAME}}",
+    "password_secret_name": "SMTP_PASSWORD",
+    "sender_email": "{{SMTP_SENDER_EMAIL}}",
+    "sender_name": "TEK.Go"
+  },
+  "notes": [
+    "Signup remains enabled because ordinary firm members use access-code signup and administrator approval.",
+    "The first firm administrator uses a separate one-time invitation token and atomic bootstrap RPC.",
+    "Do not enable email auto-confirmation.",
+    "All SMTP credentials are per-tenant secrets and must never enter browser configuration."
+  ]
+}

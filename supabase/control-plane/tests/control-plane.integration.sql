@@ -1,0 +1,85 @@
+-- Integration checks for the isolated central control-plane migration.
+-- Runs only against the disposable PostgreSQL CI database.
+do $$
+declare
+  v_owner uuid := 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  v_admin uuid := 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  v_firm uuid;
+  v_job uuid;
+  v_job2 uuid;
+  v_lease uuid;
+  v_invitation uuid;
+  v_route_count integer;
+begin
+  insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data)
+  values(v_owner,'owner@tekgo.test',now(),'{}'),(v_admin,'admin@firm.test',now(),'{}')
+  on conflict (id) do nothing;
+  insert into control.platform_owners(user_id) values(v_owner);
+
+  insert into control.release_versions(template_version,manifest_sha256,release_state,minimum_platform_version)
+  values('1.0.0',repeat('a',64),'approved','1.0.0');
+
+  perform set_config('request.jwt.claim.sub',v_owner::text,false);
+  select firm_id,job_id into v_firm,v_job
+  from public.owner_create_firm_request('Test Firm','test-firm','admin@firm.test','eu-west-2','1.0.0','cccccccc-cccc-4ccc-8ccc-cccccccccccc');
+
+  select firm_id,job_id into v_firm,v_job2
+  from public.owner_create_firm_request('Test Firm','test-firm','admin@firm.test','eu-west-2','1.0.0','cccccccc-cccc-4ccc-8ccc-cccccccccccc');
+  if v_job <> v_job2 then raise exception 'Idempotent request did not return the original job'; end if;
+
+  if (select count(*) from control.platform_firms where id=v_firm) <> 1 then raise exception 'Duplicate firm created'; end if;
+  if (select count(*) from public.owner_list_platform_firms()) <> 1 then raise exception 'Owner firm listing failed'; end if;
+
+  select lease_token into v_lease from public.claim_provisioning_job('ci-worker',180);
+  if v_lease is null then raise exception 'Provisioning job was not claimed'; end if;
+
+  insert into control.tenant_projects(firm_id,project_ref,project_url,publishable_key,region,template_version,project_status,secret_bundle_ref)
+  values(v_firm,'tenant-project-ref','https://tenant-project.supabase.co','sb_publishable_test_key_123456','eu-west-2','1.0.0','ready','cloudflare:tekgo/test-firm');
+  insert into control.tenant_origins(firm_id,origin_id,canonical_origin,status,verified_at)
+  values(v_firm,'tekgo-primary','https://firm.example','verified',now());
+  update control.tenant_licenses set status='trial' where firm_id=v_firm;
+
+  if not public.record_provisioning_step(v_job,'ci-worker',v_lease,'CLAIMED','PROJECT_CREATING','PROJECT_CREATE') then raise exception 'PROJECT_CREATING transition failed'; end if;
+  if not public.record_provisioning_step(v_job,'ci-worker',v_lease,'PROJECT_CREATING','PROJECT_READY','PROJECT_READY') then raise exception 'PROJECT_READY transition failed'; end if;
+  if not public.record_provisioning_step(v_job,'ci-worker',v_lease,'PROJECT_READY','TEMPLATE_INSTALLING','TEMPLATE_INSTALL') then raise exception 'TEMPLATE_INSTALLING transition failed'; end if;
+  if not public.record_provisioning_step(v_job,'ci-worker',v_lease,'TEMPLATE_INSTALLING','CONFIGURING','CONFIGURE') then raise exception 'CONFIGURING transition failed'; end if;
+  if not public.record_provisioning_step(v_job,'ci-worker',v_lease,'CONFIGURING','VERIFYING','VERIFY') then raise exception 'VERIFYING transition failed'; end if;
+  if not public.record_provisioning_step(v_job,'ci-worker',v_lease,'VERIFYING','AWAITING_ADMIN','AWAITING_ADMIN') then raise exception 'AWAITING_ADMIN transition failed'; end if;
+
+  select public.create_tenant_admin_invitation(v_firm,'admin@firm.test',repeat('d',64),now()+interval '1 day') into v_invitation;
+  if v_invitation is null then raise exception 'Administrator invitation was not created'; end if;
+
+  if not public.confirm_tenant_admin_bootstrap(v_invitation,repeat('d',64),v_admin,'admin@firm.test',now()) then
+    raise exception 'First administrator bootstrap was not confirmed';
+  end if;
+  if not public.confirm_tenant_admin_bootstrap(v_invitation,repeat('d',64),v_admin,'admin@firm.test',now()) then
+    raise exception 'Idempotent bootstrap confirmation failed';
+  end if;
+
+  if (select status from control.platform_firms where id=v_firm) <> 'active' then raise exception 'Firm did not activate after verified admin bootstrap'; end if;
+  select count(*) into v_route_count from public.tenant_route_lookup('test-firm');
+  if v_route_count <> 1 then raise exception 'Active tenant route was not returned'; end if;
+
+  perform set_config('request.jwt.claim.sub','dddddddd-dddd-4ddd-8ddd-dddddddddddd',false);
+  begin
+    perform * from public.owner_list_platform_firms();
+    raise exception 'Non-owner unexpectedly listed firms';
+  exception when others then
+    if sqlerrm='Non-owner unexpectedly listed firms' then raise; end if;
+  end;
+end
+$$;
+
+do $$
+begin
+  if (select count(*) from pg_tables where schemaname='control' and rowsecurity) <> 10 then
+    raise exception 'Expected RLS on all ten control-plane tables';
+  end if;
+  if has_table_privilege('authenticated','control.platform_firms','select') then
+    raise exception 'Authenticated role can directly read control-plane firms';
+  end if;
+  if not has_table_privilege('service_role','control.platform_firms','select') then
+    raise exception 'Service role lacks control-plane table access';
+  end if;
+end
+$$;

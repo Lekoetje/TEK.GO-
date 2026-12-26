@@ -302,7 +302,8 @@
       "schema": "private",
       "definition": "CREATE OR REPLACE FUNCTION private.current_firm_id()\n RETURNS uuid\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select fm.firm_id\n  from public.firm_members fm\n  join public.firm_accounts fa on fa.id=fm.firm_id and fa.status='active'\n  where fm.user_id=(select auth.uid())\n    and fm.active=true\n  limit 1\n$function$\n",
       "identity_args": "",
-      "security_definer": true
+      "security_definer": true,
+      "identity_types": ""
     },
     {
       "acl": [
@@ -327,7 +328,8 @@
       "schema": "private",
       "definition": "CREATE OR REPLACE FUNCTION private.is_firm_admin(p_firm_id uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$ select exists(select 1 from public.firm_members fm where fm.user_id=(select auth.uid()) and fm.firm_id=p_firm_id and fm.role='admin' and fm.active=true) $function$\n",
       "identity_args": "p_firm_id uuid",
-      "security_definer": true
+      "security_definer": true,
+      "identity_types": "uuid"
     },
     {
       "acl": [
@@ -347,7 +349,8 @@
       "schema": "private",
       "definition": "CREATE OR REPLACE FUNCTION private.is_platform_owner()\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select exists (\n    select 1\n    from public.platform_owners po\n    where po.user_id = (select auth.uid())\n  );\n$function$\n",
       "identity_args": "",
-      "security_definer": true
+      "security_definer": true,
+      "identity_types": ""
     },
     {
       "acl": [
@@ -367,7 +370,8 @@
       "schema": "private",
       "definition": "CREATE OR REPLACE FUNCTION private.prevent_last_platform_owner_delete()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'pg_temp'\nAS $function$\nbegin\n  perform pg_advisory_xact_lock(hashtext('tekgo_platform_owner_guard'));\n  if (select count(*) from public.platform_owners) <= 1 then\n    raise exception 'The last TEK.Go Platform Owner cannot be removed. Add and verify a backup owner first.';\n  end if;\n  return old;\nend;\n$function$\n",
       "identity_args": "",
-      "security_definer": true
+      "security_definer": true,
+      "identity_types": ""
     },
     {
       "acl": [
@@ -392,7 +396,8 @@
       "schema": "public",
       "definition": "CREATE OR REPLACE FUNCTION public.admin_get_firm_join_code()\n RETURNS TABLE(firm_name text, join_code text)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare selected_firm uuid;\nbegin\n select fm.firm_id into selected_firm from public.firm_members fm\n where fm.user_id=(select auth.uid()) and fm.role='admin' and fm.active=true;\n if selected_firm is null then raise exception 'Admin access required'; end if;\n return query select f.name,f.join_code from public.firm_accounts f where f.id=selected_firm and f.status='active';\nend;\n$function$\n",
       "identity_args": "",
-      "security_definer": true
+      "security_definer": true,
+      "identity_types": ""
     },
     {
       "acl": [
@@ -417,7 +422,8 @@
       "schema": "public",
       "definition": "CREATE OR REPLACE FUNCTION public.admin_list_firm_accounts()\n RETURNS TABLE(user_id uuid, email text, full_name text, email_confirmed_at timestamp with time zone, role text, active boolean, created_at timestamp with time zone)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare selected_firm uuid;\nbegin\n select fm.firm_id into selected_firm from public.firm_members fm where fm.user_id=(select auth.uid()) and fm.role='admin' and fm.active=true;\n if selected_firm is null then raise exception 'Admin access required'; end if;\n return query select u.id,u.email::text,coalesce(u.raw_user_meta_data->>'full_name',''),u.email_confirmed_at,fm.role,fm.active,u.created_at\n from public.firm_members fm join auth.users u on u.id=fm.user_id where fm.firm_id=selected_firm order by u.created_at desc;\nend;\n$function$\n",
       "identity_args": "",
-      "security_definer": true
+      "security_definer": true,
+      "identity_types": ""
     },
     {
       "acl": [
@@ -442,7 +448,8 @@
       "schema": "public",
       "definition": "CREATE OR REPLACE FUNCTION public.admin_set_firm_member(p_email text, p_role text, p_active boolean)\n RETURNS text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare selected_firm uuid; target_id uuid; target_confirmed_at timestamptz; existing_role text; existing_active boolean; active_admins integer;\nbegin\n select fm.firm_id into selected_firm from public.firm_members fm where fm.user_id=(select auth.uid()) and fm.role='admin' and fm.active=true;\n if selected_firm is null then raise exception 'Admin access required'; end if;\n if p_email is null or btrim(p_email)='' then raise exception 'Enter a valid email address'; end if;\n if p_role is null or p_role not in ('admin','lawyer','clerk') then raise exception 'Choose a valid member role'; end if;\n select u.id,u.email_confirmed_at into target_id,target_confirmed_at from auth.users u where lower(u.email)=lower(btrim(p_email)) limit 1;\n if target_id is null then raise exception 'No registered account found for that email.'; end if;\n if not exists(select 1 from public.firm_members fm where fm.user_id=target_id and fm.firm_id=selected_firm) then raise exception 'This account has not registered using this firm access code.'; end if;\n if coalesce(p_active,false) and target_confirmed_at is null then raise exception 'This person must verify their email address before approval.'; end if;\n select fm.role,fm.active into existing_role,existing_active from public.firm_members fm where fm.user_id=target_id and fm.firm_id=selected_firm;\n if target_id=(select auth.uid()) and (p_role<>'admin' or not coalesce(p_active,false)) then raise exception 'You cannot remove your own active administrator access.'; end if;\n if existing_role='admin' and coalesce(existing_active,false) and (p_role<>'admin' or not coalesce(p_active,false)) then\n  select count(*) into active_admins from public.firm_members fm where fm.firm_id=selected_firm and fm.role='admin' and fm.active=true;\n  if active_admins<=1 then raise exception 'At least one active administrator must remain.'; end if;\n end if;\n update public.firm_members set role=p_role,active=coalesce(p_active,false) where user_id=target_id and firm_id=selected_firm;\n return 'Member access updated.';\nend;\n$function$\n",
       "identity_args": "p_email text, p_role text, p_active boolean",
-      "security_definer": true
+      "security_definer": true,
+      "identity_types": "text, text, boolean"
     },
     {
       "acl": [
@@ -462,7 +469,8 @@
       "schema": "public",
       "definition": "CREATE OR REPLACE FUNCTION public.claim_due_calendar_reminders(p_limit integer DEFAULT 100)\n RETURNS SETOF calendar_reminders\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nbegin\n  return query\n  with due as (\n    select r.id\n    from public.calendar_reminders r\n    where r.sent_at is null\n      and r.scheduled_at <= now()\n      and r.attempts < 5\n      and (\n        r.status in ('pending','failed')\n        or (r.status = 'sending' and r.claimed_at < now() - interval '10 minutes')\n      )\n    order by r.scheduled_at\n    for update skip locked\n    limit greatest(1, least(coalesce(p_limit,100), 250))\n  )\n  update public.calendar_reminders r\n  set status = 'sending',\n      attempts = r.attempts + 1,\n      claimed_at = now(),\n      last_error = null\n  from due\n  where r.id = due.id\n  returning r.*;\nend;\n$function$\n",
       "identity_args": "p_limit integer",
-      "security_definer": true
+      "security_definer": true,
+      "identity_types": "integer"
     },
     {
       "acl": [
@@ -482,7 +490,8 @@
       "schema": "public",
       "definition": "CREATE OR REPLACE FUNCTION public.handle_firm_signup()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare selected_firm uuid;\nbegin\n select f.id into selected_firm from public.firm_accounts f where f.join_code=(new.raw_user_meta_data->>'firm_code') and f.status='active';\n if selected_firm is not null then\n  insert into public.firm_members(user_id,firm_id,role,active) values(new.id,selected_firm,'clerk',false) on conflict(user_id) do nothing;\n end if;\n return new;\nend;\n$function$\n",
       "identity_args": "",
-      "security_definer": true
+      "security_definer": true,
+      "identity_types": ""
     },
     {
       "acl": [
@@ -507,7 +516,8 @@
       "schema": "public",
       "definition": "CREATE OR REPLACE FUNCTION public.owner_create_firm(p_name text)\n RETURNS TABLE(id uuid, name text, slug text, join_code text, status text, created_at timestamp with time zone)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare clean_name text; new_slug text; new_id uuid;\nbegin\n  if not private.is_platform_owner() then raise exception 'Platform owner access required'; end if;\n  clean_name := btrim(coalesce(p_name,''));\n  if char_length(clean_name)<2 or char_length(clean_name)>120 then raise exception 'Firm name must be between 2 and 120 characters'; end if;\n  new_slug := trim(both '-' from regexp_replace(lower(clean_name),'[^a-z0-9]+','-','g')) || '-' || substr(replace(gen_random_uuid()::text,'-',''),1,6);\n  insert into public.firm_accounts(name,slug,status)\n  values(clean_name,new_slug,'active')\n  returning firm_accounts.id into new_id;\n  return query select f.id,f.name,f.slug,f.join_code,f.status,f.created_at from public.firm_accounts f where f.id=new_id;\nend;\n$function$\n",
       "identity_args": "p_name text",
-      "security_definer": true
+      "security_definer": true,
+      "identity_types": "text"
     },
     {
       "acl": [
@@ -532,7 +542,8 @@
       "schema": "public",
       "definition": "CREATE OR REPLACE FUNCTION public.owner_list_firms()\n RETURNS TABLE(id uuid, name text, slug text, join_code text, status text, created_at timestamp with time zone, member_count bigint, case_count bigint, document_count bigint)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nbegin\n  if not private.is_platform_owner() then raise exception 'Platform owner access required'; end if;\n  return query\n  select f.id,f.name,f.slug,f.join_code,f.status,f.created_at,\n    (select count(*) from public.firm_members m where m.firm_id=f.id),\n    (select count(*) from public.matter_cases c where c.firm_id=f.id),\n    (select count(*) from public.case_documents d where d.firm_id=f.id)\n  from public.firm_accounts f\n  order by f.created_at desc;\nend;\n$function$\n",
       "identity_args": "",
-      "security_definer": true
+      "security_definer": true,
+      "identity_types": ""
     },
     {
       "acl": [
@@ -557,7 +568,8 @@
       "schema": "public",
       "definition": "CREATE OR REPLACE FUNCTION public.owner_rotate_firm_code(p_firm_id uuid)\n RETURNS text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare new_code text;\nbegin\n  if not private.is_platform_owner() then raise exception 'Platform owner access required'; end if;\n  new_code := encode(extensions.gen_random_bytes(12),'hex');\n  update public.firm_accounts set join_code=new_code where id=p_firm_id;\n  if not found then raise exception 'Firm not found'; end if;\n  return new_code;\nend;\n$function$\n",
       "identity_args": "p_firm_id uuid",
-      "security_definer": true
+      "security_definer": true,
+      "identity_types": "uuid"
     },
     {
       "acl": [
@@ -582,7 +594,8 @@
       "schema": "public",
       "definition": "CREATE OR REPLACE FUNCTION public.owner_set_firm_status(p_firm_id uuid, p_status text)\n RETURNS text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nbegin\n  if not private.is_platform_owner() then raise exception 'Platform owner access required'; end if;\n  if p_status not in ('active','suspended') then raise exception 'Invalid firm status'; end if;\n  update public.firm_accounts set status=p_status where id=p_firm_id;\n  if not found then raise exception 'Firm not found'; end if;\n  return 'Firm status updated.';\nend;\n$function$\n",
       "identity_args": "p_firm_id uuid, p_status text",
-      "security_definer": true
+      "security_definer": true,
+      "identity_types": "uuid, text"
     },
     {
       "acl": [
@@ -602,7 +615,8 @@
       "schema": "public",
       "definition": "CREATE OR REPLACE FUNCTION public.queue_calendar_reminders()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  v_email text;\nbegin\n  select u.email into v_email\n  from auth.users u\n  where u.id = new.created_by;\n\n  if v_email is null or length(trim(v_email)) = 0 then\n    raise exception 'The event creator must have a registered email address';\n  end if;\n\n  insert into public.calendar_reminders\n    (event_id, recipient_user_id, recipient_email, reminder_type, scheduled_at, status)\n  values\n    (new.id, new.created_by, v_email, 'day_before',\n     (((new.event_date - 1)::timestamp + time '08:00') at time zone 'Africa/Maseru'),\n     'pending')\n  on conflict (event_id, reminder_type) do update\n    set recipient_user_id = excluded.recipient_user_id,\n        recipient_email = excluded.recipient_email,\n        scheduled_at = excluded.scheduled_at,\n        sent_at = null,\n        status = 'pending',\n        attempts = 0,\n        claimed_at = null,\n        last_error = null;\n\n  insert into public.calendar_reminders\n    (event_id, recipient_user_id, recipient_email, reminder_type, scheduled_at, status)\n  values\n    (new.id, new.created_by, v_email, 'event_day',\n     ((new.event_date::timestamp + time '08:00') at time zone 'Africa/Maseru'),\n     'pending')\n  on conflict (event_id, reminder_type) do update\n    set recipient_user_id = excluded.recipient_user_id,\n        recipient_email = excluded.recipient_email,\n        scheduled_at = excluded.scheduled_at,\n        sent_at = null,\n        status = 'pending',\n        attempts = 0,\n        claimed_at = null,\n        last_error = null;\n\n  return new;\nend;\n$function$\n",
       "identity_args": "",
-      "security_definer": true
+      "security_definer": true,
+      "identity_types": ""
     },
     {
       "acl": [
@@ -622,7 +636,8 @@
       "schema": "public",
       "definition": "CREATE OR REPLACE FUNCTION public.rls_auto_enable()\n RETURNS event_trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE\n  cmd record;\n  tbl name;\nBEGIN\n  FOR cmd IN\n    SELECT *\n    FROM pg_event_trigger_ddl_commands()\n    WHERE command_tag IN ('CREATE TABLE', 'CREATE TABLE AS', 'SELECT INTO')\n      AND object_type IN ('table','partitioned table')\n  LOOP\n     IF cmd.schema_name IS NOT NULL AND cmd.schema_name IN ('public') AND cmd.schema_name NOT IN ('pg_catalog','information_schema') AND cmd.schema_name NOT LIKE 'pg_toast%' AND cmd.schema_name NOT LIKE 'pg_temp%' THEN\n      BEGIN\n        SELECT c.relname INTO tbl FROM pg_catalog.pg_class c WHERE c.oid = cmd.objid;\n        EXECUTE format('alter table if exists %I.%I enable row level security', cmd.schema_name, tbl);\n        RAISE LOG 'rls_auto_enable: enabled RLS on %', cmd.object_identity;\n      EXCEPTION\n        WHEN OTHERS THEN\n          RAISE LOG 'rls_auto_enable: failed to enable RLS on %', cmd.object_identity;\n      END;\n     ELSE\n        RAISE LOG 'rls_auto_enable: skip % (either system schema or not in enforced list: %.)', cmd.object_identity, cmd.schema_name;\n     END IF;\n  END LOOP;\nEND;\n$function$\n",
       "identity_args": "",
-      "security_definer": true
+      "security_definer": true,
+      "identity_types": ""
     },
     {
       "acl": [
@@ -642,7 +657,8 @@
       "schema": "public",
       "definition": "CREATE OR REPLACE FUNCTION public.verify_tekgo_reminder_cron(p_timestamp text, p_signature text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'extensions'\nAS $function$\ndeclare\n  v_secret text;\n  v_expected text;\n  v_epoch bigint;\nbegin\n  if p_timestamp is null or p_signature is null\n     or p_timestamp !~ '^[0-9]{10,}$'\n     or p_signature !~ '^[0-9a-f]{64}$' then\n    return false;\n  end if;\n\n  v_epoch := p_timestamp::bigint;\n  if abs(extract(epoch from clock_timestamp())::bigint - v_epoch) > 300 then\n    return false;\n  end if;\n\n  select decrypted_secret into v_secret\n  from vault.decrypted_secrets\n  where name = 'tekgo_reminder_cron_hmac';\n\n  if v_secret is null then\n    return false;\n  end if;\n\n  v_expected := encode(\n    extensions.hmac(\n      convert_to(p_timestamp || '.{}', 'UTF8'),\n      convert_to(v_secret, 'UTF8'),\n      'sha256'\n    ),\n    'hex'\n  );\n\n  return v_expected = lower(p_signature);\nexception when others then\n  return false;\nend;\n$function$\n",
       "identity_args": "p_timestamp text, p_signature text",
-      "security_definer": true
+      "security_definer": true,
+      "identity_types": "text, text"
     }
   ],
   "extensions": [

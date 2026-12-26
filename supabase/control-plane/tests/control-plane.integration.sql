@@ -180,5 +180,17 @@ begin
   if not has_table_privilege('service_role','control.platform_firms','select') then
     raise exception 'Service role lacks control-plane table access';
   end if;
+  if has_table_privilege('authenticated','control.release_validation_runs','select') then
+    raise exception 'Authenticated users can directly read validation reports';
+  end if;
+  if not has_table_privilege('service_role','control.release_validation_runs','insert') then
+    raise exception 'Service role cannot record release validation';
+  end if;
+  if has_function_privilege('anon','public.record_release_validation(text,text,text,text,text)','execute') then
+    raise exception 'Anonymous users can record release validation';
+  end if;
+  if not has_function_privilege('service_role','public.record_release_validation(text,text,text,text,text)','execute') then
+    raise exception 'Service role cannot record release validation';
+  end if;
 end
 $$;

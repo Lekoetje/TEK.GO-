@@ -23,6 +23,11 @@ begin
     raise exception 'First administrator membership was not activated';
   end if;
   if (select status from public.firm_accounts where id=v_firm) <> 'active' then raise exception 'Firm did not activate with first administrator'; end if;
+  if not exists(
+    select 1 from public.get_first_admin_bootstrap_status('f3333333-3333-4333-8333-333333333333') s
+    where s.bootstrap_complete is true and s.admin_user_id=v_user
+      and s.admin_email='first-admin@tenant.test' and s.email_confirmed_at is not null and s.firm_id=v_firm
+  ) then raise exception 'Central provisioning service cannot verify first-admin bootstrap'; end if;
   select public.bootstrap_first_firm_admin(v_token) into v_result;
   if not v_result then raise exception 'Same-user idempotent replay failed'; end if;
   if (select count(*) from private.firm_first_admin_audit where firm_id=v_firm)<>1 then

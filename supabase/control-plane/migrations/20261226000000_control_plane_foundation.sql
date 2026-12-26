@@ -283,7 +283,7 @@ begin
       select 1 from control.tenant_projects tp
       join control.tenant_licenses l on l.firm_id=tp.firm_id and l.status in ('trial','active') and (l.starts_at is null or l.starts_at<=now()) and (l.ends_at is null or l.ends_at>now()) and (l.starts_at is null or l.starts_at<=now()) and (l.ends_at is null or l.ends_at>now()) and (l.starts_at is null or l.starts_at<=now()) and (l.ends_at is null or l.ends_at>now()) and (l.starts_at is null or l.starts_at<=now()) and (l.ends_at is null or l.ends_at>now())
       join control.tenant_origins o on o.firm_id=tp.firm_id and o.status='verified' and o.verified_at is not null
-      join control.tenant_admin_invitations i on i.firm_id=tp.firm_id and i.bootstrap_completed_at is not null
+      join control.tenant_admin_invitations i on i.firm_id=tp.firm_id and i.bootstrap_completed_at is not null and i.consumed_at is not null and i.admin_user_id is not null and i.admin_email_confirmed_at is not null
       where tp.firm_id=p_firm_id and tp.project_status in ('ready','suspended')
     ) then raise exception 'Firm is not eligible for activation'; end if;
   end if;
@@ -380,6 +380,19 @@ begin
     raise exception 'Invalid provisioning state transition';
   end if;
   if jsonb_typeof(coalesce(p_metadata,'{}'::jsonb)) <> 'object' then raise exception 'Metadata must be an object'; end if;
+  if p_new_state in ('RETRYABLE_FAILED','MANUAL_REVIEW') then
+    null;
+  elsif not (
+    (p_expected_state='CLAIMED' and p_new_state='PROJECT_CREATING') or
+    (p_expected_state='PROJECT_CREATING' and p_new_state='PROJECT_READY') or
+    (p_expected_state='PROJECT_READY' and p_new_state='TEMPLATE_INSTALLING') or
+    (p_expected_state='TEMPLATE_INSTALLING' and p_new_state='CONFIGURING') or
+    (p_expected_state='CONFIGURING' and p_new_state='VERIFYING') or
+    (p_expected_state='VERIFYING' and p_new_state='AWAITING_ADMIN')
+  ) then
+    raise exception 'Invalid provisioning state transition';
+  end if;
+
   if exists (select 1 from jsonb_object_keys(coalesce(p_metadata,'{}'::jsonb)) as k where lower(k) ~ '(secret|password|token|credential|api_key|service_role)') then raise exception 'Sensitive values are not permitted in provisioning metadata'; end if;
   if p_safe_error_code is not null and p_safe_error_code !~ '^[A-Z0-9_]{1,64}$' then raise exception 'Invalid safe error code'; end if;
   if p_step is null or p_step !~ '^[A-Z0-9_]{1,64}$' then raise exception 'Invalid provisioning step'; end if;
@@ -466,11 +479,11 @@ declare v_inv control.tenant_admin_invitations%rowtype; v_job_id uuid;
 begin
   select * into v_inv from control.tenant_admin_invitations where id=p_invitation_id for update;
   if not found then raise exception 'Invitation not found'; end if;
-  if v_inv.consumed_at is not null then return v_inv.admin_user_id=p_admin_user_id and v_inv.bootstrap_completed_at is not null; end if;
+  if v_inv.consumed_at is not null then return coalesce(v_inv.admin_user_id=p_admin_user_id and v_inv.bootstrap_completed_at is not null,false); end if;
   if v_inv.revoked_at is not null or v_inv.expires_at<=now() or v_inv.token_hash<>p_token_hash then raise exception 'Invitation is invalid or expired'; end if;
   if p_admin_user_id is null or p_email_confirmed_at is null then raise exception 'Verified tenant administrator is required'; end if;
   if lower(btrim(coalesce(p_confirmed_email,''))) <> v_inv.email then raise exception 'Verified Auth email does not match the invitation'; end if;
-  if p_email_confirmed_at > now() then raise exception 'Invalid email verification timestamp'; end if;
+  if p_email_confirmed_at > now() or p_email_confirmed_at < v_inv.created_at then raise exception 'Invalid email verification timestamp'; end if;
   if not exists (
     select 1 from control.tenant_projects tp
     join control.tenant_origins o on o.firm_id=tp.firm_id and o.status='verified' and o.verified_at is not null

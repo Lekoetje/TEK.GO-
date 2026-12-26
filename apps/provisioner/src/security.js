@@ -29,6 +29,17 @@ export function isSupabaseProjectRef(value) {
   return typeof value === "string" && /^[a-z]{20}$/.test(value);
 }
 
+export function selectCronGatewayToken(keys, publishableKey) {
+  const legacyAnon = Array.isArray(keys)
+    ? keys.find((key) => key?.name === "anon" || key?.type === "anon" || key?.type === "legacy_anon")
+    : null;
+  const legacyToken = legacyAnon?.api_key || legacyAnon?.key || null;
+  const token = legacyToken || publishableKey || null;
+  if (!token) throw new Error("No tenant cron gateway token is available");
+  const verifyJwt = /^[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$/.test(token);
+  return { token, verifyJwt, source: legacyToken ? "legacy_anon" : "publishable" };
+}
+
 export function projectName(slug, jobId) {
   const safeSlug = String(slug || "").toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "").slice(0, 42);
   const suffix = String(jobId || "").replace(/-/g, "").slice(0, 8).toLowerCase();

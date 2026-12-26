@@ -316,16 +316,12 @@ async function ensureInvitation(env, job, project, existingInvitation = null) {
   invite.firm_name = job.firm_name;
   invite.invite_url = `${job.canonical_origin}/tenant.html?admin_invite=${encodeURIComponent(invite.token)}`;
   await env.TENANT_SECRET_STORE.put(pendingKey, await encryptJson(invite, env.TENANT_SECRET_ENCRYPTION_KEY));
-  await tenantRequest(project.projectUrl, project.serviceKey, "/rest/v1/firm_admin_invitations?on_conflict=central_invitation_id", {
-    method: "POST",
-    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-    body: JSON.stringify({
-      central_invitation_id: centralId,
-      firm_id: tenantFirmId,
-      email: job.admin_email,
-      token_hash: invite.token_hash,
-      expires_at: invite.expires_at,
-    }),
+  await tenantRpc(project.projectUrl, project.serviceKey, "install_firm_admin_invitation", {
+    p_central_invitation_id: centralId,
+    p_firm_id: tenantFirmId,
+    p_email: job.admin_email,
+    p_token_hash: invite.token_hash,
+    p_expires_at: invite.expires_at,
   });
   if (!invite.email_sent) {
     await resendEmail(env, invite);

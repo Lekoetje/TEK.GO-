@@ -28,6 +28,7 @@ jobs:
           deno test supabase/functions/dropbox-backup/oauth-state.test.ts
           deno test supabase/functions/dropbox-backup/backup-path.test.ts
           deno test supabase/functions/dropbox-backup/runtime-config.test.ts
+          deno test apps/tenant/tenant-route.test.ts
 
   reconstructed-schema-syntax:
     runs-on: ubuntu-latest

@@ -44,6 +44,45 @@ revoke all on table private.firm_first_admin_audit from public,anon,authenticate
 create index if not exists firm_first_admin_audit_firm_time_idx
   on private.firm_first_admin_audit(firm_id,created_at desc);
 
+
+create or replace function public.install_firm_admin_invitation(
+  p_central_invitation_id uuid,p_firm_id uuid,p_email text,p_token_hash text,p_expires_at timestamptz
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  if (select auth.role()) is distinct from 'service_role' then raise exception 'Service role required'; end if;
+  if p_central_invitation_id is null or p_firm_id is null then raise exception 'Invitation identifiers required'; end if;
+  if p_email is null or lower(btrim(p_email))<>p_email then raise exception 'Invitation email must be normalized'; end if;
+  if p_token_hash is null or p_token_hash !~ '^[0-9a-f]{64}$' then raise exception 'Invalid invitation token hash'; end if;
+  if p_expires_at is null or p_expires_at<=now() or p_expires_at>now()+interval '7 days' then raise exception 'Invalid invitation expiry'; end if;
+  if not exists(select 1 from public.firm_accounts f where f.id=p_firm_id and f.status='provisioning') then
+    raise exception 'Tenant firm is not in provisioning state';
+  end if;
+  update public.firm_admin_invitations
+  set revoked_at=clock_timestamp()
+  where firm_id=p_firm_id and central_invitation_id<>p_central_invitation_id
+    and consumed_at is null and revoked_at is null;
+  insert into public.firm_admin_invitations(central_invitation_id,firm_id,email,token_hash,expires_at)
+  values(p_central_invitation_id,p_firm_id,p_email,p_token_hash,p_expires_at)
+  on conflict(central_invitation_id) do update
+    set email=excluded.email,token_hash=excluded.token_hash,expires_at=excluded.expires_at,revoked_at=null
+    where public.firm_admin_invitations.consumed_at is null;
+  if not exists(select 1 from public.firm_admin_invitations i
+    where i.central_invitation_id=p_central_invitation_id and i.firm_id=p_firm_id
+      and i.token_hash=p_token_hash and i.consumed_at is null and i.revoked_at is null) then
+    raise exception 'Tenant invitation could not be installed';
+  end if;
+  return true;
+end;
+$function$;
+
+revoke all on function public.install_firm_admin_invitation(uuid,uuid,text,text,timestamptz) from public,anon,authenticated,service_role;
+grant execute on function public.install_firm_admin_invitation(uuid,uuid,text,text,timestamptz) to service_role;
+
 create or replace function public.bootstrap_first_firm_admin(p_invitation_token text)
 returns boolean
 language plpgsql

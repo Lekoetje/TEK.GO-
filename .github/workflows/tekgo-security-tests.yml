@@ -22,7 +22,8 @@ jobs:
         uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - name: Run Dropbox OAuth and origin unit tests
+      - name: Type-check and run Dropbox security unit tests
         run: |
-          deno test --no-check supabase/functions/dropbox-backup/origin-config.test.ts
-          deno test --no-check supabase/functions/dropbox-backup/oauth-state.test.ts
+          deno test supabase/functions/dropbox-backup/origin-config.test.ts
+          deno test supabase/functions/dropbox-backup/oauth-state.test.ts
+          deno test supabase/functions/dropbox-backup/backup-path.test.ts

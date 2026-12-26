@@ -22,6 +22,7 @@ export async function bootstrapTenant() {
   const row = Array.isArray(data) ? data[0] : data;
   const tenant = validateTenantRoute(row, window.location.origin);
   if (!tenant) throw new Error("The firm configuration is invalid or does not match this address.");
+  if (tenant.bootstrapRequired && !invitationToken) throw new Error("A valid first-administrator invitation is required to initialize this firm.");
   window.TEKGO_TENANT_CONFIG = tenant;
   window.TEKGO_ADMIN_INVITATION_TOKEN = tenant.bootstrapRequired ? invitationToken : null;
   if (!tenant.bootstrapRequired) window.sessionStorage.removeItem("tekgo-admin-invite");

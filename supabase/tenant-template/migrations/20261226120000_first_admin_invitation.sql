@@ -57,7 +57,33 @@ begin
   if (select auth.role()) is distinct from 'service_role' then raise exception 'Service role required'; end if;
   if p_central_invitation_id is null or p_firm_id is null then raise exception 'Invitation identifiers required'; end if;
   if p_email is null or lower(btrim(p_email))<>p_email then raise exception 'Invitation email must be normalized'; end if;
-  if p_token_hash is null or p_token_hash !~ '^[0-9a-f]{64}  update public.firm_admin_invitations
+  if p_token_hash is null or length(p_token_hash)<>64 or p_token_hash ~ '[^0-9a-f]' then raise exception 'Invalid invitation token hash'; end if;
+
+  -- A retry after successful bootstrap must be idempotent, even if the original invite has since expired.
+  if exists (
+    select 1
+    from public.firm_admin_invitations i
+    join public.firm_accounts f on f.id=i.firm_id and f.status='active'
+    join public.firm_members m on m.user_id=i.consumed_by and m.firm_id=i.firm_id
+    join auth.users u on u.id=i.consumed_by and lower(u.email::text)=i.email and u.email_confirmed_at is not null
+    where i.central_invitation_id=p_central_invitation_id
+      and i.firm_id=p_firm_id
+      and i.email=p_email
+      and i.token_hash=p_token_hash
+      and i.consumed_at is not null
+      and i.revoked_at is null
+      and m.role='admin'
+      and m.active is true
+  ) then
+    return true;
+  end if;
+
+  if p_expires_at is null or p_expires_at<=now() or p_expires_at>now()+interval '7 days' then raise exception 'Invalid invitation expiry'; end if;
+  if not exists(select 1 from public.firm_accounts f where f.id=p_firm_id and f.status='provisioning') then
+    raise exception 'Tenant firm is not in provisioning state';
+  end if;
+
+  update public.firm_admin_invitations
   set revoked_at=clock_timestamp()
   where firm_id=p_firm_id and central_invitation_id<>p_central_invitation_id
     and consumed_at is null and revoked_at is null;

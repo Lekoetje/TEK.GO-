@@ -249,19 +249,37 @@ async function configureRuntime(env, job, project, release) {
   // Dropbox deployment remains blocked until the central callback-broker contract is approved.
 }
 
-async function verifyTenant(env, project) {
+async function verifyTenant(env, job, project) {
   const firmRows = await tenantRequest(project.projectUrl, project.serviceKey, "/rest/v1/firm_accounts?select=id,status,slug&limit=2");
-  if (!Array.isArray(firmRows) || firmRows.length !== 1 || firmRows[0].status !== "provisioning") {
+  if (!Array.isArray(firmRows) || firmRows.length !== 1 || firmRows[0].status !== "provisioning" || firmRows[0].slug !== job.firm_slug) {
     throw new ProvisioningError("TENANT_FIRM_BOOTSTRAP_CHECK_FAILED", false);
   }
   const bucketResponse = await fetch(`${project.projectUrl}/storage/v1/bucket/case-files`, {
     headers: { apikey: project.serviceKey, Authorization: `Bearer ${project.serviceKey}` },
   });
   if (!bucketResponse.ok) throw new ProvisioningError("TENANT_PRIVATE_STORAGE_BUCKET_MISSING", false);
+  const bucket = await bucketResponse.json();
+  if (bucket.public !== false || Number(bucket.file_size_limit) !== 52428800) {
+    throw new ProvisioningError("TENANT_STORAGE_POLICY_MISMATCH", false);
+  }
   const exposedCodeResponse = await fetch(`${project.projectUrl}/rest/v1/firm_accounts?select=join_code`, {
     headers: { apikey: project.publishableKey },
   });
   if (exposedCodeResponse.ok) throw new ProvisioningError("TENANT_JOIN_CODE_COLUMN_EXPOSED", false);
+
+  const auth = await managementApi.getAuthConfig(env, project.ref);
+  if (auth.site_url !== job.canonical_origin || auth.disable_signup !== false ||
+      auth.mailer_autoconfirm !== false || auth.external_email_enabled !== true ||
+      Number(auth.password_min_length) < 12 || !String(auth.uri_allow_list || "").includes(`${job.canonical_origin}/tenant.html`)) {
+    throw new ProvisioningError("TENANT_AUTH_CONFIGURATION_MISMATCH", false);
+  }
+  const functions = await managementApi.listFunctions(env, project.ref);
+  const functionList = Array.isArray(functions) ? functions : functions?.functions || [];
+  const calendar = functionList.find((item) => item.slug === "send-calendar-reminders" || item.name === "send-calendar-reminders");
+  if (!calendar) throw new ProvisioningError("CALENDAR_REMINDER_FUNCTION_MISSING", false);
+  if (typeof calendar.verify_jwt === "boolean" && calendar.verify_jwt !== project.verifyJwt) {
+    throw new ProvisioningError("CALENDAR_FUNCTION_AUTH_MODE_MISMATCH", false);
+  }
 }
 
 async function tenantInitializeFirm(project, job) {
@@ -388,7 +406,7 @@ async function processJob(env, job, workerId) {
     await configureRuntime(env, job, project, release);
     await recordStep(env, job, workerId, "CONFIGURING", "VERIFYING", "VERIFY", project.ref);
     state = "VERIFYING";
-    await verifyTenant(env, project);
+    await verifyTenant(env, job, project);
     await recordStep(env, job, workerId, "VERIFYING", "AWAITING_ADMIN", "AWAITING_ADMIN", project.ref);
     state = "AWAITING_ADMIN";
   } catch (error) {

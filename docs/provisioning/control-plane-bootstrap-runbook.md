@@ -9,7 +9,7 @@ Status: prepared for the future dedicated control-plane Supabase project. The cu
 3. Create a dedicated Supabase project for the control plane. Do not reuse `uqmvyivngvmmdafwiyuy`.
 4. Apply the Auth/MFA policy in supabase/control-plane/config/auth-config-spec.json; require email verification, TOTP and AAL2 for owner RPCs. The database independently rejects aal1 calls.
 5. Create and verify the designated platform-owner Auth user, then run docs/provisioning/bootstrap-first-platform-owner.sql after replacing its UUID placeholder with the exact verified Auth user ID. Do not bootstrap by email lookup or expose a browser-callable owner-grant RPC.
-6. Apply the control-plane migrations in timestamp order only after the clean project is healthy: 20261226000000_control_plane_foundation.sql, then 20261227000000_tenant_license_pricing_zar.sql.
+6. Apply the control-plane migrations in timestamp order only after the clean project is healthy: 20261226000000_control_plane_foundation.sql, 20261227000000_tenant_license_pricing_zar.sql, then 20261228000000_service_release_validation_context.sql.
 7. Deploy the control-plane frontend with apps/control-plane/runtime-config.js populated using only the project URL and publishable key. Browser-test login and TOTP AAL2 before creating firms.
 8. Seed a template release as testing; it must not be approved until all ten required validation suites pass for that exact version/checksum.
 9. Keep the control-plane database URL and publishable key as public runtime configuration only. Keep its service-role/secret key and the Supabase Management API token in Cloudflare Worker secrets.
@@ -41,7 +41,7 @@ Required server-only values (names are proposed deployment bindings; do not comm
 
 The worker must never return or log any of these values. The owner browser app uses only the public control-plane URL and publishable key. A tenant's service-role/secret API key and database password must be encrypted before storage; the control-plane SQL tables hold only a secret-bundle reference. The browser receives only a tenant project URL and publishable key.
 
-The manual GitHub release workflow builds the immutable ZIP. It uploads to the private R2 bucket only when repository secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and TEMPLATE_BUCKET are configured; otherwise it leaves a downloadable CI artifact and does not publish. Use an R2-scoped write token, not an account-wide token.
+The manual GitHub release workflow builds the immutable ZIP. It uploads to the private R2 bucket only when repository secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and TEMPLATE_BUCKET are configured; otherwise it leaves a downloadable CI artifact and does not publish. Use an R2-scoped write token, not an account-wide token. The security CI can record the five local suites (Deno, tenant-app syntax, schema SQL, tenant bootstrap and OAuth state) only when repository secrets CONTROL_PLANE_SUPABASE_URL and CONTROL_PLANE_SUPABASE_SECRET_KEY are configured and the exact version/checksum is registered as testing. It verifies both manifest and bundle SHA-256 values. Real clean-project, Auth, Storage, Edge Function runtime and backup/restore suites remain separate and must not be marked passed by local CI.
 
 ## Provisioning execution order
 

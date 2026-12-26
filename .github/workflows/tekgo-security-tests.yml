@@ -26,7 +26,6 @@ jobs:
         run: |
           node --check apps/tenant/tenant-app.mjs
           node --check apps/control-plane/app.js
-          node --check apps/tenant/tenant-app.mjs
           node --check apps/tenant/tenant-bootstrap.js
           node --check apps/tenant/tenant-route.js
           node --check scripts/record-template-validation.mjs
@@ -42,6 +41,7 @@ jobs:
           deno test supabase/functions/dropbox-backup/runtime-config.test.ts
           deno test apps/tenant/tenant-route.test.ts
           deno test apps/provisioner/src/security.test.js
+          deno check --no-lock supabase/functions/dropbox-backup/index.ts
           deno check --no-lock supabase/functions/send-calendar-reminders/index.ts
       - name: Resolve and load Cloudflare provisioner modules
         working-directory: apps/provisioner
@@ -113,10 +113,6 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d tekgo_test -v ON_ERROR_STOP=1 -f supabase/control-plane/migrations/20261227000000_tenant_license_pricing_zar.sql
-      - name: Apply service-only release validation context RPC
-        env:
-          PGPASSWORD: postgres
-        run: psql -h localhost -U postgres -d tekgo_test -v ON_ERROR_STOP=1 -f supabase/control-plane/migrations/20261228000000_service_release_validation_context.sql
       - name: Apply service-only release validation context RPC
         env:
           PGPASSWORD: postgres

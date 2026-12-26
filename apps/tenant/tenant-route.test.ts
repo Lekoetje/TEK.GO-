@@ -8,7 +8,7 @@ const valid = {
   template_version: "1.0.0",
 };
 
-function assert(condition, message) {
+function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
 }
 

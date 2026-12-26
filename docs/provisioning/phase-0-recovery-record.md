@@ -74,3 +74,75 @@ A new independent firm template is not considered reproducible until all are ver
 ## Safety
 
 Repository documentation and recovered Dropbox source only. No live Supabase changes, SQL execution, project creation, secret retrieval, deployment, merge or branch switch.
+
+## Phase 0D Task 1 — calendar reminder v9 source recovery
+
+**Status:** Exact deployed entrypoint recovered and restored to repository; verifier/configuration dependencies remain partially unresolved.
+
+### Source provenance and parity
+
+- Function: `send-calendar-reminders`.
+- Deployed version: `9`, status reported ACTIVE.
+- Deployed source retrieval: read-only Supabase Edge Function inspection.
+- Deployed entrypoint SHA-256 reported by Supabase: `33a920a66a4a34b0413499d68dbebf503f044751f871597f28f869b86c4ab9be`.
+- Exact recovered entrypoint copied to `supabase/functions/send-calendar-reminders/index.ts` without functional edits.
+- Repository blob SHA after restoration: `2f6d38262877814a3bbcb92ef39e881bc3e3dd96`.
+- Deployment metadata: `verify_jwt=true`, `import_map=false`, entrypoint `index.ts`.
+
+The prior repository implementation omitted:
+1. Reading `x-tekgo-cron-timestamp` and `x-tekgo-cron-signature`.
+2. Timestamp and 64-hex signature format validation.
+3. The `verify_tekgo_reminder_cron` RPC call and boolean-true requirement before claiming reminders.
+4. The verifier failure response path (503).
+5. Generic outer 500 handling; the prior repository source returned raw exception text to the caller.
+
+Deployed v9 calls `verify_tekgo_reminder_cron` first, passing `p_timestamp` and `p_signature`. It calls `claim_due_calendar_reminders` only when the verifier RPC succeeds and returns JSON boolean `true`. It logs internal worker errors server-side and returns a generic `Reminder processing failed.` response.
+
+### Verifier and runtime dependencies
+
+Observed from deployed source/metadata:
+
+- RPC: `verify_tekgo_reminder_cron(p_timestamp, p_signature)`.
+- RPC: `claim_due_calendar_reminders(p_limit)`, called with limit 100.
+- Required headers: `x-tekgo-cron-timestamp`, `x-tekgo-cron-signature`.
+- Timestamp syntax: at least 10 decimal digits.
+- Signature syntax: 64 hexadecimal characters.
+- Required Edge Function environment-variable names: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, `TEKGO_FROM_EMAIL`.
+- Gateway setting: `verify_jwt=true`; therefore callers must also satisfy Edge gateway JWT verification.
+- `import_map=false`.
+
+**Not recovered / not independently verifiable through the available read-only function endpoint:**
+
+- SQL/function body and grants for `verify_tekgo_reminder_cron`.
+- HMAC canonical message, digest algorithm, timestamp tolerance, replay prevention, and constant-time comparison behavior.
+- Verifier secret location/name, secure provisioning, and rotation requirements.
+- Cron scheduler definition, caller code, signature generation, and gateway JWT credential source.
+- SQL/function body, grants, and table dependencies for `claim_due_calendar_reminders`.
+
+These are explicitly unresolved. No algorithm, secret name, cron configuration, or database implementation has been invented. No SQL was executed to retrieve them.
+
+### Regression checklist
+
+Added: `docs/security/send-calendar-reminders-v9-regression-checklist.md`.
+
+It covers:
+- Valid signature.
+- Invalid signature.
+- Missing signature and timestamp.
+- Expired timestamp (verifier rejection).
+- Verifier unavailable.
+- Malformed verifier response.
+- Valid verification with no due reminders.
+- Missing runtime configuration.
+- Invalid/missing gateway JWT.
+- Non-POST request.
+- Explicit assertion that failed verification never calls `claim_due_calendar_reminders`.
+
+**Test evidence:** Static source comparison and repository readback only. The checklist has NOT been executed; no Deno/runtime or integration tests are claimed.
+
+### Current release gate
+
+The repository source now preserves the exact deployed v9 entrypoint and HMAC gate. Do not deploy a changed implementation or declare the cron authentication chain reproducible until the verifier body, secret/configuration, timestamp/replay semantics, cron caller/signature generation, gateway JWT credential, and claim RPC dependencies are recovered and reviewed. Run the checklist only in an isolated test environment.
+
+No live Supabase changes, SQL execution, project creation, deployment, merge, or branch switch occurred.
+

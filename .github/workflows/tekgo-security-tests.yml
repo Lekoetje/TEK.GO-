@@ -26,6 +26,9 @@ jobs:
         run: |
           node --check apps/tenant/tenant-app.mjs
           node --check apps/control-plane/app.js
+          node --check apps/tenant/tenant-app.mjs
+          node --check apps/tenant/tenant-bootstrap.js
+          node --check apps/tenant/tenant-route.js
           node --check apps/provisioner/src/index.js
           node --check apps/provisioner/src/control-plane.js
           node --check apps/provisioner/src/management-api.js

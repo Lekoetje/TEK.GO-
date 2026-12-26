@@ -27,3 +27,4 @@ jobs:
           deno test supabase/functions/dropbox-backup/origin-config.test.ts
           deno test supabase/functions/dropbox-backup/oauth-state.test.ts
           deno test supabase/functions/dropbox-backup/backup-path.test.ts
+          deno test supabase/functions/dropbox-backup/runtime-config.test.ts

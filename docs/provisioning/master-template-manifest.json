@@ -330,7 +330,9 @@
     "docs/provisioning/phase-status-2026-12-26.md",
     "supabase/control-plane/migrations/20261228000000_service_release_validation_context.sql",
     "scripts/record-template-validation.mjs",
-    "docs/provisioning/control-plane-bootstrap-runbook.md"
+    "docs/provisioning/control-plane-bootstrap-runbook.md",
+    "docs/provisioning/tenant-upgrade-contract-v1.md",
+    "docs/provisioning/tenant-backup-restore-contract-v1.md"
   ],
   "provisioning_ready": false,
   "blocking_items": [
@@ -350,7 +352,8 @@
     "Real tenant backup and restore drills have not been performed.",
     "Two real independent firms have not been provisioned and tested against cross-tenant data access.",
     "ZAR license pricing fields and owner controls exist, but actual plan prices and payment-gateway integration have not been configured.",
-    "GitHub Actions control-plane validation-reporting secrets are not configured and release 0.5.0 is not registered as testing; five local suite results therefore remain in CI rather than the control-plane registry."
+    "GitHub Actions control-plane validation-reporting secrets are not configured and release 0.5.0 is not registered as testing; five local suite results therefore remain in CI rather than the control-plane registry.",
+    "Tenant upgrade orchestration and a real backup/restore engine are not implemented; upgrades remain blocked by contract until restore-tested backups exist."
   ],
   "recovery_update": "0.5.0",
   "provisioning_readiness": {
@@ -370,7 +373,8 @@
       "Backup and restore drills pass for database, Storage and tenant secrets",
       "Calendar reminder HMAC, cron delivery, email delivery and timestamp consistency pass in a real tenant",
       "No live production/shared-project modifications are required for clean tenant onboarding",
-      "Configure the least-privilege GitHub control-plane reporting secrets, register the exact immutable release as testing, and verify checksum-bound CI results appear in the owner dashboard."
+      "Configure the least-privilege GitHub control-plane reporting secrets, register the exact immutable release as testing, and verify checksum-bound CI results appear in the owner dashboard.",
+      "Implement and test encrypted per-tenant database/Storage backup, restore verifier and snapshot registry before enabling tenant upgrades or destructive migrations."
     ]
   },
   "control_plane": {

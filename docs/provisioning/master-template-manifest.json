@@ -5,7 +5,7 @@
   "classification": "recovery_manifest",
   "source_project_ref": "uqmvyivngvmmdafwiyuy",
   "source_branch": "feat/owner-dashboard-navigation",
-  "source_branch_head_at_recovery": "140bb06ff5f0e2d224b72e48391b7528afd793c6",
+  "source_branch_head_at_recovery": "24c29b966a01a42ee7eda4b5f1a431a02aa7e4cd",
   "migration_history": {
     "applied_record_count": 21,
     "original_sql_sources_recovered": 0,
@@ -327,7 +327,10 @@
     "apps/control-plane/index.html",
     "docs/provisioning/safe-demo-migration-runbook.md",
     "docs/provisioning/phase-1-architecture-decision-record.md",
-    "docs/provisioning/phase-status-2026-12-26.md"
+    "docs/provisioning/phase-status-2026-12-26.md",
+    "supabase/control-plane/migrations/20261228000000_service_release_validation_context.sql",
+    "scripts/record-template-validation.mjs",
+    "docs/provisioning/control-plane-bootstrap-runbook.md"
   ],
   "provisioning_ready": false,
   "blocking_items": [
@@ -346,7 +349,8 @@
     "The cron gateway JWT credential source and Vault provisioning/rotation have not been verified in a real tenant.",
     "Real tenant backup and restore drills have not been performed.",
     "Two real independent firms have not been provisioned and tested against cross-tenant data access.",
-    "ZAR license pricing fields and owner controls exist, but actual plan prices and payment-gateway integration have not been configured."
+    "ZAR license pricing fields and owner controls exist, but actual plan prices and payment-gateway integration have not been configured.",
+    "GitHub Actions control-plane validation-reporting secrets are not configured and release 0.5.0 is not registered as testing; five local suite results therefore remain in CI rather than the control-plane registry."
   ],
   "recovery_update": "0.5.0",
   "provisioning_readiness": {
@@ -365,7 +369,8 @@
       "Dropbox callback broker/token handoff implemented and tested before enabling Dropbox",
       "Backup and restore drills pass for database, Storage and tenant secrets",
       "Calendar reminder HMAC, cron delivery, email delivery and timestamp consistency pass in a real tenant",
-      "No live production/shared-project modifications are required for clean tenant onboarding"
+      "No live production/shared-project modifications are required for clean tenant onboarding",
+      "Configure the least-privilege GitHub control-plane reporting secrets, register the exact immutable release as testing, and verify checksum-bound CI results appear in the owner dashboard."
     ]
   },
   "control_plane": {
@@ -378,7 +383,8 @@
     "first_owner_bootstrap": "docs/provisioning/bootstrap-first-platform-owner.sql; manual one-time SQL operation required after verified Auth user creation",
     "migrations": [
       "supabase/control-plane/migrations/20261226000000_control_plane_foundation.sql",
-      "supabase/control-plane/migrations/20261227000000_tenant_license_pricing_zar.sql"
+      "supabase/control-plane/migrations/20261227000000_tenant_license_pricing_zar.sql",
+      "supabase/control-plane/migrations/20261228000000_service_release_validation_context.sql"
     ],
     "license_pricing": {
       "currency": "ZAR",
@@ -390,6 +396,21 @@
         "one_time"
       ],
       "payment_gateway": "NOT_IMPLEMENTED"
+    },
+    "validation_reporting": {
+      "rpc": "public.service_get_template_release_validation_context(text)",
+      "reporter": "scripts/record-template-validation.mjs",
+      "automated_suites": [
+        "deno_unit",
+        "tenant_app_syntax",
+        "schema_sql",
+        "tenant_bootstrap",
+        "oauth_state"
+      ],
+      "checksum_binding": "both registered manifest SHA-256 and bundle SHA-256 must match the CI artifact",
+      "workflow": "tekgo-security-tests.yml record-control-plane-validation job",
+      "secrets_configured": false,
+      "real_control_plane_reporting": "NOT_RUN; job safely skips until repository secrets and a testing release are configured"
     }
   },
   "provisioner": {
@@ -430,6 +451,7 @@
     "dropbox_backup_enabled": false,
     "real_clean_supabase_install": "NOT_RUN",
     "real_tenant_isolation": "NOT_RUN",
-    "backup_restore_acceptance": "NOT_RUN"
+    "backup_restore_acceptance": "NOT_RUN",
+    "deterministic_release_bundle": "SOURCE_DATE_EPOCH and sorted archive paths are used; release manifest and ZIP checksums are stable for a given commit."
   }
 }

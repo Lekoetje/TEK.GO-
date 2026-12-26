@@ -10,21 +10,39 @@
     "applied_record_count": 21,
     "original_sql_sources_recovered": 0,
     "status": "records_confirmed_sources_missing",
-    "policy": "Do not invent historical migration SQL. Any future reconstructed baseline must be separately named, versioned, and labelled reconstructed."
+    "policy": "Do not invent historical migration SQL. Any future reconstructed baseline must be separately named, versioned, and labelled reconstructed.",
+    "repository_history_search": "No commits found for supabase/migrations; main and feature branch trees contain no original migration directory.",
+    "reconstructed_baseline": "NOT_CREATED — insufficient authoritative DDL in repository; do not invent historical files."
   },
   "database": {
     "public_table_count": 12,
     "all_public_tables_rls_enabled": true,
-    "firm_members_primary_key": ["user_id"],
+    "firm_members_primary_key": [
+      "user_id"
+    ],
     "existing_firm_count": 2,
-    "existing_firms": ["TEK Legal Chambers", "Tender Market"],
+    "existing_firms": [
+      "TEK Legal Chambers",
+      "Tender Market"
+    ],
     "status": "inventory_recorded_schema_source_not_reproducible_yet"
   },
   "storage": {
     "bucket": "case-files",
     "visibility": "private",
     "max_file_size": "50MB",
-    "allowed_file_types": ["DOC", "DOCX", "PDF", "XLS", "XLSX", "PPT", "PPTX", "JPEG", "PNG", "TIFF"],
+    "allowed_file_types": [
+      "DOC",
+      "DOCX",
+      "PDF",
+      "XLS",
+      "XLSX",
+      "PPT",
+      "PPTX",
+      "JPEG",
+      "PNG",
+      "TIFF"
+    ],
     "policy_count": 3,
     "status": "configuration_and_policy_inventory_recovered"
   },
@@ -39,17 +57,38 @@
       "name": "dropbox-backup",
       "deployed_version": 13,
       "repository_source": "supabase/functions/dropbox-backup/index.ts",
-      "status": "source_recovered_from_live_deployment_unreviewed"
+      "status": "source_recovered_from_live_deployment_unreviewed",
+      "recovery_provenance": {
+        "source": "Live deployed Supabase Edge Function",
+        "deployed_version": 13,
+        "recovered_entrypoint": "supabase/functions/dropbox-backup/index.ts",
+        "deployed_source_sha256": "554e62b5a2e5761b761a643032975d76251bbb2a647accbd3953d0d0",
+        "review_status": "unreviewed",
+        "original_git_history": "not found"
+      }
     }
   ],
   "scheduled_jobs": [
     "daily_calendar_event_archival",
     "calendar_reminder_processing_every_5_minutes"
   ],
-  "extensions": ["pg_cron", "pg_net", "pg_stat_statements", "pgcrypto", "plpgsql", "supabase_vault", "uuid-ossp"],
+  "extensions": [
+    "pg_cron",
+    "pg_net",
+    "pg_stat_statements",
+    "pgcrypto",
+    "plpgsql",
+    "supabase_vault",
+    "uuid-ossp"
+  ],
   "auth": {
     "status": "NOT_RECOVERED",
-    "blockers": ["SMTP settings", "email verification settings", "site URL", "redirect allowlist"]
+    "blockers": [
+      "SMTP settings",
+      "email verification settings",
+      "site URL",
+      "redirect allowlist"
+    ]
   },
   "secrets": {
     "values_included": false,
@@ -78,10 +117,28 @@
   ],
   "provisioning_ready": false,
   "blocking_items": [
-    "Recover or authoritatively reconstruct and validate the 21-migration schema source; do not label reconstructed SQL historical",
-    "Recover Auth configuration",
-    "Complete deployed secret-name and runtime configuration inventory without exposing values",
-    "Review recovered Dropbox function before release",
-    "Verify full grants, RLS, triggers, cron definitions, and Storage settings in a reproducible template"
-  ]
+    "Original migration SQL absent from repository history and branches inspected",
+    "No authoritative full schema export has yet been assembled into source control",
+    "Auth SMTP, email verification, site URL and redirect allowlist remain unverified",
+    "Complete deployed secret-name and non-secret function configuration inventory remains outstanding",
+    "Recovered Dropbox source is a deployment snapshot and requires code review",
+    "Exact cron definitions and function runtime settings need source-controlled export",
+    "Clean independent tenant provisioning has not been tested"
+  ],
+  "recovery_update": "0.2.0",
+  "provisioning_readiness": {
+    "clean_project_reproduction": "NOT_VERIFIED",
+    "readiness_gates": [
+      "Complete authoritative schema export and object inventory",
+      "Versioned migration baseline plus forward migrations",
+      "RLS/grants/function/trigger/index/constraint parity checks",
+      "Storage bucket and policies reproducible",
+      "Auth/SMTP/redirect configuration reproducible",
+      "Edge Function source and per-function configuration reviewed",
+      "Cron schedules and extension setup reproducible",
+      "Secrets provisioned through secure environment, never committed",
+      "Seed only required tenant bootstrap data; no existing firm data copied",
+      "End-to-end clean-tenant test and security regression suite pass"
+    ]
+  }
 }

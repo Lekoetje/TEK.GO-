@@ -1,60 +1,76 @@
 # TEK.Go master-template recovery record
 
-**Record version:** 0.1.0  
+**Record version:** 0.2.0  
 **Template:** TEKGO-TENANT-TEMPLATE  
 **Status:** INCOMPLETE — not approved for provisioning  
 **Source project:** `uqmvyivngvmmdafwiyuy`  
 **Branch:** `feat/owner-dashboard-navigation`  
-**Branch head inspected:** `4bc319e8f6c2aa8891e9cec7f53d2a54dbb73980`
+**Previous recovery commit:** `551499c71024afa8440c2494e470f077f2cdde77`
 
-## Confirmed inventory
+## Migration-source recovery result
 
-- 21 applied migration records; original SQL files were not found in the repository or recovered from the available migration-history interface.
-- 12 public tables; all have RLS enabled.
-- 20 public RLS policies and 3 Storage policies recorded in the Phase 0 inspection report.
-- `firm_members.user_id` is the primary key.
-- Two existing firms: TEK Legal Chambers and Tender Market. Their data must remain untouched.
-- Private `case-files` bucket; 50 MB limit; document/image allowlist and three firm-scoped policies.
-- Edge Functions: `send-calendar-reminders` v9 and `dropbox-backup` v13.
-- Scheduled tasks: daily calendar archival and reminder processing every five minutes.
-- Extensions: `pg_cron`, `pg_net`, `pg_stat_statements`, `pgcrypto`, `plpgsql`, `supabase_vault`, `uuid-ossp`.
+The 21 applied migration names and order are documented in the Phase 0 inventory. Further repository inspection found:
 
-## Recovered source
+- No `supabase/migrations` directory on the feature branch.
+- No `supabase/migrations` directory on `main`.
+- No Git commit history for the `supabase/migrations` path.
 
-The deployed `dropbox-backup` v13 entrypoint was retrieved read-only and added at:
+**Recovered original migration SQL files: 0 of 21.**
 
-`supabase/functions/dropbox-backup/index.ts`
+No historical SQL has been recreated or falsely labelled as original. A reconstructed baseline has **not** been authored because a verified complete schema export is not yet available as a source artifact. The next safe step is to obtain authoritative DDL/object definitions and generate a new baseline with a distinct timestamp/version and an explicit `RECONSTRUCTED — NOT HISTORICAL` header.
 
-The file is a recovered deployment snapshot, not a claim that it is the original source-control version. Review it against current runtime configuration before reuse. It references environment-variable names only; no secret values are included.
+## Dropbox Edge Function
 
-The existing `send-calendar-reminders` source remains in the repository. Its deployed v9 version should be diffed and validated before template release.
+- Live deployed function: `dropbox-backup`, version 13.
+- Recovered source: `supabase/functions/dropbox-backup/index.ts`.
+- Recovery source: read-only deployed-function retrieval.
+- SHA-256 reported by deployment inspection: `554e62b5a2e5761b761a643032975d76251bbb2a647accbd3953d0d0`.
+- GitHub source status before recovery: absent.
+- Current status: committed as a recovered deployment snapshot; code review and clean-environment test outstanding.
 
-## Migration source status
+Environment-variable names referenced in the recovered source (names only; no values):
+`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY`, `DROPBOX_APP_KEY`, `DROPBOX_APP_SECRET`, `DROPBOX_REDIRECT_URI`, `BACKUP_ENCRYPTION_KEY`.
 
-The 21 migration names and order are known, but their original SQL source files were not recoverable from the repository or the read-only migration listing. **No historical migration files have been fabricated.**
+## Template components currently documented
 
-A future schema snapshot or reconstructed baseline must:
-1. use a clearly new filename/version;
-2. state that it is reconstructed, not historical;
-3. be generated from an authoritative schema export or verified object definitions;
-4. be reviewed against the live schema before it is used for a clean tenant.
+- 21 applied migration records and their order.
+- 12 public tables; all RLS enabled.
+- 20 public RLS policies and 3 Storage policies (inventory result).
+- `firm_members.user_id` primary key.
+- Two existing firms: TEK Legal Chambers and Tender Market; both must remain untouched.
+- Private `case-files` bucket, 50 MB limit, allowlisted document/image types and three firm-scoped policies.
+- `send-calendar-reminders` deployed v9; source exists in repository and requires deployed-source parity review.
+- `dropbox-backup` deployed v13; recovered source snapshot added.
+- Daily calendar archival and five-minute reminder processing schedules.
+- Seven extensions: `pg_cron`, `pg_net`, `pg_stat_statements`, `pgcrypto`, `plpgsql`, `supabase_vault`, `uuid-ossp`.
+- A20 and first-admin artifacts are repository review artifacts, not confirmed live migrations.
 
-## Known branch artifacts
+## Clean-tenant reproducibility gates
 
-- A20 join-code SQL and regression checklist are present as review artifacts.
-- First-firm-administrator migration and checklist are present as review artifacts.
-- Neither migration artifact is represented as applied to the live project.
-- A20 grants and first-admin permission decisions require Lead Architect review before inclusion in a tenant template.
+A new independent firm template is not considered reproducible until all are verified:
+
+1. Complete authoritative database schema, migration baseline and forward migration chain.
+2. Parity for tables, relationships, constraints, indexes, functions, triggers, grants and RLS.
+3. Storage bucket configuration and object policies.
+4. Auth provider, SMTP, email verification, site URL and redirect allowlist.
+5. Edge Function source, versions, runtime settings and environment-variable requirements.
+6. Cron definitions, extension versions and required database settings.
+7. Secure per-tenant secret injection without committing values.
+8. Tenant bootstrap and first-admin onboarding with no copied existing firm data.
+9. Automated clean-project deployment test and security regression checks.
+
+**Current result: NOT VERIFIED.** The repository currently contains useful documentation and function source, but not enough authoritative database/configuration source to reproduce a clean firm environment.
 
 ## Outstanding blockers
 
-1. Original migration SQL / authoritative complete schema source.
-2. Full Auth configuration: SMTP, email verification, site URL and redirect allowlist.
-3. Complete environment-variable and secret-name inventory for every deployed function/job; values must remain outside GitHub.
-4. Review and test recovered Dropbox function source.
-5. Verify exact cron definitions, function settings, grants, RLS, triggers, Storage settings and extension configuration in a reproducible source package.
-6. Confirm whether any platform-level settings or external integrations are required beyond the items inventoried.
+1. Original 21 migration SQL files not present in inspected repository history/branches.
+2. Full authoritative schema export and object definitions not yet committed.
+3. Auth SMTP, email verification, site URL and redirect configuration not recovered.
+4. Full deployed secret-name and non-secret function configuration inventory incomplete.
+5. Recovered Dropbox source requires security/code review.
+6. Exact cron definitions and function runtime configuration need source-controlled export.
+7. No clean independent tenant provisioning test has been run.
 
-## Recovery safety
+## Safety
 
-This commit changes repository documentation and adds the recovered function source only. It does not execute SQL, alter Supabase, change existing firm data, create projects, deploy functions, merge branches or switch branches.
+Repository documentation and recovered Dropbox source only. No live Supabase changes, SQL execution, project creation, secret retrieval, deployment, merge or branch switch.

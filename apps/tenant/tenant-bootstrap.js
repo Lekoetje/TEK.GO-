@@ -10,8 +10,11 @@ export async function bootstrapTenant() {
   const control = createClient(config.url, config.publishableKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
+  const invitationToken = new URLSearchParams(window.location.search).get("admin_invite");
+  window.TEKGO_ADMIN_INVITATION_TOKEN = invitationToken;
   const { data, error } = await control.rpc("tenant_route_lookup", {
     p_canonical_origin: window.location.origin,
+    p_invitation_token: invitationToken,
   });
   if (error) throw new Error("This firm address is not registered or is not active.");
   const row = Array.isArray(data) ? data[0] : data;

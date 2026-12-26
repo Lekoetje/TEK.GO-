@@ -1,0 +1,42 @@
+import {
+  decryptJson, dnsTxtMatches, encryptJson, isSupabaseProjectRef,
+  normalizeCanonicalOrigin, projectName, randomHex, sha256Hex,
+} from "./security.js";
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+Deno.test("canonical origin validation is strict", () => {
+  assert(normalizeCanonicalOrigin("https://firm.example") === "https://firm.example", "valid origin rejected");
+  for (const value of ["http://firm.example", "https://firm.example/", "https://firm.example/path", "https://firm.example?x=1", "https://user:pass@firm.example", "not a URL"]) {
+    assert(normalizeCanonicalOrigin(value) === null, `invalid origin accepted: ${value}`);
+  }
+});
+
+Deno.test("DNS TXT challenge requires an exact value", () => {
+  assert(dnsTxtMatches([{ data: '"abc123"' }], "abc123"), "quoted DNS TXT value not normalized");
+  assert(!dnsTxtMatches([{ data: '"abc123-extra"' }], "abc123"), "partial DNS token accepted");
+  assert(!dnsTxtMatches([], "abc123"), "empty DNS answer accepted");
+});
+
+Deno.test("project references and deterministic names are validated", () => {
+  assert(isSupabaseProjectRef("abcdefghijklmnopqrst"), "valid project ref rejected");
+  assert(!isSupabaseProjectRef("abc-def"), "invalid project ref accepted");
+  assert(projectName("firm-name", "12345678-1234-1234-1234-123456789012") === "tekgo-firm-name-12345678", "project name not deterministic");
+});
+
+Deno.test("SHA-256 and encrypted secret bundles round-trip", async () => {
+  assert(await sha256Hex("abc") === "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "SHA-256 mismatch");
+  const key = btoa(String.fromCharCode(...new Uint8Array(32).fill(7)));
+  const value = { service_key: "not-a-real-key", firm_id: "test" };
+  const encrypted = await encryptJson(value, key);
+  assert(!encrypted.includes("not-a-real-key"), "plaintext secret leaked into ciphertext");
+  const restored = await decryptJson(encrypted, key);
+  assert(restored.service_key === value.service_key && restored.firm_id === value.firm_id, "secret bundle did not round-trip");
+});
+
+Deno.test("random invitation token has the required hex length", () => {
+  const token = randomHex(32);
+  assert(/^[0-9a-f]{64}$/.test(token), "invalid invitation token");
+});

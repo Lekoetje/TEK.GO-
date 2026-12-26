@@ -41,8 +41,8 @@ if (release.release_state !== "testing") {
   process.stdout.write(`Release ${version} is in state ${release.release_state}; CI validation results were not recorded.\n`);
   process.exit(0);
 }
-if (release.manifest_sha256 !== manifestSha) {
-  throw new Error("Registered release manifest checksum does not match the CI-built bundle; refusing to record results.");
+if (release.manifest_sha256 !== manifestSha || release.bundle_sha256 !== bundleSha) {
+  throw new Error("Registered release manifest or bundle checksum does not match the CI-built bundle; refusing to record results.");
 }
 
 const suites = ["deno_unit", "tenant_app_syntax", "schema_sql", "tenant_bootstrap", "oauth_state"];

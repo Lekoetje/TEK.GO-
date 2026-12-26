@@ -5,6 +5,8 @@
 
 begin;
 
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
 create schema if not exists control;
 revoke all on schema control from public, anon, authenticated;
 grant usage on schema control to service_role;
@@ -344,7 +346,7 @@ begin
 end;
 $function$;
 
-create or replace function public.tenant_route_lookup(p_canonical_origin text)
+create or replace function public.tenant_route_lookup(p_canonical_origin text,p_invitation_token text default null)
 returns table (
   project_url text,
   publishable_key text,
@@ -362,8 +364,20 @@ as $function$
   join control.tenant_projects tp on tp.firm_id=f.id and tp.project_status='ready'
   join control.tenant_origins o on o.firm_id=f.id and o.status='verified'
   join control.tenant_licenses l on l.firm_id=f.id and l.status in ('trial','active')
-  where o.canonical_origin=p_canonical_origin and f.status='active'
+  where o.canonical_origin=p_canonical_origin
     and (l.starts_at is null or l.starts_at<=now()) and (l.ends_at is null or l.ends_at>now())
+    and (
+      f.status='active'
+      or (f.status='provisioning' and p_invitation_token is not null
+        and length(p_invitation_token) between 32 and 256
+        and exists (
+          select 1 from control.tenant_admin_invitations i
+          where i.firm_id=f.id
+            and i.token_hash=encode(extensions.digest(convert_to(p_invitation_token,'UTF8'),'sha256'),'hex')
+            and i.expires_at>clock_timestamp() and i.consumed_at is null and i.revoked_at is null
+        )
+      )
+    )
   order by o.verified_at desc
   limit 1;
 $function$;
@@ -620,7 +634,7 @@ revoke all on function public.owner_set_provisioning_cost_quote(uuid,numeric,tex
 revoke all on function public.owner_approve_provisioning_cost(uuid,numeric,text,text) from public,anon,authenticated,service_role;
 revoke all on function public.create_tenant_admin_invitation(uuid,text,text,timestamptz) from public,anon,authenticated,service_role;
 revoke all on function public.confirm_tenant_admin_bootstrap(uuid,text,uuid,text,timestamptz) from public,anon,authenticated,service_role;
-revoke all on function public.tenant_route_lookup(text) from public,anon,authenticated,service_role;
+revoke all on function public.tenant_route_lookup(text,text) from public,anon,authenticated,service_role;
 revoke all on function public.claim_provisioning_job(text,integer) from public,anon,authenticated,service_role;
 revoke all on function public.record_provisioning_step(uuid,text,uuid,text,text,text,text,text,jsonb) from public,anon,authenticated,service_role;
 
@@ -633,7 +647,7 @@ grant execute on function public.owner_set_provisioning_cost_quote(uuid,numeric,
 grant execute on function public.owner_approve_provisioning_cost(uuid,numeric,text,text) to authenticated;
 grant execute on function public.create_tenant_admin_invitation(uuid,text,text,timestamptz) to service_role;
 grant execute on function public.confirm_tenant_admin_bootstrap(uuid,text,uuid,text,timestamptz) to service_role;
-grant execute on function public.tenant_route_lookup(text) to anon,authenticated;
+grant execute on function public.tenant_route_lookup(text,text) to anon,authenticated;
 grant execute on function public.claim_provisioning_job(text,integer) to service_role;
 grant execute on function public.record_provisioning_step(uuid,text,uuid,text,text,text,text,text,jsonb) to service_role;
 

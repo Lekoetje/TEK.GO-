@@ -228,15 +228,15 @@ async function configureAuth(env, projectRef, origin, release) {
   await managementApi.patchAuthConfig(env, projectRef, payload);
 }
 
-async function deployCalendarFunction(env, projectRef, release) {
+export async function deployCalendarFunction(env, projectRef, release, verifyJwt, api = managementApi) {
   const prefix = "functions/send-calendar-reminders/";
   const files = Object.entries(release.files)
     .filter(([path]) => path.startsWith(prefix) && !/\.test\.(ts|js)$/.test(path))
-    .map(([path, content]) => ({ path: path.slice(prefix.length), content }));
+    .map(([path, content]) => ({ path: path.slice(prefix.length), content: new TextDecoder().decode(content) }));
   if (!files.some((file) => file.path === "index.ts")) throw new ProvisioningError("CALENDAR_FUNCTION_ENTRYPOINT_MISSING", false);
-  await managementApi.deployFunction(env, projectRef, "send-calendar-reminders", files, {
+  await api.deployFunction(env, projectRef, "send-calendar-reminders", files, {
     entrypoint_path: "index.ts",
-    verify_jwt: project.verifyJwt,
+    verify_jwt: verifyJwt,
   });
 }
 
@@ -249,7 +249,7 @@ async function configureRuntime(env, job, project, release) {
   await managementApi.setSecrets(env, project.ref, secrets);
   await tenantRpc(project.projectUrl, project.serviceKey, "set_tekgo_reminder_cron_config", { p_project_url: project.projectUrl, p_anon_jwt: project.anonJwt, p_hmac_secret: project.reminderHmac });
   await configureAuth(env, project.ref, job.canonical_origin, release);
-  await deployCalendarFunction(env, project.ref, release);
+  await deployCalendarFunction(env, project.ref, release, project.verifyJwt);
   // Dropbox deployment remains blocked until the central callback-broker contract is approved.
 }
 

@@ -174,13 +174,13 @@ begin
   end if;
   if not public.confirm_tenant_admin_bootstrap(
     v_invitation,v_invitation_hash,v_admin,'admin@firm.test',
-    v_invitation_created_at + interval '100 milliseconds',v_bootstrap_completed_at
+    v_invitation_created_at,v_bootstrap_completed_at
   ) then
     raise exception 'Delayed first administrator bootstrap was not confirmed';
   end if;
   if not public.confirm_tenant_admin_bootstrap(
     v_invitation,v_invitation_hash,v_admin,'admin@firm.test',
-    v_invitation_created_at + interval '100 milliseconds',v_bootstrap_completed_at
+    v_invitation_created_at,v_bootstrap_completed_at
   ) then
     raise exception 'Idempotent delayed bootstrap confirmation failed';
   end if;

@@ -48,3 +48,26 @@ test("tenant RPC and REST requests use the service key only in apikey", async (t
   assert.equal(rest.options.headers.apikey, secret);
   assert.equal(rest.options.headers.Authorization, undefined);
 });
+
+test("first-admin confirmation forwards the tenant completion timestamp", async (t) => {
+  const env = {
+    CONTROL_PLANE_SUPABASE_URL: "https://abcdefghijklmnopqrst.supabase.co",
+    CONTROL_PLANE_SUPABASE_SECRET_KEY: "sb_secret_control_plane_test",
+  };
+  const completedAt = "2026-12-26T07:00:00.500Z";
+  const captured = await captureFetch(t, () =>
+    controlPlane.confirmAdmin(
+      env,
+      "11111111-1111-4111-8111-111111111111",
+      "a".repeat(64),
+      "22222222-2222-4222-8222-222222222222",
+      "admin@firm.test",
+      "2026-12-26T07:00:00.000Z",
+      completedAt,
+    )
+  );
+  const body = JSON.parse(captured.options.body);
+  assert.equal(body.p_bootstrap_completed_at, completedAt);
+  assert.equal(captured.options.headers.apikey, env.CONTROL_PLANE_SUPABASE_SECRET_KEY);
+  assert.equal(captured.options.headers.Authorization, undefined);
+});

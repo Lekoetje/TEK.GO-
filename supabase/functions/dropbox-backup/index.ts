@@ -120,10 +120,12 @@ async function ensureFolder(access: string, path: string) {
 }
 async function uploadDropbox(access: string, path: string, bytes: Uint8Array, contentType = "application/octet-stream") {
   if (bytes.byteLength > 150 * 1024 * 1024) throw new Error("A document is larger than Dropbox's single-upload limit. This backup was stopped safely.");
+  const uploadBody = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(uploadBody).set(bytes);
   const r = await fetch("https://content.dropboxapi.com/2/files/upload", {
     method: "POST",
     headers: { Authorization: "Bearer " + access, "Content-Type": "application/octet-stream", "Dropbox-API-Arg": JSON.stringify({ path, mode: "add", autorename: true, mute: true, strict_conflict: false }) },
-    body: bytes,
+    body: uploadBody,
   });
   if (!r.ok) throw new Error("Dropbox could not save " + path + ": " + (await r.text()).slice(0, 500));
   return await r.json();

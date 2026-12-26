@@ -39,6 +39,6 @@ The live database contains two active firms (TEK Legal Chambers and Tender Marke
 
 ## Current gate
 
-<badge>NOT PROVISIONING READY</badge>
+**Status: NOT PROVISIONING READY**
 
 This inventory materially improves recovery, but a reproducible clean-project baseline, Auth setup contract, complete secret/config inventory, and successful isolated provisioning tests are still required.

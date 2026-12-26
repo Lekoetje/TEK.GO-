@@ -71,6 +71,7 @@
       const tr=make("tr");
       const name=make("td");name.append(make("strong",firm.name),make("div",firm.slug));tr.append(name);
       tr.append(make("td",firm.admin_email));
+      const origin=make("td");origin.append(make("div",firm.canonical_origin||"Origin not set"),make("div",firm.origin_status||"Pending verification"));tr.append(origin);
       const tenant=make("td");tenant.append(make("div",firm.firm_status),make("div",firm.project_status||"Project not created"));tr.append(tenant);
       const job=make("td");job.append(make("div",firm.provisioning_state||"No job"),make("div",(firm.current_step||"")+" · attempts "+(firm.attempt_count??0)));tr.append(job);
       const quote=make("td");
@@ -149,10 +150,12 @@
     const {data,error}=await client.rpc("owner_create_firm_request",{
       p_name:$("firmName").value.trim(),p_slug:$("firmSlug").value.trim().toLowerCase(),
       p_admin_email:$("adminEmail").value.trim().toLowerCase(),p_region:$("region").value,
-      p_template_version:version,p_idempotency_key:crypto.randomUUID()
+      p_template_version:version,p_canonical_origin:$("canonicalOrigin").value.trim().toLowerCase(),p_idempotency_key:crypto.randomUUID()
     });
     if(error){notice(error.message,true);return;}
-    notice("Provisioning request recorded. No project is created until its infrastructure quote is set and approved.");
+    const request=Array.isArray(data)?data[0]:data;
+    if(request?.verification_token&&request?.canonical_origin){const host=new URL(request.canonical_origin).host;alert("Add this DNS TXT record to verify the firm origin:\n\nName: _tekgo-verify."+host+"\nValue: "+request.verification_token+"\n\nDo not share the token outside the firm domain setup.");}
+    notice("Provisioning request recorded. Verify the origin, assign a trial/license, and set the infrastructure cost quote. No project is created until all gates pass.");
     $("createFirmForm").reset();await refreshDashboard();
   });
   $("refresh").addEventListener("click",()=>refreshDashboard().catch(e=>notice(e.message,true)));

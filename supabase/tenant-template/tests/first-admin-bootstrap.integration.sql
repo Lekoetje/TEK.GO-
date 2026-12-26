@@ -2,7 +2,6 @@
 do $$
 declare
   v_firm uuid;
-  v_expired_firm uuid;
   v_user uuid := 'f1111111-1111-4111-8111-111111111111';
   v_other uuid := 'f2222222-2222-4222-8222-222222222222';
   v_token text := 'first-admin-invitation-token-0123456789abcdef';
@@ -53,11 +52,8 @@ begin
     raise exception 'First-admin audit must be written exactly once';
   end if;
 
-  perform set_config('request.jwt.claim.role','service_role',false);
-  select public.initialize_tenant_firm('Expired Invitation Fixture','expired-invitation-fixture') into v_expired_firm;
-  perform set_config('request.jwt.claim.role','',false);
   insert into public.firm_admin_invitations(central_invitation_id,firm_id,email,token_hash,expires_at,created_at)
-  values('f4444444-4444-4444-8444-444444444444',v_expired_firm,'other@tenant.test',
+  values('f4444444-4444-4444-8444-444444444444',v_firm,'other@tenant.test',
     encode(extensions.digest(convert_to(v_expired_token,'UTF8'),'sha256'),'hex'),now()-interval '1 hour',now()-interval '2 hours');
   perform set_config('request.jwt.claim.sub',v_other::text,false);
   begin

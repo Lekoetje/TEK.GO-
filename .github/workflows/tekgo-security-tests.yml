@@ -43,6 +43,20 @@ jobs:
         run: |
           npm install --omit=dev --ignore-scripts
           node --input-type=module -e "import('./src/index.js').then(() => process.stdout.write('provisioner module loaded\\n'))"
+      - name: Build and verify immutable tenant release bundle
+        run: |
+          bash scripts/build-tenant-release.sh 0.5.0
+          unzip -t release-output/tenant-template-0.5.0.zip
+          test -s release-output/bundle/release.json
+          test -s release-output/checksums.txt
+      - name: Upload tenant release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tekgo-tenant-template-0.5.0
+          path: |
+            release-output/tenant-template-0.5.0.zip
+            release-output/checksums.txt
+          if-no-files-found: error
 
   reconstructed-schema-syntax:
     runs-on: ubuntu-latest

@@ -6,7 +6,7 @@ begin;
 
 -- Remove existing table-level and column-level client access. Keep server-side
 -- access through privileged database functions; RLS policies remain unchanged.
-revoke all privileges on table public.firm_accounts from anon, authenticated;
+revoke select on table public.firm_accounts from anon, authenticated;
 revoke select (id, name, slug, join_code, status, created_at)
   on table public.firm_accounts from anon, authenticated;
 grant select (id, name, slug, status, created_at)

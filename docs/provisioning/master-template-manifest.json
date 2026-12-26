@@ -1,11 +1,11 @@
 {
-  "manifest_version": "0.4.4",
+  "manifest_version": "0.4.5",
   "template_id": "TEKGO-TENANT-TEMPLATE",
   "status": "INCOMPLETE_NOT_PROVISIONING_READY",
   "classification": "recovery_manifest",
   "source_project_ref": "uqmvyivngvmmdafwiyuy",
   "source_branch": "feat/owner-dashboard-navigation",
-  "source_branch_head_at_recovery": "5bca294d5ecb58e271a745f4d8e94794ba1a81b8",
+  "source_branch_head_at_recovery": "a2f0636e0849c3d42c21c135051b1292174e3a45",
   "migration_history": {
     "applied_record_count": 21,
     "original_sql_sources_recovered": 0,
@@ -137,7 +137,7 @@
       "name": "dropbox-backup",
       "deployed_version": 13,
       "repository_source": "supabase/functions/dropbox-backup/index.ts",
-      "status": "RECOVERED_V13_ADMIN_AUTHORIZATION_AND_ATOMIC_OAUTH_STATE_CONSUMPTION_PREPARED_STATIC_REVIEW_ONLY_RUNTIME_TESTS_NOT_RUN",
+      "status": "RECOVERED_V13_WITH_ADMIN_AUTH_ATOMIC_STATE_AND_TRANSITIONAL_ORIGIN_BINDING_ARTIFACTS_STATIC_REVIEW_ONLY_RUNTIME_TESTS_NOT_RUN",
       "recovery_provenance": {
         "source": "Live deployed Supabase Edge Function",
         "deployed_version": 13,
@@ -146,7 +146,7 @@
         "review_status": "static_review_complete_changes_proposed_not_implemented",
         "original_git_history": "not found"
       },
-      "security_review": "docs/security/phase-0c-dropbox-security-review.md",
+      "security_review": "docs/security/phase-0c-dropbox-security-review.md plus docs/security/phase-0d-task-4a-origin-hardening.md",
       "findings": [
         "HIGH finding: active non-admin members could execute backups; repository handler now requires a current active firm administrator before every authenticated Dropbox action, including backup and status/history.",
         "HIGH finding: OAuth callback previously trusted stored state without current authorization; callback now confirms the Auth user exists and is not banned, then revalidates the exact active admin membership and active firm before token exchange and again immediately before connection upsert.",
@@ -182,6 +182,31 @@
           "live_supabase_changed": false,
           "deployed": false
         }
+      },
+      "tenant_origin_hardening": {
+        "mode": "TRANSITIONAL_SINGLE_ORIGIN",
+        "configuration": [
+          "TEKGO_APP_ORIGIN",
+          "TEKGO_ORIGIN_ID"
+        ],
+        "behavior": [
+          "Canonical HTTPS origin configuration validated server-side",
+          "OPTIONS and browser POST require exact configured Origin",
+          "OAuth state stores stable origin_id",
+          "Callback checks consumed origin_id and retains Auth-user and active-admin revalidation"
+        ],
+        "migration": "supabase/migrations/20261226100000_bind_dropbox_oauth_state_to_origin.sql",
+        "tests": [
+          "supabase/functions/dropbox-backup/origin-config.test.ts",
+          "supabase/functions/dropbox-backup/oauth-state.test.ts"
+        ],
+        "static_review": "Reviewed; migration corrected to drop and recreate the RPC because PostgreSQL cannot CREATE OR REPLACE a function with a changed RETURNS TABLE row type.",
+        "deno_tests": "NOT_RUN",
+        "isolated_postgres_tests": "NOT_RUN",
+        "migration_executed": false,
+        "live_supabase_changed": false,
+        "deployed": false,
+        "future_multi_tenant_registry": "NOT_IMPLEMENTED; must be owned by the future central control plane."
       }
     }
   ],
@@ -238,7 +263,11 @@
     "supabase/migrations/20261225200000_atomic_dropbox_oauth_state_consumption.sql",
     "supabase/functions/dropbox-backup/oauth-state.ts",
     "supabase/functions/dropbox-backup/oauth-state.test.ts",
-    "docs/security/dropbox-oauth-atomic-state-regression-tests.md"
+    "docs/security/dropbox-oauth-atomic-state-regression-tests.md",
+    "docs/security/phase-0d-task-4a-origin-hardening.md",
+    "supabase/migrations/20261226100000_bind_dropbox_oauth_state_to_origin.sql",
+    "supabase/functions/dropbox-backup/origin-config.ts",
+    "supabase/functions/dropbox-backup/origin-config.test.ts"
   ],
   "provisioning_ready": false,
   "blocking_items": [
@@ -252,8 +281,6 @@
     "Dropbox v13 backup action lacks server-side admin authorization",
     "Dropbox OAuth callback does not revalidate active administrator membership",
     "Dropbox OAuth state consumption is non-atomic and needs a single-use concurrency-safe operation",
-    "Dropbox production origin is hardcoded; tenant-origin allowlisting and redirect binding are not implemented",
-    "Dropbox runtime configuration validation is incomplete",
     "send-calendar-reminders deployed v9 contains an HMAC cron guard missing from repository source; source parity must be restored without redeploying the weaker repository copy",
     "claim_due_calendar_reminders definition and privilege/dependency inventory remain unrecovered",
     "send-calendar-reminders v9 regression checklist has not yet been executed in an isolated test environment",
@@ -261,9 +288,12 @@
     "Vault secret tekgo_reminder_cron_hmac provisioning/rotation procedure and cron gateway JWT credential source remain unrecovered",
     "Live reminder cron has a double clock_timestamp() evaluation defect; correction requires a separately approved migration",
     "claim_due_calendar_reminders definition, grants and table dependencies remain unrecovered",
-    "send-calendar-reminders v9 regression checklist has not been executed in an isolated test environment"
+    "send-calendar-reminders v9 regression checklist has not been executed in an isolated test environment",
+    "Task 4A origin-configuration Deno tests and full Edge Function runtime tests have not been run",
+    "Task 4A PostgreSQL migration/integration tests have not been run; migration remains an artifact only",
+    "Future multi-tenant canonical-origin registry and callback routing remain unimplemented"
   ],
-  "recovery_update": "0.4.1",
+  "recovery_update": "0.4.5",
   "provisioning_readiness": {
     "clean_project_reproduction": "NOT_VERIFIED",
     "readiness_gates": [

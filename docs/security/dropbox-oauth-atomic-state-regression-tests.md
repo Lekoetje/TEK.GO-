@@ -14,7 +14,7 @@ File: `supabase/functions/dropbox-backup/oauth-state.test.ts`
 - Database HTTP failure and network failure fail closed with 503.
 - Unexpected multiple rows fail closed with 503.
 
-The simultaneous-callback unit test models the atomic database winner/loser contract; it does **not** prove live PostgreSQL concurrency behavior.
+The simultaneous-callback unit test models the atomic database winner/loser contract; it does **not** prove a real two-session PostgreSQL race. The SQL integration file is executed against an ephemeral PostgreSQL database in CI and validates consume/replay/expiry/origin/ACL behavior.
 
 ## Isolated PostgreSQL integration matrix — required before deployment
 
@@ -44,7 +44,8 @@ Run only in an isolated test project after applying the migration there:
 ## Execution evidence
 
 - Static source assertions: to be recorded in the Task 3 commit report.
-- Deno tests: **NOT RUN** in this environment.
-- Isolated PostgreSQL concurrency/ACL integration tests: **NOT RUN**.
+- Deno unit tests: **PASSED** in GitHub Actions.
+- Isolated PostgreSQL migration and integration checks: **PASSED** in GitHub Actions.
+- A true simultaneous two-session PostgreSQL race and live Supabase concurrency test remain outstanding.
 - Live Supabase SQL or project modifications: **NOT PERFORMED**.
 - Deployment: **NOT PERFORMED**.

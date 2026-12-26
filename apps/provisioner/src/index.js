@@ -245,9 +245,10 @@ async function configureRuntime(env, job, project, release) {
     { name: "SUPABASE_ANON_KEY", value: project.publishableKey },
   ];
   await managementApi.setSecrets(env, project.ref, secrets);
-  await tenantRpc(project.projectUrl, project.serviceKey, "set_tekgo_reminder_cron_config", { p_project_url: project.projectUrl, p_anon_jwt: project.anonJwt, p_hmac_secret: project.reminderHmac });
   await configureAuth(env, project.ref, job.canonical_origin, release);
   await deployCalendarFunction(env, project.ref, release, project.verifyJwt);
+  // Provision Vault secrets last so the already-scheduled cron cannot call an undeployed function.
+  await tenantRpc(project.projectUrl, project.serviceKey, "set_tekgo_reminder_cron_config", { p_project_url: project.projectUrl, p_anon_jwt: project.anonJwt, p_hmac_secret: project.reminderHmac });
   // Dropbox deployment remains blocked until the central callback-broker contract is approved.
 }
 

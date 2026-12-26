@@ -26,6 +26,10 @@ jobs:
         run: |
           node --check apps/tenant/tenant-app.mjs
           node --check apps/control-plane/app.js
+          node --check apps/provisioner/src/index.js
+          node --check apps/provisioner/src/control-plane.js
+          node --check apps/provisioner/src/management-api.js
+          node --check apps/provisioner/src/security.js
       - name: Type-check and run Dropbox security unit tests
         run: |
           deno test supabase/functions/dropbox-backup/origin-config.test.ts
@@ -33,6 +37,7 @@ jobs:
           deno test supabase/functions/dropbox-backup/backup-path.test.ts
           deno test supabase/functions/dropbox-backup/runtime-config.test.ts
           deno test apps/tenant/tenant-route.test.ts
+          deno test apps/provisioner/src/security.test.js
 
   reconstructed-schema-syntax:
     runs-on: ubuntu-latest
@@ -106,8 +111,8 @@ jobs:
           PGPASSWORD: postgres
         run: |
           psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -f supabase/tenant-template/migrations/20261226120000_first_admin_invitation.sql
-          psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261225200000_atomic_dropbox_oauth_state_consumption.sql
-          psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261226100000_bind_dropbox_oauth_state_to_origin.sql
+          psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -f supabase/tenant-template/migrations/20261226020000_atomic_dropbox_oauth_state_consumption.sql
+          psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -f supabase/tenant-template/migrations/20261226030000_bind_dropbox_oauth_state_to_origin.sql
       - name: Test clean tenant bootstrap and OAuth state
         env:
           PGPASSWORD: postgres
@@ -115,4 +120,4 @@ jobs:
           psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -f supabase/tenant-template/tests/first-admin-bootstrap.integration.sql
           psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -f supabase/functions/dropbox-backup/oauth-state.integration.sql
           psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -c "select count(*) = 12 as tenant_tables_with_invites from pg_tables where schemaname='public';"
-          psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -c "select count(*) = 0 as no_platform_owner_table from pg_tables where schemaname='public' and tablename='platform_owners';""
+          psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -c "select count(*) = 0 as no_platform_owner_table from pg_tables where schemaname='public' and tablename='platform_owners';"

@@ -25,6 +25,11 @@ export async function sha256Hex(input) {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+export function isInvitationExpired(invite, now = Date.now()) {
+  const expiresAt = Date.parse(invite?.expires_at || "");
+  return !Number.isFinite(expiresAt) || expiresAt <= now;
+}
+
 export function isSupabaseProjectRef(value) {
   return typeof value === "string" && /^[a-z]{20}$/.test(value);
 }

@@ -22,6 +22,10 @@ jobs:
         uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+      - name: Check browser application JavaScript syntax
+        run: |
+          node --check apps/tenant/tenant-app.mjs
+          node --check apps/control-plane/app.js
       - name: Type-check and run Dropbox security unit tests
         run: |
           deno test supabase/functions/dropbox-backup/origin-config.test.ts

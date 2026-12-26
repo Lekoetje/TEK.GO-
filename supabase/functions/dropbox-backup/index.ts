@@ -1,0 +1,238 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
+const APP_KEY = Deno.env.get("DROPBOX_APP_KEY")!;
+const APP_SECRET = Deno.env.get("DROPBOX_APP_SECRET")!;
+const REDIRECT_URI = Deno.env.get("DROPBOX_REDIRECT_URI")!;
+const ENCRYPTION_KEY = Deno.env.get("BACKUP_ENCRYPTION_KEY")!;
+const APP_ORIGIN = "https://tek-go.lekoetjeteboho.workers.dev";
+const DB = SUPABASE_URL + "/rest/v1/";
+const serviceHeaders = { apikey: SERVICE_KEY, Authorization: "Bearer " + SERVICE_KEY, "Content-Type": "application/json" };
+const cors = { "Access-Control-Allow-Origin": APP_ORIGIN, "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-retry-count, traceparent, tracestate, baggage", "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS", "Vary": "Origin" };
+function json(data: unknown, status = 200) { return new Response(JSON.stringify(data), { status, headers: { ...cors, "Content-Type": "application/json" } }); }
+function b64(bytes: Uint8Array) { return btoa(String.fromCharCode(...bytes)); }
+function fromB64(s: string) { return Uint8Array.from(atob(s), c => c.charCodeAt(0)); }
+async function sha(s: string) { return b64(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))); }
+async function aesKey() {
+  if (!ENCRYPTION_KEY) throw new Error("Backup encryption key is not configured.");
+  const raw = fromB64(ENCRYPTION_KEY);
+  if (raw.length !== 32) throw new Error("Backup encryption key must be a 32-byte base64 value.");
+  return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+async function encrypt(value: string) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const cipher = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await aesKey(), new TextEncoder().encode(value));
+  return b64(iv) + "." + b64(new Uint8Array(cipher));
+}
+async function decrypt(value: string) {
+  const [iv, cipher] = value.split(".");
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromB64(iv) }, await aesKey(), fromB64(cipher));
+  return new TextDecoder().decode(plain);
+}
+async function userFromRequest(req: Request) {
+  const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!token) throw new Error("Please sign in again.");
+  const r = await fetch(SUPABASE_URL + "/auth/v1/user", { headers: { apikey: ANON_KEY, Authorization: "Bearer " + token } });
+  if (!r.ok) throw new Error("Your sign-in session is invalid.");
+  return await r.json();
+}
+async function firmMember(userId: string) {
+  const r = await fetch(DB + "firm_members?user_id=eq." + encodeURIComponent(userId) + "&active=eq.true&select=firm_id,role", { headers: serviceHeaders });
+  if (!r.ok) throw new Error("Could not verify firm membership.");
+  const rows = await r.json();
+  if (!rows.length) throw new Error("Your account is not an active member of this firm.");
+  return { firm_id: rows[0].firm_id as string, role: rows[0].role as string };
+}
+async function dropboxToken(code: string) {
+  const body = new URLSearchParams({ code, grant_type: "authorization_code", redirect_uri: REDIRECT_URI });
+  const r = await fetch("https://api.dropbox.com/oauth2/token", { method: "POST", headers: { Authorization: "Basic " + btoa(APP_KEY + ":" + APP_SECRET), "Content-Type": "application/x-www-form-urlencoded" }, body });
+  const data = await r.json();
+  if (!r.ok) throw new Error("Dropbox authorization failed: " + (data.error_description || data.error || "Unknown error"));
+  if (!data.refresh_token) throw new Error("Dropbox did not issue a long-term refresh token. Disconnect and reconnect, choosing the requested permissions.");
+  return data;
+}
+async function refreshDropboxToken(refreshToken: string) {
+  const body = new URLSearchParams({ grant_type: "refresh_token", refresh_token: refreshToken });
+  const r = await fetch("https://api.dropbox.com/oauth2/token", { method: "POST", headers: { Authorization: "Basic " + btoa(APP_KEY + ":" + APP_SECRET), "Content-Type": "application/x-www-form-urlencoded" }, body });
+  const data = await r.json();
+  if (!r.ok || !data.access_token) throw new Error("Could not refresh the Dropbox connection. Please reconnect Dropbox.");
+  return data.access_token as string;
+}
+async function dbRows(table: string, firmId: string) {
+  const all: any[] = [];
+  for (let start = 0; ; start += 1000) {
+    const url = DB + table + "?firm_id=eq." + encodeURIComponent(firmId) + "&select=*";
+    const r = await fetch(url, { headers: { ...serviceHeaders, Range: start + "-" + (start + 999), Prefer: "count=none" } });
+    if (!r.ok) throw new Error("Could not export " + table + ": " + await r.text());
+    const rows = await r.json();
+    all.push(...rows);
+    if (rows.length < 1000) break;
+    if (all.length > 50000) throw new Error("This firm has too many records for one backup. Contact support for a staged backup.");
+  }
+  return all;
+}
+async function dropboxApi(access: string, endpoint: string, body?: unknown) {
+  const r = await fetch("https://api.dropboxapi.com/2/" + endpoint, { method: "POST", headers: { Authorization: "Bearer " + access, "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const text = await r.text();
+  if (!r.ok && !text.includes("path/conflict/folder")) throw new Error("Dropbox " + endpoint + " failed: " + text.slice(0, 500));
+  return text ? JSON.parse(text) : {};
+}
+async function ensureFolder(access: string, path: string) {
+  try { await dropboxApi(access, "files/create_folder_v2", { path, autorename: false }); }
+  catch (e) { if (!(e instanceof Error) || !e.message.includes("path/conflict/folder")) throw e; }
+}
+async function uploadDropbox(access: string, path: string, bytes: Uint8Array, contentType = "application/octet-stream") {
+  if (bytes.byteLength > 150 * 1024 * 1024) throw new Error("A document is larger than Dropbox's single-upload limit. This backup was stopped safely.");
+  const r = await fetch("https://content.dropboxapi.com/2/files/upload", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + access, "Content-Type": "application/octet-stream", "Dropbox-API-Arg": JSON.stringify({ path, mode: "add", autorename: true, mute: true, strict_conflict: false }) },
+    body: bytes,
+  });
+  if (!r.ok) throw new Error("Dropbox could not save " + path + ": " + (await r.text()).slice(0, 500));
+  return await r.json();
+}
+async function storageFile(path: string) {
+  const encoded = path.split("/").map(encodeURIComponent).join("/");
+  const r = await fetch(SUPABASE_URL + "/storage/v1/object/authenticated/case-files/" + encoded, { headers: { apikey: SERVICE_KEY, Authorization: "Bearer " + SERVICE_KEY } });
+  if (!r.ok) throw new Error("Could not read stored document " + path + ": " + r.status);
+  return new Uint8Array(await r.arrayBuffer());
+}
+async function updateRun(id: string, patch: Record<string, unknown>) {
+  const r = await fetch(DB + "firm_backup_runs?id=eq." + encodeURIComponent(id), { method: "PATCH", headers: { ...serviceHeaders, Prefer: "return=minimal" }, body: JSON.stringify(patch) });
+  if (!r.ok) throw new Error("Could not update backup status.");
+}
+async function runBackup(firmId: string, userId: string, options: { scope?: string; case_ids?: string[] }) {
+  const scope = options.scope === "selected" ? "selected" : "full";
+  const selectedIds = [...new Set((Array.isArray(options.case_ids) ? options.case_ids : []).filter((id): id is string => typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)))];
+  if (scope === "selected" && !selectedIds.length) throw new Error("Select at least one case file for a selected backup.");
+  const connResp = await fetch(DB + "firm_dropbox_connections?firm_id=eq." + encodeURIComponent(firmId) + "&select=encrypted_refresh_token", { headers: serviceHeaders });
+  const connections = await connResp.json();
+  if (!connResp.ok || !connections.length) throw new Error("Connect this firm's Dropbox before starting a backup.");
+  const access = await refreshDropboxToken(await decrypt(connections[0].encrypted_refresh_token));
+  const firmResp = await fetch(DB + "firm_accounts?id=eq." + encodeURIComponent(firmId) + "&select=id,name,slug,status,created_at", { headers: serviceHeaders });
+  const firms = await firmResp.json();
+  if (!firmResp.ok || !firms.length) throw new Error("Could not identify this firm.");
+  const firm = firms[0];
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  const root = "/TEK.Go Backups/" + String(firm.slug || firm.id).replace(/[^a-zA-Z0-9_-]/g, "-");
+  const dest = root + "/" + stamp;
+  const ins = await fetch(DB + "firm_backup_runs", { method: "POST", headers: { ...serviceHeaders, Prefer: "return=representation" }, body: JSON.stringify({ firm_id: firmId, started_by: userId, status: "started", dropbox_path: dest }) });
+  const created = await ins.json();
+  if (!ins.ok || !created.length) throw new Error("Could not start the backup record.");
+  const runId = created[0].id;
+  let fileCount = 0, recordCount = 0;
+  try {
+    await ensureFolder(access, "/TEK.Go Backups");
+    await ensureFolder(access, root);
+    await ensureFolder(access, dest);
+    const tables = scope === "selected" ? ["matter_cases", "case_folders", "case_documents", "calendar_events", "calendar_reminders"] : ["matter_cases", "case_folders", "case_documents", "calendar_events", "calendar_reminders", "activity_logs", "firm_members"];
+    const exports: Record<string, any[]> = {};
+    for (const table of tables) exports[table] = await dbRows(table, firmId);
+    if (scope === "selected") {
+      exports.matter_cases = exports.matter_cases.filter(row => selectedIds.includes(row.id));
+      if (exports.matter_cases.length !== selectedIds.length) throw new Error("One or more selected case files do not belong to this firm.");
+      const folderIds = new Set(exports.matter_cases.map(row => row.folder_id).filter(Boolean));
+      exports.case_folders = exports.case_folders.filter(row => folderIds.has(row.id));
+      exports.case_documents = exports.case_documents.filter(row => selectedIds.includes(row.case_id));
+      exports.calendar_events = exports.calendar_events.filter(row => selectedIds.includes(row.case_id));
+      const eventIds = new Set(exports.calendar_events.map(row => row.id));
+      exports.calendar_reminders = exports.calendar_reminders.filter(row => eventIds.has(row.event_id));
+    }
+    for (const [table, rows] of Object.entries(exports)) {
+      recordCount += rows.length;
+      const bytes = new TextEncoder().encode(JSON.stringify({ table, firm_id: firmId, exported_at: new Date().toISOString(), rows }, null, 2));
+      await uploadDropbox(access, dest + "/" + table + ".json", bytes, "application/json");
+      fileCount++;
+    }
+    const docs = exports.case_documents || [];
+    const docFolder = dest + "/documents";
+    await ensureFolder(access, docFolder);
+    let downloaded = 0;
+    for (const doc of docs) {
+      if (!doc.storage_path) continue;
+      const bytes = await storageFile(doc.storage_path);
+      const safeName = String(doc.file_name || doc.id).normalize("NFC").replace(/[^a-zA-Z0-9._ -]/g, "_").slice(0, 120);
+      const path = docFolder + "/" + String(doc.id) + "-" + safeName;
+      await uploadDropbox(access, path, bytes, "application/octet-stream");
+      downloaded++;
+      fileCount++;
+    }
+    const manifest = { product: "TEK.Go", format_version: 1, scope, selected_case_ids: scope === "selected" ? selectedIds : undefined, firm: { id: firm.id, name: firm.name, slug: firm.slug }, backup_started_at: new Date().toISOString(), records: Object.fromEntries(Object.entries(exports).map(([k,v]) => [k,v.length])), documents_in_storage: downloaded, note: "Firm data export. Authentication passwords and Dropbox credentials are not included." };
+    await uploadDropbox(access, dest + "/manifest.json", new TextEncoder().encode(JSON.stringify(manifest, null, 2)), "application/json");
+    fileCount++;
+    await updateRun(runId, { status: "completed", files_backed_up: fileCount, records_backed_up: recordCount, completed_at: new Date().toISOString(), error_message: null });
+    return { success: true, path: dest, files_backed_up: fileCount, records_backed_up: recordCount };
+  } catch (e) {
+    await updateRun(runId, { status: "failed", files_backed_up: fileCount, records_backed_up: recordCount, completed_at: new Date().toISOString(), error_message: e instanceof Error ? e.message.slice(0, 1000) : "Backup failed." });
+    throw e;
+  }
+}
+
+Deno.serve(async (req: Request) => {
+  const origin = req.headers.get("Origin");
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  try {
+    if (origin && origin !== APP_ORIGIN) return json({ error: "This request did not come from the TEK.Go app." }, 403);
+    if (!APP_KEY || !APP_SECRET || !REDIRECT_URI || !ENCRYPTION_KEY) return json({ error: "Dropbox connection is not configured. Check the four Dropbox secrets in Supabase." }, 503);
+    const url = new URL(req.url);
+    if (req.method === "GET" && url.searchParams.has("code")) {
+      const state = url.searchParams.get("state") || "";
+      const code = url.searchParams.get("code") || "";
+      const stateHash = await sha(state);
+      const stateResp = await fetch(DB + "firm_dropbox_oauth_states?state_hash=eq." + encodeURIComponent(stateHash) + "&select=firm_id,user_id,expires_at", { headers: serviceHeaders });
+      const states = await stateResp.json();
+      if (!stateResp.ok || !states.length || new Date(states[0].expires_at) < new Date()) return new Response("Dropbox connection expired. Return to TEK.Go and try again.", { status: 400 });
+      const saved = states[0];
+      await fetch(DB + "firm_dropbox_oauth_states?state_hash=eq." + encodeURIComponent(stateHash), { method: "DELETE", headers: serviceHeaders });
+      const token = await dropboxToken(code);
+      const accountResp = await fetch("https://api.dropboxapi.com/2/users/get_current_account", { method: "POST", headers: { Authorization: "Bearer " + token.access_token } });
+      const account = await accountResp.json();
+      if (!accountResp.ok) throw new Error("Could not read the Dropbox account details.");
+      const up = await fetch(DB + "firm_dropbox_connections?on_conflict=firm_id", { method: "POST", headers: { ...serviceHeaders, Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ firm_id: saved.firm_id, dropbox_account_id: account.account_id, dropbox_account_name: account.name?.display_name || "", encrypted_refresh_token: await encrypt(token.refresh_token), connected_by: saved.user_id, connected_at: new Date().toISOString(), updated_at: new Date().toISOString() }) });
+      if (!up.ok) throw new Error("Could not save the Dropbox connection.");
+      return Response.redirect(APP_ORIGIN + "/?dropbox=connected", 302);
+    }
+    if (req.method !== "POST") return json({ error: "Use POST for TEK.Go actions." }, 405);
+    const user = await userFromRequest(req);
+    const member = await firmMember(user.id);
+    const firmId = member.firm_id;
+    const body = await req.json();
+    if ((body.action === "connect" || body.action === "disconnect") && member.role !== "admin") throw new Error("Only the firm administrator can connect or disconnect Dropbox.");
+    if (body.action === "connect") {
+      const state = b64(crypto.getRandomValues(new Uint8Array(32))).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
+      const saved = await fetch(DB + "firm_dropbox_oauth_states", { method: "POST", headers: { ...serviceHeaders, Prefer: "return=minimal" }, body: JSON.stringify({ state_hash: await sha(state), firm_id: firmId, user_id: user.id, expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString() }) });
+      if (!saved.ok) throw new Error("Could not start secure Dropbox authorization.");
+      const auth = new URL("https://www.dropbox.com/oauth2/authorize");
+      auth.searchParams.set("client_id", APP_KEY);
+      auth.searchParams.set("response_type", "code");
+      auth.searchParams.set("token_access_type", "offline");
+       auth.searchParams.set("force_reapprove", "true");
+       auth.searchParams.set("scope", "account_info.read files.content.write files.content.read files.metadata.read files.metadata.write");
+      auth.searchParams.set("redirect_uri", REDIRECT_URI);
+      auth.searchParams.set("state", state);
+      return json({ authorization_url: auth.toString() });
+    }
+    if (body.action === "status") {
+      const r = await fetch(DB + "firm_dropbox_connections?firm_id=eq." + encodeURIComponent(firmId) + "&select=dropbox_account_name,connected_at", { headers: serviceHeaders });
+      if (!r.ok) throw new Error("Could not read Dropbox connection status.");
+      const rows = await r.json();
+      const runsResp = await fetch(DB + "firm_backup_runs?firm_id=eq." + encodeURIComponent(firmId) + "&select=id,status,dropbox_path,files_backed_up,records_backed_up,error_message,started_at,completed_at&order=started_at.desc&limit=5", { headers: serviceHeaders });
+      const runs = await runsResp.json();
+      return json({ connected: !!rows.length, account_name: rows[0]?.dropbox_account_name || null, connected_at: rows[0]?.connected_at || null, recent_backups: runsResp.ok ? runs : [] });
+    }
+    if (body.action === "backup") {
+      if (body.approved !== true) throw new Error("Backup requires your explicit approval.");
+      return json(await runBackup(firmId, user.id, { scope: body.scope, case_ids: body.case_ids }));
+    }
+    if (body.action === "disconnect") {
+      const r = await fetch(DB + "firm_dropbox_connections?firm_id=eq." + encodeURIComponent(firmId), { method: "DELETE", headers: serviceHeaders });
+      if (!r.ok) throw new Error("Could not disconnect Dropbox.");
+      return json({ disconnected: true });
+    }
+    return json({ error: "Unknown action." }, 400);
+  } catch (error) {
+    return json({ error: error instanceof Error ? error.message : "Request failed." }, 400);
+  }
+});

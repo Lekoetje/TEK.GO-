@@ -1,0 +1,87 @@
+{
+  "manifest_version": "0.1.0",
+  "template_id": "TEKGO-TENANT-TEMPLATE",
+  "status": "INCOMPLETE_NOT_PROVISIONING_READY",
+  "classification": "recovery_manifest",
+  "source_project_ref": "uqmvyivngvmmdafwiyuy",
+  "source_branch": "feat/owner-dashboard-navigation",
+  "source_branch_head_at_recovery": "4bc319e8f6c2aa8891e9cec7f53d2a54dbb73980",
+  "migration_history": {
+    "applied_record_count": 21,
+    "original_sql_sources_recovered": 0,
+    "status": "records_confirmed_sources_missing",
+    "policy": "Do not invent historical migration SQL. Any future reconstructed baseline must be separately named, versioned, and labelled reconstructed."
+  },
+  "database": {
+    "public_table_count": 12,
+    "all_public_tables_rls_enabled": true,
+    "firm_members_primary_key": ["user_id"],
+    "existing_firm_count": 2,
+    "existing_firms": ["TEK Legal Chambers", "Tender Market"],
+    "status": "inventory_recorded_schema_source_not_reproducible_yet"
+  },
+  "storage": {
+    "bucket": "case-files",
+    "visibility": "private",
+    "max_file_size": "50MB",
+    "allowed_file_types": ["DOC", "DOCX", "PDF", "XLS", "XLSX", "PPT", "PPTX", "JPEG", "PNG", "TIFF"],
+    "policy_count": 3,
+    "status": "configuration_and_policy_inventory_recovered"
+  },
+  "edge_functions": [
+    {
+      "name": "send-calendar-reminders",
+      "deployed_version": 9,
+      "repository_source": "supabase/functions/send-calendar-reminders/index.ts",
+      "status": "source_present_compare_with_deployed_before_template_release"
+    },
+    {
+      "name": "dropbox-backup",
+      "deployed_version": 13,
+      "repository_source": "supabase/functions/dropbox-backup/index.ts",
+      "status": "source_recovered_from_live_deployment_unreviewed"
+    }
+  ],
+  "scheduled_jobs": [
+    "daily_calendar_event_archival",
+    "calendar_reminder_processing_every_5_minutes"
+  ],
+  "extensions": ["pg_cron", "pg_net", "pg_stat_statements", "pgcrypto", "plpgsql", "supabase_vault", "uuid-ossp"],
+  "auth": {
+    "status": "NOT_RECOVERED",
+    "blockers": ["SMTP settings", "email verification settings", "site URL", "redirect allowlist"]
+  },
+  "secrets": {
+    "values_included": false,
+    "required_names_inventory": "PARTIAL",
+    "known_dropbox_function_environment_names": [
+      "SUPABASE_URL",
+      "SUPABASE_SERVICE_ROLE_KEY",
+      "SUPABASE_ANON_KEY",
+      "DROPBOX_APP_KEY",
+      "DROPBOX_APP_SECRET",
+      "DROPBOX_REDIRECT_URI",
+      "BACKUP_ENCRYPTION_KEY"
+    ],
+    "known_calendar_function_environment_names": [
+      "SUPABASE_URL",
+      "SUPABASE_SERVICE_ROLE_KEY",
+      "RESEND_API_KEY",
+      "TEKGO_FROM_EMAIL"
+    ]
+  },
+  "feature_branch_review_artifacts": [
+    "docs/security/A20-join-code-security.sql",
+    "docs/security/A20-join-code-regression-checklist.md",
+    "supabase/migrations/20261225190000_first_firm_administrator_bootstrap.sql",
+    "docs/security/first-firm-administrator-regression-checklist.md"
+  ],
+  "provisioning_ready": false,
+  "blocking_items": [
+    "Recover or authoritatively reconstruct and validate the 21-migration schema source; do not label reconstructed SQL historical",
+    "Recover Auth configuration",
+    "Complete deployed secret-name and runtime configuration inventory without exposing values",
+    "Review recovered Dropbox function before release",
+    "Verify full grants, RLS, triggers, cron definitions, and Storage settings in a reproducible template"
+  ]
+}

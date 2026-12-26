@@ -212,6 +212,56 @@ $function$;
 revoke all on function control.is_platform_owner() from public, anon, authenticated, service_role;
 grant execute on function control.is_platform_owner() to postgres, service_role;
 
+
+create or replace function public.claim_admin_confirmation_job(p_worker_id text,p_lease_seconds integer default 180)
+returns table (
+  job_id uuid,firm_id uuid,invitation_id uuid,token_hash text,admin_email text,expires_at timestamptz,
+  project_ref text,project_url text,publishable_key text,secret_bundle_ref text,lease_token uuid
+)
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare v_job control.provisioning_jobs%rowtype; v_inv control.tenant_admin_invitations%rowtype; v_token uuid;
+begin
+  if p_worker_id is null or btrim(p_worker_id)='' then raise exception 'Worker ID required'; end if;
+  if p_lease_seconds<30 or p_lease_seconds>900 then raise exception 'Lease duration out of range'; end if;
+  select j.* into v_job from control.provisioning_jobs j
+  join control.tenant_admin_invitations i on i.firm_id=j.firm_id
+  where j.state='AWAITING_ADMIN' and i.consumed_at is null and i.revoked_at is null and i.expires_at>clock_timestamp()
+    and (j.lease_expires_at is null or j.lease_expires_at<clock_timestamp())
+  order by j.updated_at
+  for update of j skip locked limit 1;
+  if not found then return; end if;
+  select * into v_inv from control.tenant_admin_invitations where firm_id=v_job.firm_id
+    and consumed_at is null and revoked_at is null and expires_at>clock_timestamp()
+  order by created_at desc limit 1;
+  if not found then return; end if;
+  v_token:=gen_random_uuid();
+  update control.provisioning_jobs set worker_id=p_worker_id,lease_token=v_token,
+    lease_expires_at=clock_timestamp()+make_interval(secs=>p_lease_seconds),updated_at=clock_timestamp()
+  where id=v_job.id;
+  return query
+  select v_job.id,v_job.firm_id,v_inv.id,v_inv.token_hash,v_inv.email,v_inv.expires_at,
+    tp.project_ref,tp.project_url,tp.publishable_key,tp.secret_bundle_ref,v_token
+  from control.tenant_projects tp where tp.firm_id=v_job.firm_id;
+end;
+$function$;
+
+create or replace function public.release_admin_confirmation_job(p_job_id uuid,p_worker_id text,p_lease_token uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  update control.provisioning_jobs set worker_id=null,lease_token=null,lease_expires_at=null,updated_at=clock_timestamp()
+  where id=p_job_id and state='AWAITING_ADMIN' and worker_id=p_worker_id and lease_token=p_lease_token
+    and lease_expires_at>clock_timestamp();
+  return found;
+end;
+$function$;
+
 create or replace function public.owner_create_firm_request(
   p_name text,
   p_slug text,
@@ -850,7 +900,7 @@ begin
   select id into v_job_id from control.provisioning_jobs where firm_id=v_inv.firm_id and state='AWAITING_ADMIN' for update;
   if v_job_id is null then raise exception 'Tenant is not awaiting first-admin bootstrap'; end if;
   update control.tenant_admin_invitations set consumed_at=now(),admin_user_id=p_admin_user_id,admin_email_confirmed_at=p_email_confirmed_at,bootstrap_completed_at=now() where id=p_invitation_id;
-  update control.provisioning_jobs set state='ACTIVE',current_step='FIRST_ADMIN_BOOTSTRAPPED',updated_at=now() where id=v_job_id;
+  update control.provisioning_jobs set state='ACTIVE',current_step='FIRST_ADMIN_BOOTSTRAPPED',worker_id=null,lease_token=null,lease_expires_at=null,updated_at=now() where id=v_job_id;
   update control.platform_firms set status='active',updated_at=now() where id=v_inv.firm_id;
   insert into control.provisioning_events(job_id,actor_kind,actor_id,from_state,to_state,step,outcome,metadata)
   values(v_job_id,'system','tenant-bootstrap','AWAITING_ADMIN','ACTIVE','FIRST_ADMIN_BOOTSTRAPPED','completed',jsonb_build_object('invitation_id',p_invitation_id,'tenant_admin_user_id',p_admin_user_id));
@@ -861,6 +911,8 @@ end;
 $function$;
 
 -- The central control-plane worker is trusted only through service_role RPC grants.
+revoke all on function public.claim_admin_confirmation_job(text,integer) from public,anon,authenticated,service_role;
+revoke all on function public.release_admin_confirmation_job(uuid,text,uuid) from public,anon,authenticated,service_role;
 revoke all on function public.owner_create_firm_request(text,text,text,text,text,text,uuid) from public,anon,authenticated,service_role;
 revoke all on function public.owner_list_platform_firms() from public,anon,authenticated,service_role;
 revoke all on function public.owner_list_approved_releases() from public,anon,authenticated,service_role;
@@ -880,6 +932,8 @@ revoke all on function public.claim_provisioning_job(text,integer) from public,a
 revoke all on function public.register_tenant_project(uuid,text,uuid,text,text,text,text,text,text) from public,anon,authenticated,service_role;
 revoke all on function public.record_provisioning_step(uuid,text,uuid,text,text,text,text,text,jsonb) from public,anon,authenticated,service_role;
 
+grant execute on function public.claim_admin_confirmation_job(text,integer) to service_role;
+grant execute on function public.release_admin_confirmation_job(uuid,text,uuid) to service_role;
 grant execute on function public.owner_create_firm_request(text,text,text,text,text,text,uuid) to authenticated;
 grant execute on function public.owner_list_platform_firms() to authenticated;
 grant execute on function public.owner_list_approved_releases() to authenticated;

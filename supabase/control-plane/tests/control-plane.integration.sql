@@ -16,6 +16,9 @@ declare
   v_admin_lease uuid;
   v_claimed_invitation uuid;
   v_claimed_tenant_firm uuid;
+  v_license_price numeric(12,2);
+  v_license_currency text;
+  v_license_interval text;
   v_claimed_job uuid;
   v_invitation uuid;
   v_invitation_token text := 'central-first-admin-invitation-token-0123456789abcdef';
@@ -96,6 +99,12 @@ begin
   select lease_token into v_lease from public.claim_provisioning_job('ci-worker',180);
   if v_lease is not null then raise exception 'Project was provisioned before license activation'; end if;
   perform public.owner_set_tenant_license(v_firm,'pilot','trial',null);
+  perform public.owner_set_tenant_license_pricing(v_firm,7500,'monthly');
+  select price_amount,currency,billing_interval into v_license_price,v_license_currency,v_license_interval
+  from public.owner_list_tenant_license_pricing() where firm_id=v_firm;
+  if v_license_price<>7500 or v_license_currency<>'ZAR' or v_license_interval<>'monthly' then
+    raise exception 'ZAR license pricing was not stored correctly';
+  end if;
   select lease_token into v_lease from public.claim_provisioning_job('ci-worker',180);
   if v_lease is null then raise exception 'Licensed zero-cost provisioning job was not claimed'; end if;
 

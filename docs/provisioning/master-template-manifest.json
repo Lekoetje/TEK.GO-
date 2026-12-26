@@ -1,11 +1,11 @@
 {
-  "manifest_version": "0.1.0",
+  "manifest_version": "0.3.0",
   "template_id": "TEKGO-TENANT-TEMPLATE",
   "status": "INCOMPLETE_NOT_PROVISIONING_READY",
   "classification": "recovery_manifest",
   "source_project_ref": "uqmvyivngvmmdafwiyuy",
   "source_branch": "feat/owner-dashboard-navigation",
-  "source_branch_head_at_recovery": "4bc319e8f6c2aa8891e9cec7f53d2a54dbb73980",
+  "source_branch_head_at_recovery": "5bca294d5ecb58e271a745f4d8e94794ba1a81b8",
   "migration_history": {
     "applied_record_count": 21,
     "original_sql_sources_recovered": 0,
@@ -51,21 +51,37 @@
       "name": "send-calendar-reminders",
       "deployed_version": 9,
       "repository_source": "supabase/functions/send-calendar-reminders/index.ts",
-      "status": "source_present_compare_with_deployed_before_template_release"
+      "status": "DEPLOYED_REPOSITORY_MISMATCH_REVIEWED",
+      "deployed_source_sha256": "33a920a66a4a34b0413499d68dbebf503f044751f871597f28f869b86c4ab9be",
+      "deployment_verify_jwt": true,
+      "findings": [
+        "Deployed v9 requires x-tekgo-cron-timestamp and x-tekgo-cron-signature and verifies them through verify_tekgo_reminder_cron before claiming reminders.",
+        "Repository source lacks the HMAC verification guard and returns internal processing errors in its 500 response; deployed v9 logs details server-side and returns a generic error."
+      ],
+      "required_action": "Do not deploy repository source over v9. Reconcile source with deployed HMAC guard and add parity tests."
     },
     {
       "name": "dropbox-backup",
       "deployed_version": 13,
       "repository_source": "supabase/functions/dropbox-backup/index.ts",
-      "status": "source_recovered_from_live_deployment_unreviewed",
+      "status": "RECOVERED_DEPLOYMENT_SNAPSHOT_SECURITY_REVIEWED_HIGH_FINDINGS",
       "recovery_provenance": {
         "source": "Live deployed Supabase Edge Function",
         "deployed_version": 13,
         "recovered_entrypoint": "supabase/functions/dropbox-backup/index.ts",
         "deployed_source_sha256": "554e62b5a2e5761b761a643032975d76251bbb2a647accbd3953d0d0",
-        "review_status": "unreviewed",
+        "review_status": "static_review_complete_changes_proposed_not_implemented",
         "original_git_history": "not found"
-      }
+      },
+      "security_review": "docs/security/phase-0c-dropbox-security-review.md",
+      "findings": [
+        "HIGH: backup action does not enforce firm administrator role; active non-admin members can request backups.",
+        "HIGH: OAuth callback does not revalidate active administrator membership before persisting Dropbox connection.",
+        "HIGH: OAuth state is selected and deleted in separate requests; state consumption is not atomic or reliably single-use.",
+        "MEDIUM: production app origin is hardcoded, preventing secure tenant-specific redirects.",
+        "MEDIUM: runtime configuration validation omits required Supabase URL and keys."
+      ],
+      "required_action": "Do not use as a clean-tenant production template until the security findings are implemented and regression-tested."
     }
   ],
   "scheduled_jobs": [
@@ -113,7 +129,8 @@
     "docs/security/A20-join-code-security.sql",
     "docs/security/A20-join-code-regression-checklist.md",
     "supabase/migrations/20261225190000_first_firm_administrator_bootstrap.sql",
-    "docs/security/first-firm-administrator-regression-checklist.md"
+    "docs/security/first-firm-administrator-regression-checklist.md",
+    "docs/security/phase-0c-dropbox-security-review.md"
   ],
   "provisioning_ready": false,
   "blocking_items": [
@@ -123,9 +140,15 @@
     "Complete deployed secret-name and non-secret function configuration inventory remains outstanding",
     "Recovered Dropbox source is a deployment snapshot and requires code review",
     "Exact cron definitions and function runtime settings need source-controlled export",
-    "Clean independent tenant provisioning has not been tested"
+    "Clean independent tenant provisioning has not been tested",
+    "Dropbox v13 backup action lacks server-side admin authorization",
+    "Dropbox OAuth callback does not revalidate active administrator membership",
+    "Dropbox OAuth state consumption is non-atomic and needs a single-use concurrency-safe operation",
+    "Dropbox production origin is hardcoded; tenant-origin allowlisting and redirect binding are not implemented",
+    "Dropbox runtime configuration validation is incomplete",
+    "send-calendar-reminders deployed v9 contains an HMAC cron guard missing from repository source; source parity must be restored without redeploying the weaker repository copy"
   ],
-  "recovery_update": "0.2.0",
+  "recovery_update": "0.3.0",
   "provisioning_readiness": {
     "clean_project_reproduction": "NOT_VERIFIED",
     "readiness_gates": [
@@ -138,7 +161,10 @@
       "Cron schedules and extension setup reproducible",
       "Secrets provisioned through secure environment, never committed",
       "Seed only required tenant bootstrap data; no existing firm data copied",
-      "End-to-end clean-tenant test and security regression suite pass"
+      "End-to-end clean-tenant test and security regression suite pass",
+      "Dropbox admin-only authorization and callback membership revalidation tests pass",
+      "OAuth state is atomically single-use and tenant redirects are strictly allowlisted",
+      "send-calendar-reminders deployed v9 HMAC guard is reconciled into maintained source and deployment configuration"
     ]
   }
 }

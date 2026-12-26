@@ -1,4 +1,4 @@
-name: TEK.Go Edge Function Unit Tests
+name: TEK.Go Edge Function and Schema Tests
 
 on:
   push:
@@ -28,3 +28,40 @@ jobs:
           deno test supabase/functions/dropbox-backup/oauth-state.test.ts
           deno test supabase/functions/dropbox-backup/backup-path.test.ts
           deno test supabase/functions/dropbox-backup/runtime-config.test.ts
+
+  reconstructed-schema-syntax:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: tekgo_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d tekgo_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Create Supabase compatibility stubs
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d tekgo_test -v ON_ERROR_STOP=1 -f supabase/reconstructed/test-harness.sql
+      - name: Apply reconstructed reference schema in isolated PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d tekgo_test -v ON_ERROR_STOP=1 -f supabase/reconstructed/shared-demo-reference-baseline.sql
+      - name: Verify reconstructed objects
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d tekgo_test -v ON_ERROR_STOP=1 -c "select count(*) = 12 as twelve_tables from pg_tables where schemaname='public';"
+          psql -h localhost -U postgres -d tekgo_test -v ON_ERROR_STOP=1 -c "select count(*) = 23 as twenty_three_policies from pg_policies where schemaname in ('public','storage');"

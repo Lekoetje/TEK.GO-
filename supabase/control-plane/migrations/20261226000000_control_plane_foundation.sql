@@ -77,6 +77,8 @@ create table control.release_versions (
   release_state text not null default 'draft'
     check (release_state in ('draft','testing','approved','retired')),
   minimum_platform_version text not null,
+  bundle_key text,
+  bundle_sha256 text,
   published_at timestamptz,
   created_at timestamptz not null default now()
 );

@@ -178,6 +178,9 @@ begin
   ) then
     raise exception 'Delayed first administrator bootstrap was not confirmed';
   end if;
+  if (select bootstrap_completed_at from control.tenant_admin_invitations where id=v_invitation) is distinct from v_bootstrap_completed_at then
+    raise exception 'Verified tenant bootstrap completion time was not persisted';
+  end if;
   if not public.confirm_tenant_admin_bootstrap(
     v_invitation,v_invitation_hash,v_admin,'admin@firm.test',
     v_invitation_created_at,v_bootstrap_completed_at

@@ -1,18 +1,15 @@
 -- RECONSTRUCTED REFERENCE BASELINE — NOT AN ORIGINAL HISTORICAL MIGRATION.
 -- Generated from a read-only catalog inventory of project uqmvyivngvmmdafwiyuy on 2026-12-26.
 -- DO NOT APPLY TO THE LIVE SOURCE PROJECT.
--- This reproduces the observed shared-demo schema, including legacy platform-owner objects.
--- It is NOT the final isolated tenant template. Remove control-plane objects only through
--- a separately reviewed tenant-template derivation. Validate on a disposable Supabase project.
---
--- Not included: data rows, Auth users/configuration, secret values, service credentials,
--- Supabase-managed system functions, and provider-specific settings not exposed by catalogs.
+-- Reproduces the observed shared-demo schema, including legacy platform-owner objects.
+-- NOT the final isolated tenant template. Validate on a disposable Supabase project first.
+-- Not included: data rows, Auth users/configuration, secret values, Supabase-managed functions,
+-- and provider-specific settings not exposed by catalogs.
 
 begin;
 create schema if not exists private;
 create schema if not exists extensions;
--- Prerequisite: Supabase-managed auth, storage, vault, cron, pg_net schemas/extensions.
--- Stub required by tenant_id defaults during table creation; replaced after tables exist.
+-- Supabase-managed auth, storage, vault, cron and pg_net schemas/extensions are prerequisites.
 create or replace function private.current_firm_id() returns uuid language sql stable set search_path = '' as $$ select null::uuid $$;
 
 create table public."activity_logs" (
@@ -680,6 +677,19 @@ revoke all on function public."rls_auto_enable"() from public, anon, authenticat
 grant execute on function public."rls_auto_enable"() to "service_role";
 revoke all on function public."verify_tekgo_reminder_cron"(text, text) from public, anon, authenticated, service_role;
 grant execute on function public."verify_tekgo_reminder_cron"(text, text) to "service_role";
+grant USAGE on schema "extensions" to "anon";
+grant USAGE on schema "extensions" to "authenticated";
+grant USAGE on schema "extensions" to "service_role";
+grant CREATE on schema "extensions" to "dashboard_user";
+grant USAGE on schema "extensions" to "dashboard_user";
+grant USAGE on schema "private" to "authenticated";
+grant USAGE on schema "private" to "service_role";
+grant USAGE on schema "public" to public;
+grant CREATE on schema "public" to "pg_database_owner";
+grant USAGE on schema "public" to "pg_database_owner";
+grant USAGE on schema "public" to "anon";
+grant USAGE on schema "public" to "authenticated";
+grant USAGE on schema "public" to "service_role";
 grant INSERT on table "public"."activity_logs" to "authenticated";
 grant SELECT on table "public"."activity_logs" to "authenticated";
 grant DELETE on table "public"."activity_logs" to "service_role";
@@ -897,8 +907,152 @@ grant UPDATE on table "storage"."s3_multipart_uploads_parts" to "service_role";
 grant SELECT on table "storage"."vector_indexes" to "anon";
 grant SELECT on table "storage"."vector_indexes" to "authenticated";
 grant SELECT on table "storage"."vector_indexes" to "service_role";
+alter default privileges for role "supabase_admin" in schema "public" grant SELECT on SEQUENCES to "postgres";
+alter default privileges for role "postgres" in schema "public" grant SELECT on SEQUENCES to "postgres";
+alter default privileges for role "postgres" in schema "public" grant UPDATE on SEQUENCES to "postgres";
+alter default privileges for role "supabase_admin" in schema "public" grant UPDATE on SEQUENCES to "postgres";
+alter default privileges for role "postgres" in schema "public" grant USAGE on SEQUENCES to "postgres";
+alter default privileges for role "supabase_admin" in schema "public" grant USAGE on SEQUENCES to "postgres";
+alter default privileges for role "supabase_admin" in schema "public" grant SELECT on SEQUENCES to "anon";
+alter default privileges for role "postgres" in schema "public" grant SELECT on SEQUENCES to "anon";
+alter default privileges for role "supabase_admin" in schema "public" grant UPDATE on SEQUENCES to "anon";
+alter default privileges for role "postgres" in schema "public" grant UPDATE on SEQUENCES to "anon";
+alter default privileges for role "postgres" in schema "public" grant USAGE on SEQUENCES to "anon";
+alter default privileges for role "supabase_admin" in schema "public" grant USAGE on SEQUENCES to "anon";
+alter default privileges for role "supabase_admin" in schema "public" grant SELECT on SEQUENCES to "authenticated";
+alter default privileges for role "postgres" in schema "public" grant SELECT on SEQUENCES to "authenticated";
+alter default privileges for role "postgres" in schema "public" grant UPDATE on SEQUENCES to "authenticated";
+alter default privileges for role "supabase_admin" in schema "public" grant UPDATE on SEQUENCES to "authenticated";
+alter default privileges for role "supabase_admin" in schema "public" grant USAGE on SEQUENCES to "authenticated";
+alter default privileges for role "postgres" in schema "public" grant USAGE on SEQUENCES to "authenticated";
+alter default privileges for role "supabase_admin" in schema "public" grant SELECT on SEQUENCES to "service_role";
+alter default privileges for role "postgres" in schema "public" grant SELECT on SEQUENCES to "service_role";
+alter default privileges for role "supabase_admin" in schema "public" grant UPDATE on SEQUENCES to "service_role";
+alter default privileges for role "postgres" in schema "public" grant UPDATE on SEQUENCES to "service_role";
+alter default privileges for role "supabase_admin" in schema "public" grant USAGE on SEQUENCES to "service_role";
+alter default privileges for role "postgres" in schema "public" grant USAGE on SEQUENCES to "service_role";
+alter default privileges for role "supabase_admin" in schema "public" grant EXECUTE on FUNCTIONS to "postgres";
+alter default privileges for role "postgres" in schema "public" grant EXECUTE on FUNCTIONS to "postgres";
+alter default privileges for role "supabase_admin" in schema "public" grant EXECUTE on FUNCTIONS to "anon";
+alter default privileges for role "postgres" in schema "public" grant EXECUTE on FUNCTIONS to "anon";
+alter default privileges for role "postgres" in schema "public" grant EXECUTE on FUNCTIONS to "authenticated";
+alter default privileges for role "supabase_admin" in schema "public" grant EXECUTE on FUNCTIONS to "authenticated";
+alter default privileges for role "postgres" in schema "public" grant EXECUTE on FUNCTIONS to "service_role";
+alter default privileges for role "supabase_admin" in schema "public" grant EXECUTE on FUNCTIONS to "service_role";
+alter default privileges for role "supabase_admin" in schema "public" grant DELETE on TABLES to "postgres";
+alter default privileges for role "postgres" in schema "public" grant DELETE on TABLES to "postgres";
+alter default privileges for role "supabase_admin" in schema "public" grant INSERT on TABLES to "postgres";
+alter default privileges for role "postgres" in schema "public" grant INSERT on TABLES to "postgres";
+alter default privileges for role "postgres" in schema "public" grant MAINTAIN on TABLES to "postgres";
+alter default privileges for role "supabase_admin" in schema "public" grant MAINTAIN on TABLES to "postgres";
+alter default privileges for role "postgres" in schema "public" grant REFERENCES on TABLES to "postgres";
+alter default privileges for role "supabase_admin" in schema "public" grant REFERENCES on TABLES to "postgres";
+alter default privileges for role "supabase_admin" in schema "public" grant SELECT on TABLES to "postgres";
+alter default privileges for role "postgres" in schema "public" grant SELECT on TABLES to "postgres";
+alter default privileges for role "supabase_admin" in schema "public" grant TRIGGER on TABLES to "postgres";
+alter default privileges for role "postgres" in schema "public" grant TRIGGER on TABLES to "postgres";
+alter default privileges for role "postgres" in schema "public" grant TRUNCATE on TABLES to "postgres";
+alter default privileges for role "supabase_admin" in schema "public" grant TRUNCATE on TABLES to "postgres";
+alter default privileges for role "supabase_admin" in schema "public" grant UPDATE on TABLES to "postgres";
+alter default privileges for role "postgres" in schema "public" grant UPDATE on TABLES to "postgres";
+alter default privileges for role "postgres" in schema "public" grant DELETE on TABLES to "anon";
+alter default privileges for role "supabase_admin" in schema "public" grant DELETE on TABLES to "anon";
+alter default privileges for role "supabase_admin" in schema "public" grant INSERT on TABLES to "anon";
+alter default privileges for role "postgres" in schema "public" grant INSERT on TABLES to "anon";
+alter default privileges for role "postgres" in schema "public" grant MAINTAIN on TABLES to "anon";
+alter default privileges for role "supabase_admin" in schema "public" grant MAINTAIN on TABLES to "anon";
+alter default privileges for role "postgres" in schema "public" grant REFERENCES on TABLES to "anon";
+alter default privileges for role "supabase_admin" in schema "public" grant REFERENCES on TABLES to "anon";
+alter default privileges for role "postgres" in schema "public" grant SELECT on TABLES to "anon";
+alter default privileges for role "supabase_admin" in schema "public" grant SELECT on TABLES to "anon";
+alter default privileges for role "supabase_admin" in schema "public" grant TRIGGER on TABLES to "anon";
+alter default privileges for role "postgres" in schema "public" grant TRIGGER on TABLES to "anon";
+alter default privileges for role "supabase_admin" in schema "public" grant TRUNCATE on TABLES to "anon";
+alter default privileges for role "postgres" in schema "public" grant TRUNCATE on TABLES to "anon";
+alter default privileges for role "postgres" in schema "public" grant UPDATE on TABLES to "anon";
+alter default privileges for role "supabase_admin" in schema "public" grant UPDATE on TABLES to "anon";
+alter default privileges for role "postgres" in schema "public" grant DELETE on TABLES to "authenticated";
+alter default privileges for role "supabase_admin" in schema "public" grant DELETE on TABLES to "authenticated";
+alter default privileges for role "supabase_admin" in schema "public" grant INSERT on TABLES to "authenticated";
+alter default privileges for role "postgres" in schema "public" grant INSERT on TABLES to "authenticated";
+alter default privileges for role "postgres" in schema "public" grant MAINTAIN on TABLES to "authenticated";
+alter default privileges for role "supabase_admin" in schema "public" grant MAINTAIN on TABLES to "authenticated";
+alter default privileges for role "supabase_admin" in schema "public" grant REFERENCES on TABLES to "authenticated";
+alter default privileges for role "postgres" in schema "public" grant REFERENCES on TABLES to "authenticated";
+alter default privileges for role "postgres" in schema "public" grant SELECT on TABLES to "authenticated";
+alter default privileges for role "supabase_admin" in schema "public" grant SELECT on TABLES to "authenticated";
+alter default privileges for role "supabase_admin" in schema "public" grant TRIGGER on TABLES to "authenticated";
+alter default privileges for role "postgres" in schema "public" grant TRIGGER on TABLES to "authenticated";
+alter default privileges for role "postgres" in schema "public" grant TRUNCATE on TABLES to "authenticated";
+alter default privileges for role "supabase_admin" in schema "public" grant TRUNCATE on TABLES to "authenticated";
+alter default privileges for role "supabase_admin" in schema "public" grant UPDATE on TABLES to "authenticated";
+alter default privileges for role "postgres" in schema "public" grant UPDATE on TABLES to "authenticated";
+alter default privileges for role "supabase_admin" in schema "public" grant DELETE on TABLES to "service_role";
+alter default privileges for role "postgres" in schema "public" grant DELETE on TABLES to "service_role";
+alter default privileges for role "postgres" in schema "public" grant INSERT on TABLES to "service_role";
+alter default privileges for role "supabase_admin" in schema "public" grant INSERT on TABLES to "service_role";
+alter default privileges for role "postgres" in schema "public" grant MAINTAIN on TABLES to "service_role";
+alter default privileges for role "supabase_admin" in schema "public" grant MAINTAIN on TABLES to "service_role";
+alter default privileges for role "postgres" in schema "public" grant REFERENCES on TABLES to "service_role";
+alter default privileges for role "supabase_admin" in schema "public" grant REFERENCES on TABLES to "service_role";
+alter default privileges for role "postgres" in schema "public" grant SELECT on TABLES to "service_role";
+alter default privileges for role "supabase_admin" in schema "public" grant SELECT on TABLES to "service_role";
+alter default privileges for role "supabase_admin" in schema "public" grant TRIGGER on TABLES to "service_role";
+alter default privileges for role "postgres" in schema "public" grant TRIGGER on TABLES to "service_role";
+alter default privileges for role "supabase_admin" in schema "public" grant TRUNCATE on TABLES to "service_role";
+alter default privileges for role "postgres" in schema "public" grant TRUNCATE on TABLES to "service_role";
+alter default privileges for role "postgres" in schema "public" grant UPDATE on TABLES to "service_role";
+alter default privileges for role "supabase_admin" in schema "public" grant UPDATE on TABLES to "service_role";
+alter default privileges for role "postgres" in schema "storage" grant SELECT on SEQUENCES to "postgres";
+alter default privileges for role "postgres" in schema "storage" grant UPDATE on SEQUENCES to "postgres";
+alter default privileges for role "postgres" in schema "storage" grant USAGE on SEQUENCES to "postgres";
+alter default privileges for role "postgres" in schema "storage" grant SELECT on SEQUENCES to "anon";
+alter default privileges for role "postgres" in schema "storage" grant UPDATE on SEQUENCES to "anon";
+alter default privileges for role "postgres" in schema "storage" grant USAGE on SEQUENCES to "anon";
+alter default privileges for role "postgres" in schema "storage" grant SELECT on SEQUENCES to "authenticated";
+alter default privileges for role "postgres" in schema "storage" grant UPDATE on SEQUENCES to "authenticated";
+alter default privileges for role "postgres" in schema "storage" grant USAGE on SEQUENCES to "authenticated";
+alter default privileges for role "postgres" in schema "storage" grant SELECT on SEQUENCES to "service_role";
+alter default privileges for role "postgres" in schema "storage" grant UPDATE on SEQUENCES to "service_role";
+alter default privileges for role "postgres" in schema "storage" grant USAGE on SEQUENCES to "service_role";
+alter default privileges for role "postgres" in schema "storage" grant EXECUTE on FUNCTIONS to "postgres";
+alter default privileges for role "postgres" in schema "storage" grant EXECUTE on FUNCTIONS to "anon";
+alter default privileges for role "postgres" in schema "storage" grant EXECUTE on FUNCTIONS to "authenticated";
+alter default privileges for role "postgres" in schema "storage" grant EXECUTE on FUNCTIONS to "service_role";
+alter default privileges for role "postgres" in schema "storage" grant DELETE on TABLES to "postgres";
+alter default privileges for role "postgres" in schema "storage" grant INSERT on TABLES to "postgres";
+alter default privileges for role "postgres" in schema "storage" grant MAINTAIN on TABLES to "postgres";
+alter default privileges for role "postgres" in schema "storage" grant REFERENCES on TABLES to "postgres";
+alter default privileges for role "postgres" in schema "storage" grant SELECT on TABLES to "postgres";
+alter default privileges for role "postgres" in schema "storage" grant TRIGGER on TABLES to "postgres";
+alter default privileges for role "postgres" in schema "storage" grant TRUNCATE on TABLES to "postgres";
+alter default privileges for role "postgres" in schema "storage" grant UPDATE on TABLES to "postgres";
+alter default privileges for role "postgres" in schema "storage" grant DELETE on TABLES to "anon";
+alter default privileges for role "postgres" in schema "storage" grant INSERT on TABLES to "anon";
+alter default privileges for role "postgres" in schema "storage" grant MAINTAIN on TABLES to "anon";
+alter default privileges for role "postgres" in schema "storage" grant REFERENCES on TABLES to "anon";
+alter default privileges for role "postgres" in schema "storage" grant SELECT on TABLES to "anon";
+alter default privileges for role "postgres" in schema "storage" grant TRIGGER on TABLES to "anon";
+alter default privileges for role "postgres" in schema "storage" grant TRUNCATE on TABLES to "anon";
+alter default privileges for role "postgres" in schema "storage" grant UPDATE on TABLES to "anon";
+alter default privileges for role "postgres" in schema "storage" grant DELETE on TABLES to "authenticated";
+alter default privileges for role "postgres" in schema "storage" grant INSERT on TABLES to "authenticated";
+alter default privileges for role "postgres" in schema "storage" grant MAINTAIN on TABLES to "authenticated";
+alter default privileges for role "postgres" in schema "storage" grant REFERENCES on TABLES to "authenticated";
+alter default privileges for role "postgres" in schema "storage" grant SELECT on TABLES to "authenticated";
+alter default privileges for role "postgres" in schema "storage" grant TRIGGER on TABLES to "authenticated";
+alter default privileges for role "postgres" in schema "storage" grant TRUNCATE on TABLES to "authenticated";
+alter default privileges for role "postgres" in schema "storage" grant UPDATE on TABLES to "authenticated";
+alter default privileges for role "postgres" in schema "storage" grant DELETE on TABLES to "service_role";
+alter default privileges for role "postgres" in schema "storage" grant INSERT on TABLES to "service_role";
+alter default privileges for role "postgres" in schema "storage" grant MAINTAIN on TABLES to "service_role";
+alter default privileges for role "postgres" in schema "storage" grant REFERENCES on TABLES to "service_role";
+alter default privileges for role "postgres" in schema "storage" grant SELECT on TABLES to "service_role";
+alter default privileges for role "postgres" in schema "storage" grant TRIGGER on TABLES to "service_role";
+alter default privileges for role "postgres" in schema "storage" grant TRUNCATE on TABLES to "service_role";
+alter default privileges for role "postgres" in schema "storage" grant UPDATE on TABLES to "service_role";
 insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types) values ('case-files','case-files',false,52428800,array['application/msword', 'application/pdf', 'application/vnd.ms-excel', 'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'image/jpeg', 'image/png', 'image/tiff']::text[]) on conflict (id) do update set name=excluded.name, public=excluded.public, file_size_limit=excluded.file_size_limit, allowed_mime_types=excluded.allowed_mime_types;
--- Cron job definitions are reproduced exactly as observed; required Vault secret names must be provisioned separately.
+-- Cron job definitions are reproduced as observed; Vault secrets must be provisioned separately.
 select cron.unschedule(jobid) from cron.job where jobname='tekgo-calendar-archive-after-7-days';
 select cron.schedule('tekgo-calendar-archive-after-7-days','0 1 * * *',$cron$
 
@@ -931,7 +1085,6 @@ select cron.schedule('tekgo-send-calendar-reminders','*/5 * * * *',$cron$
     ) as request_id;
   
 $cron$);
--- The source project also has Supabase-managed event triggers and a custom ensure_rls event trigger.
--- They are not recreated here because event-trigger creation privileges/managed dependencies
--- require platform-specific validation; RLS is explicitly enabled above for all captured tables.
+-- Supabase-managed event triggers are not recreated. The custom ensure_rls event trigger
+-- was observed and is documented in the inventory; RLS is explicitly enabled above.
 commit;

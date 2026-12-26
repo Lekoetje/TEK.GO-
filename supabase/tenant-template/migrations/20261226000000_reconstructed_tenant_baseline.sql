@@ -231,7 +231,7 @@ AS $function$
   where fm.user_id=(select auth.uid())
     and fm.active=true
   limit 1
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION private.is_firm_admin(p_firm_id uuid)
@@ -256,7 +256,7 @@ begin
  end if;
  return new;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.queue_calendar_reminders()
@@ -310,7 +310,7 @@ begin
 
   return new;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.claim_due_calendar_reminders(p_limit integer DEFAULT 100)
@@ -344,7 +344,7 @@ begin
   where r.id = due.id
   returning r.*;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.verify_tekgo_reminder_cron(p_timestamp text, p_signature text)
@@ -390,7 +390,7 @@ begin
 exception when others then
   return false;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.admin_get_firm_join_code()
@@ -406,7 +406,7 @@ begin
  if selected_firm is null then raise exception 'Admin access required'; end if;
  return query select f.name,f.join_code from public.firm_accounts f where f.id=selected_firm and f.status='active';
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.admin_list_firm_accounts()
@@ -422,7 +422,7 @@ begin
  return query select u.id,u.email::text,coalesce(u.raw_user_meta_data->>'full_name',''),u.email_confirmed_at,fm.role,fm.active,u.created_at
  from public.firm_members fm join auth.users u on u.id=fm.user_id where fm.firm_id=selected_firm order by u.created_at desc;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.admin_set_firm_member(p_email text, p_role text, p_active boolean)
@@ -450,7 +450,7 @@ begin
  update public.firm_members set role=p_role,active=coalesce(p_active,false) where user_id=target_id and firm_id=selected_firm;
  return 'Member access updated.';
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.rls_auto_enable()
@@ -483,7 +483,7 @@ BEGIN
      END IF;
   END LOOP;
 END;
-$function$
+$function$;
 
 create or replace function public.initialize_tenant_firm(p_name text,p_slug text)
 returns uuid

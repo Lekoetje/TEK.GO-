@@ -84,4 +84,32 @@ jobs:
           psql -h localhost -U postgres -d tekgo_test -v ON_ERROR_STOP=1 -c "select count(*) = 23 as twenty_three_policies from pg_policies where schemaname in ('public','storage');"
           psql -h localhost -U postgres -d tekgo_test -v ON_ERROR_STOP=1 -f supabase/control-plane/tests/control-plane.integration.sql
           psql -h localhost -U postgres -d tekgo_test -v ON_ERROR_STOP=1 -f supabase/tenant-template/tests/first-admin-bootstrap.integration.sql
-          psql -h localhost -U postgres -d tekgo_test -v ON_ERROR_STOP=1 -f supabase/functions/dropbox-backup/oauth-state.integration.sql"
+          psql -h localhost -U postgres -d tekgo_test -v ON_ERROR_STOP=1 -f supabase/functions/dropbox-backup/oauth-state.integration.sql
+
+      - name: Create isolated clean tenant test database
+        env:
+          PGPASSWORD: postgres
+        run: createdb -h localhost -U postgres tekgo_tenant_test
+      - name: Prepare tenant compatibility harness
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -f supabase/reconstructed/test-harness.sql
+      - name: Apply clean reconstructed tenant baseline
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -f supabase/tenant-template/migrations/20261226000000_reconstructed_tenant_baseline.sql
+      - name: Apply tenant onboarding and Dropbox migrations
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -f supabase/tenant-template/migrations/20261226120000_first_admin_invitation.sql
+          psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261225200000_atomic_dropbox_oauth_state_consumption.sql
+          psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261226100000_bind_dropbox_oauth_state_to_origin.sql
+      - name: Test clean tenant bootstrap and OAuth state
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -f supabase/tenant-template/tests/first-admin-bootstrap.integration.sql
+          psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -f supabase/functions/dropbox-backup/oauth-state.integration.sql
+          psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -c "select count(*) = 12 as tenant_tables_with_invites from pg_tables where schemaname='public';"
+          psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -c "select count(*) = 0 as no_platform_owner_table from pg_tables where schemaname='public' and tablename='platform_owners';""

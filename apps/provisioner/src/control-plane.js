@@ -23,8 +23,8 @@ export const controlPlane = {
   createInvitation: (env, firmId, email, tokenHash, expiresAt) => rpc(env, "create_tenant_admin_invitation", {
     p_firm_id: firmId, p_email: email, p_token_hash: tokenHash, p_expires_at: expiresAt,
   }),
-  confirmAdmin: (env, invitationId, tokenHash, userId, email, confirmedAt) => rpc(env, "confirm_tenant_admin_bootstrap", {
+  confirmAdmin: (env, invitationId, tokenHash, userId, email, confirmedAt, bootstrapCompletedAt) => rpc(env, "confirm_tenant_admin_bootstrap", {
     p_invitation_id: invitationId, p_token_hash: tokenHash, p_admin_user_id: userId,
-    p_confirmed_email: email, p_email_confirmed_at: confirmedAt,
+    p_confirmed_email: email, p_email_confirmed_at: confirmedAt, p_bootstrap_completed_at: bootstrapCompletedAt,
   }),
 };

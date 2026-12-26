@@ -362,7 +362,7 @@ begin
   select r.test_suite,r.result,r.report_sha256,r.created_at
   from control.release_validation_runs r
   where r.template_version=p_template_version
-  order by r.created_at desc;
+  order by r.created_at desc,r.id desc;
 end;
 $function$;
 
@@ -412,12 +412,14 @@ begin
   if v_release.release_state not in ('draft','testing') then raise exception 'Template release cannot be approved from its current state'; end if;
   select array_agg(required.suite_name) into v_missing
   from unnest(v_required) as required(suite_name)
-  where not exists(
-    select 1 from control.release_validation_runs r
+  where coalesce((
+    select r.result from control.release_validation_runs r
     where r.template_version=v_release.template_version
       and r.manifest_sha256=v_release.manifest_sha256
-      and r.test_suite=required.suite_name and r.result='passed'
-  );
+      and r.test_suite=required.suite_name
+    order by r.created_at desc,r.id desc
+    limit 1
+  ),'missing') <> 'passed';
   if coalesce(array_length(v_missing,1),0)>0 then
     raise exception 'Release is missing passing validation suites: %',array_to_string(v_missing,', ');
   end if;

@@ -29,6 +29,10 @@ begin
 
   if (select count(*) from control.platform_firms where id=v_firm) <> 1 then raise exception 'Duplicate firm created'; end if;
   if (select count(*) from public.owner_list_platform_firms()) <> 1 then raise exception 'Owner firm listing failed'; end if;
+  if (select count(*) from public.owner_list_approved_releases()) <> 1 then raise exception 'Approved release listing failed'; end if;
+  if not exists(select 1 from public.owner_list_platform_firms() where provisioning_state='REQUESTED' and current_step='VALIDATE') then
+    raise exception 'Owner dashboard provisioning state is missing';
+  end if;
 
   select lease_token into v_lease from public.claim_provisioning_job('ci-worker',180);
   if v_lease is null then raise exception 'Provisioning job was not claimed'; end if;

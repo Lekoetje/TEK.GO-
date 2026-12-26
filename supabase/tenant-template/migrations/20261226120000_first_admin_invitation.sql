@@ -57,6 +57,7 @@ declare
   v_firm_status text;
   v_existing_role text;
   v_existing_active boolean;
+  v_existing_firm_id uuid;
 begin
   if v_user_id is null then raise exception 'Sign in before completing administrator setup' using errcode='42501'; end if;
   if p_invitation_token is null or length(p_invitation_token)<32 or length(p_invitation_token)>256 then
@@ -95,14 +96,15 @@ begin
   for update;
   if found then raise exception 'This firm already has an active administrator'; end if;
 
-  select m.role,m.active into v_existing_role,v_existing_active
+  select m.role,m.active,m.firm_id into v_existing_role,v_existing_active,v_existing_firm_id
   from public.firm_members m where m.user_id=v_user_id
   for update;
   if found then
+    if v_existing_firm_id <> v_inv.firm_id then raise exception 'Account is registered to a different firm'; end if;
     if v_existing_active is true then raise exception 'Account is already active'; end if;
     update public.firm_members
-      set firm_id=v_inv.firm_id,role='admin',active=true
-      where user_id=v_user_id and active is false;
+      set role='admin',active=true
+      where user_id=v_user_id and firm_id=v_inv.firm_id and active is false;
   else
     insert into public.firm_members(user_id,firm_id,role,active)
     values(v_user_id,v_inv.firm_id,'admin',true);

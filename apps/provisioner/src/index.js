@@ -272,6 +272,11 @@ async function tenantInitializeFirm(project, job) {
   return id;
 }
 
+function escapeHtml(value) {
+  return String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+}
+
 async function resendEmail(env, invite) {
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -285,7 +290,7 @@ async function resendEmail(env, invite) {
       to: [invite.email],
       subject: "Your TEK.Go firm administrator invitation",
       text: `You have been invited to administer ${invite.firm_name}. Open this link to verify your email and complete setup: ${invite.invite_url}`,
-      html: `<p>You have been invited to administer <strong>${invite.firm_name}</strong>.</p><p><a href="${invite.invite_url}">Verify your email and complete administrator setup</a></p><p>This one-time invitation expires at ${invite.expires_at}.</p>`,
+      html: `<p>You have been invited to administer <strong>${escapeHtml(invite.firm_name)}</strong>.</p><p><a href="${escapeHtml(invite.invite_url)}">Verify your email and complete administrator setup</a></p><p>This one-time invitation expires at ${invite.expires_at}.</p>`,
     }),
   });
   if (!response.ok) throw new ProvisioningError("ADMIN_INVITATION_EMAIL_FAILED", response.status >= 500 || response.status === 429);

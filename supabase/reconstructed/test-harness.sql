@@ -37,6 +37,7 @@ create schema if not exists vault;
 create schema if not exists cron;
 create schema if not exists net;
 create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
 
 create table auth.users (
   id uuid primary key,
@@ -69,11 +70,5 @@ create or replace function cron.unschedule(bigint) returns boolean language sql 
 create or replace function cron.schedule(text,text,text) returns bigint language sql as $$ select 1::bigint $$;
 create or replace function net.http_post(url text, headers jsonb, body jsonb, timeout_milliseconds integer) returns bigint language sql as $$ select 1::bigint $$;
 
-create or replace function extensions.gen_random_bytes(integer) returns bytea
-language sql immutable as $$ select decode(repeat('00', $1 * 2), 'hex') $$;
-create or replace function extensions.digest(bytea,text) returns bytea
-language sql immutable as $$ select decode(md5(encode($1,'hex')) || md5('x' || encode($1,'hex')), 'hex') $$;
-create or replace function extensions.hmac(bytea,bytea,text) returns bytea
-language sql immutable as $$ select decode(repeat('00', 32), 'hex') $$;
 
 set search_path to public, extensions;

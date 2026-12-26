@@ -3,19 +3,19 @@
     {
       "name": "tekgo-send-calendar-reminders",
       "schedule": "*/5 * * * *",
-      "function": "send-calendar-reminders",
+      "edge_function": "send-calendar-reminders",
       "enabled": true,
       "required_vault_secret": "tekgo_reminder_cron_hmac"
     },
     {
       "name": "tekgo-archive-old-calendar-events",
       "schedule": "0 2 * * *",
-      "function": "archive-old-calendar-events",
+      "sql_function": "public.archive_old_calendar_events",
       "enabled": true
     }
   ],
   "notes": [
     "Use a unique HMAC secret per tenant.",
-    "Do not enable cron until the corresponding Edge Function is deployed and the tenant Vault secret is verified."
+    "Do not enable reminder cron until the corresponding Edge Function is deployed and the tenant Vault secret is verified."
   ]
 }

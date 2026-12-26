@@ -309,9 +309,12 @@ async function showApp(){
  const {data:{user},error:userError}=await sb.auth.getUser();
  if(userError||!user){await sb.auth.signOut();showLogin();toast(userError?.message||"Please sign in again.");return;}
  const inviteToken=window.TEKGO_ADMIN_INVITATION_TOKEN||sessionStorage.getItem("tekgo-admin-invite");
+ const invitationUser=sessionStorage.getItem("tekgo-admin-invite-user");
+ if(inviteToken&&invitationUser&&invitationUser!==user.id){await sb.auth.signOut();showLogin();toast("This administrator invitation is bound to a different account.");return;}
  if(inviteToken){
   const {data:bootstrapped,error:bootstrapError}=await sb.rpc("bootstrap_first_firm_admin",{p_invitation_token:inviteToken});
   if(bootstrapError||bootstrapped!==true){showLogin();toast(bootstrapError?.message||"First administrator setup could not be confirmed.");return;}
+  sessionStorage.setItem("tekgo-admin-invite-user",user.id);
  }
  const {data:member,error:memberError}=await sb.from("firm_members").select("role,active,firm_id").eq("user_id",user.id).maybeSingle();
  if(memberError||!member?.active){await sb.auth.signOut();showLogin();toast(memberError?.message||"Your account is not an active member of this firm.");return;}

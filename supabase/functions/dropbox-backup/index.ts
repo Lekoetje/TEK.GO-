@@ -37,10 +37,14 @@ async function decrypt(value: string) {
 }
 async function userFromRequest(req: Request) {
   const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
-  if (!token) throw new Error("Please sign in again.");
+  if (!token) throw new AuthorizationError("Please sign in again.", 401);
   const r = await fetch(SUPABASE_URL + "/auth/v1/user", { headers: { apikey: ANON_KEY, Authorization: "Bearer " + token } });
-  if (!r.ok) throw new Error("Your sign-in session is invalid.");
+  if (!r.ok) throw new AuthorizationError("Your sign-in session is invalid.", 401);
   return await r.json();
+}
+class RequestError extends Error {
+  status = 400;
+  constructor(message: string) { super(message); this.name = "RequestError"; }
 }
 class AuthorizationError extends Error {
   status: number;
@@ -134,7 +138,7 @@ async function updateRun(id: string, patch: Record<string, unknown>) {
 async function runBackup(firmId: string, userId: string, options: { scope?: string; case_ids?: string[] }) {
   const scope = options.scope === "selected" ? "selected" : "full";
   const selectedIds = [...new Set((Array.isArray(options.case_ids) ? options.case_ids : []).filter((id): id is string => typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)))];
-  if (scope === "selected" && !selectedIds.length) throw new Error("Select at least one case file for a selected backup.");
+  if (scope === "selected" && !selectedIds.length) throw new RequestError("Select at least one case file for a selected backup.");
   const connResp = await fetch(DB + "firm_dropbox_connections?firm_id=eq." + encodeURIComponent(firmId) + "&select=encrypted_refresh_token", { headers: serviceHeaders });
   const connections = await connResp.json();
   if (!connResp.ok || !connections.length) throw new Error("Connect this firm's Dropbox before starting a backup.");
@@ -271,7 +275,7 @@ Deno.serve(async (req: Request) => {
       return json({ connected: !!rows.length, account_name: rows[0]?.dropbox_account_name || null, connected_at: rows[0]?.connected_at || null, recent_backups: runsResp.ok ? runs : [] });
     }
     if (body.action === "backup") {
-      if (body.approved !== true) throw new Error("Backup requires your explicit approval.");
+      if (body.approved !== true) throw new RequestError("Backup requires your explicit approval.");
       return json(await runBackup(firmId, user.id, { scope: body.scope, case_ids: body.case_ids }));
     }
     if (body.action === "disconnect") {
@@ -279,9 +283,14 @@ Deno.serve(async (req: Request) => {
       if (!r.ok) throw new Error("Could not disconnect Dropbox.");
       return json({ disconnected: true });
     }
-    return json({ error: "Unknown action." }, 400);
+    throw new RequestError("Unknown action.");
   } catch (error) {
-    const status = error instanceof AuthorizationError || error instanceof OAuthStateConsumptionError ? error.status : 400;
-    return json({ error: error instanceof Error ? error.message : "Request failed." }, status);
+    if (error instanceof RequestError || error instanceof AuthorizationError || error instanceof OAuthStateConsumptionError) {
+      return json({ error: error.message }, error.status);
+    }
+    // Provider/database response bodies may contain sensitive implementation
+    // details. Keep diagnostic logs minimal and return a generic server error.
+    console.error("Dropbox request failed:", error instanceof Error ? error.name : "UnknownError");
+    return json({ error: "Dropbox request could not be completed. Please try again or contact support." }, 500);
   }
 });

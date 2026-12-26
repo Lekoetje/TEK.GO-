@@ -25,7 +25,7 @@ export async function bootstrapTenant() {
   if (tenant.bootstrapRequired && !invitationToken) throw new Error("A valid first-administrator invitation is required to initialize this firm.");
   window.TEKGO_TENANT_CONFIG = tenant;
   window.TEKGO_ADMIN_INVITATION_TOKEN = tenant.bootstrapRequired ? invitationToken : null;
-  if (!tenant.bootstrapRequired) window.sessionStorage.removeItem("tekgo-admin-invite");
+  if (!tenant.bootstrapRequired) { window.sessionStorage.removeItem("tekgo-admin-invite"); window.sessionStorage.removeItem("tekgo-admin-invite-user"); }
   if (params.has("admin_invite")) { params.delete("admin_invite"); const cleanUrl = window.location.pathname + (params.toString() ? "?" + params.toString() : "") + window.location.hash; window.history.replaceState(null, "", cleanUrl); }
   window.tekGoSupabaseClients = {
     remembered: createClient(tenant.projectUrl, tenant.publishableKey, {

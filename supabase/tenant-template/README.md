@@ -1,0 +1,36 @@
+# TEK.Go tenant template
+
+This directory is the reproducible tenant database/configuration baseline for new independent firm projects.
+
+## Important provenance
+
+- `20261226000000_reconstructed_tenant_baseline.sql` is a reconstructed current-state baseline from read-only schema inventory of the TEK.Go test/pitch project. It is **not** the original 21-migration history.
+- The original 21 applied migration SQL source files have not been recovered. Do not rename this reconstructed baseline as historical source.
+- Apply these migrations only to a new, empty tenant project. Never execute them against the existing shared test/pitch project.
+
+## Migration order
+
+1. `20261226000000_reconstructed_tenant_baseline.sql` — tenant tables, functions, triggers, RLS, grants, indexes, storage and scheduled-job foundation.
+2. `20261226020000_atomic_dropbox_oauth_state_consumption.sql` — single-use atomic OAuth-state consumption.
+3. `20261226030000_bind_dropbox_oauth_state_to_origin.sql` — transitional single-origin binding.
+4. `20261226120000_first_admin_invitation.sql` — one-time first-administrator bootstrap, service-only invitation installation, audit, and Vault reminder-secret provisioning.
+
+## Tenant defaults
+
+- Each firm receives a separate Supabase project, Auth, database, Storage and Edge Functions.
+- The `case-files` bucket is private with a 50 MB per-file limit and the approved office/PDF/image MIME types.
+- Firm data is protected by tenant RLS; join-code access is through controlled RPCs, not direct column reads.
+- Email confirmation is required; signup remains enabled for firm access-code onboarding, with administrator approval for ordinary members.
+- The first firm administrator is invited through a one-time token and becomes active only after email verification and the atomic bootstrap RPC.
+- Calendar reminders are enabled with timestamped HMAC verification and a per-tenant Vault secret.
+- Dropbox backup is intentionally disabled in the tenant UI and is not deployed until the central OAuth callback-broker/token-handoff design is completed and reviewed.
+
+## Configuration
+
+- `config/auth-config-spec.json` describes the tenant Auth/SMTP policy; the provisioner maps it to the Supabase Management API.
+- `config/storage-config.json` and `config/cron-config.json` document the intended Storage and scheduled-job configuration.
+- The shared tenant frontend's `apps/tenant/runtime-config.js` must be populated with the dedicated control-plane URL and publishable key before that frontend is deployed. It contains no service-role credentials.
+
+## Validation status
+
+Local PostgreSQL integration tests and Deno/unit checks run in GitHub Actions. They do not replace a clean real-Supabase project test, actual Auth/SMTP verification, browser testing, or backup/restore acceptance. The template must remain marked not provisioning-ready until those gates pass.

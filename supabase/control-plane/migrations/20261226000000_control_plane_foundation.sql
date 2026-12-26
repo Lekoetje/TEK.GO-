@@ -665,11 +665,11 @@ begin
   limit 1;
   if not found then return; end if;
   v_token := gen_random_uuid();
-  update control.provisioning_jobs
+  update control.provisioning_jobs as pj
   set state='CLAIMED',worker_id=p_worker_id,lease_token=v_token,
       lease_expires_at=clock_timestamp()+make_interval(secs=>p_lease_seconds),
-      attempt_count=attempt_count+1,updated_at=clock_timestamp()
-  where id=v_job.id;
+      attempt_count=pj.attempt_count+1,updated_at=clock_timestamp()
+  where pj.id=v_job.id;
   insert into control.provisioning_events(job_id,actor_kind,actor_id,from_state,to_state,step,outcome)
   values(v_job.id,'worker',p_worker_id,v_job.state,'CLAIMED',v_job.current_step,'started');
   return query

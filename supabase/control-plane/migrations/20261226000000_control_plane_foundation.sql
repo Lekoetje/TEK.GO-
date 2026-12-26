@@ -943,7 +943,8 @@ begin
   select * into v_inv from control.tenant_admin_invitations where id=p_invitation_id for update;
   if not found then raise exception 'Invitation not found'; end if;
   if v_inv.consumed_at is not null then return coalesce(v_inv.admin_user_id=p_admin_user_id and v_inv.bootstrap_completed_at is not null,false); end if;
-  if p_token_hash is null or p_token_hash !~ '^[0-9a-f]{64}  if p_admin_user_id is null or p_email_confirmed_at is null then raise exception 'Verified tenant administrator is required'; end if;
+  if p_token_hash is null or p_token_hash !~ '^[0-9a-f]{64}$' or v_inv.revoked_at is not null or v_inv.token_hash<>p_token_hash then raise exception 'Invitation is invalid or expired'; end if;
+  if p_admin_user_id is null or p_email_confirmed_at is null then raise exception 'Verified tenant administrator is required'; end if;
   if lower(btrim(coalesce(p_confirmed_email,''))) <> v_inv.email then raise exception 'Verified Auth email does not match the invitation'; end if;
   if not exists(select 1 from control.platform_firms f where f.id=v_inv.firm_id and f.status='provisioning') then raise exception 'Firm is no longer in provisioning state'; end if;
   if p_email_confirmed_at > clock_timestamp() or p_email_confirmed_at < v_inv.created_at then raise exception 'Invalid email verification timestamp'; end if;

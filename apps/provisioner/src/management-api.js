@@ -24,6 +24,8 @@ export const managementApi = {
     method: "POST", body: JSON.stringify({ name, query }),
   }),
   patchAuthConfig: (env, ref, body) => managementRequest(env, `/projects/${encodeURIComponent(ref)}/config/auth`, { method: "PATCH", body: JSON.stringify(body) }),
+  getAuthConfig: (env, ref) => managementRequest(env, `/projects/${encodeURIComponent(ref)}/config/auth`),
+  listFunctions: (env, ref) => managementRequest(env, `/projects/${encodeURIComponent(ref)}/functions`),
   setSecrets: (env, ref, secrets) => managementRequest(env, `/projects/${encodeURIComponent(ref)}/secrets`, { method: "POST", body: JSON.stringify(secrets) }),
   deployFunction: async (env, ref, slug, files, metadata) => {
     const archive = {};

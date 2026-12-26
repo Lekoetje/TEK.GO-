@@ -76,7 +76,7 @@
       const quote=make("td");
       if(firm.cost_quote_amount===null||firm.cost_quote_amount===undefined){quote.append(make("div","Awaiting quote"));}
       else{
-        quote.append(make("div",firm.cost_quote_amount+" "+firm.cost_quote_currency));
+        quote.append(make("div",firm.cost_quote_amount+" "+firm.cost_quote_currency+" / "+firm.cost_quote_recurrence));
         quote.append(make("div",firm.cost_quote_reference||""));
         quote.append(make("div",firm.cost_approved_at?"Approved":"Approval required"));
       }
@@ -98,21 +98,25 @@
   }
 
   async function quoteForm(firm){
-    const amount=prompt("Monthly infrastructure cost amount ("+(firm.cost_quote_currency||"USD")+"):",String(firm.cost_quote_amount??0));
+    const amount=prompt("Infrastructure cost amount:",String(firm.cost_quote_amount??0));
     if(amount===null)return;
+    if(amount.trim()===""||!Number.isFinite(Number(amount))||Number(amount)<0){notice("Enter a valid non-negative cost amount.",true);return;}
+    const recurrence=(prompt("Cost recurrence: hourly or monthly",firm.cost_quote_recurrence||"monthly")||"").toLowerCase();
+    if(!["hourly","monthly"].includes(recurrence)){notice("Recurrence must be hourly or monthly.",true);return;}
+    if(Number(amount)===0&&!confirm("Confirm the upstream project quote is exactly zero "+recurrence+" cost?"))return;
     const currency=(prompt("Three-letter currency code:",firm.cost_quote_currency||"USD")||"").toUpperCase();
     if(!/^[A-Z]{3}$/.test(currency)){notice("Invalid currency code.",true);return;}
     const reference=prompt("Quote reference / source (no credentials):",firm.cost_quote_reference||"Supabase project cost quote");
     if(!reference)return;
     const expires=new Date(Date.now()+24*60*60*1000).toISOString();
-    const {error}=await client.rpc("owner_set_provisioning_cost_quote",{p_job_id:firm.job_id,p_amount:Number(amount),p_currency:currency,p_reference:reference,p_expires_at:expires});
+    const {error}=await client.rpc("owner_set_provisioning_cost_quote",{p_job_id:firm.job_id,p_amount:Number(amount),p_currency:currency,p_recurrence:recurrence,p_reference:reference,p_expires_at:expires});
     if(error){notice(error.message,true);return;}
     await refreshDashboard();
   }
   async function approveQuote(firm){
     const ok=confirm("Approve exactly "+firm.cost_quote_amount+" "+firm.cost_quote_currency+" for "+firm.name+"? This authorizes infrastructure provisioning when all other checks pass.");
     if(!ok)return;
-    const {error}=await client.rpc("owner_approve_provisioning_cost",{p_job_id:firm.job_id,p_amount:firm.cost_quote_amount,p_currency:firm.cost_quote_currency});
+    const {error}=await client.rpc("owner_approve_provisioning_cost",{p_job_id:firm.job_id,p_amount:firm.cost_quote_amount,p_currency:firm.cost_quote_currency,p_recurrence:firm.cost_quote_recurrence});
     if(error){notice(error.message,true);return;}
     await refreshDashboard();
   }

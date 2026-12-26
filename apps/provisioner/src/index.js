@@ -28,7 +28,6 @@ async function controlRpc(env, name, args) {
     method: "POST",
     headers: {
       apikey: env.CONTROL_PLANE_SUPABASE_SECRET_KEY,
-      Authorization: `Bearer ${env.CONTROL_PLANE_SUPABASE_SECRET_KEY}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify(args),
@@ -40,7 +39,7 @@ async function controlRpc(env, name, args) {
 async function tenantRpc(projectUrl, serviceKey, name, args) {
   const response = await fetch(`${projectUrl}/rest/v1/rpc/${name}`, {
     method: "POST",
-    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, "Content-Type": "application/json" },
+    headers: { apikey: serviceKey, "Content-Type": "application/json" },
     body: JSON.stringify(args),
   });
   if (!response.ok) throw new ProvisioningError(`TENANT_RPC_${name.toUpperCase()}_${response.status}`, response.status >= 500);
@@ -52,7 +51,6 @@ async function tenantRequest(projectUrl, serviceKey, path, options = {}) {
     ...options,
     headers: {
       apikey: serviceKey,
-      Authorization: `Bearer ${serviceKey}`,
       ...(options.body ? { "Content-Type": "application/json" } : {}),
       ...(options.headers || {}),
     },
@@ -259,7 +257,7 @@ async function verifyTenant(env, job, project) {
     throw new ProvisioningError("TENANT_FIRM_BOOTSTRAP_CHECK_FAILED", false);
   }
   const bucketResponse = await fetch(`${project.projectUrl}/storage/v1/bucket/case-files`, {
-    headers: { apikey: project.serviceKey, Authorization: `Bearer ${project.serviceKey}` },
+    headers: { apikey: project.serviceKey },
   });
   if (!bucketResponse.ok) throw new ProvisioningError("TENANT_PRIVATE_STORAGE_BUCKET_MISSING", false);
   const bucket = await bucketResponse.json();

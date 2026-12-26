@@ -25,7 +25,11 @@ jobs:
       - name: Check browser application JavaScript syntax
         run: |
           node --check apps/tenant/tenant-app.mjs
+          node --check apps/tenant/tenant-bootstrap.js
+          node --check apps/tenant/tenant-route.js
+          node --check apps/tenant/runtime-config.js
           node --check apps/control-plane/app.js
+          node --check apps/control-plane/runtime-config.js
           node --check apps/tenant/tenant-bootstrap.js
           node --check apps/tenant/tenant-route.js
           node --check scripts/record-template-validation.mjs
@@ -48,7 +52,7 @@ jobs:
         run: |
           npm install --omit=dev --ignore-scripts
           node --input-type=module -e "import('./src/index.js').then(() => process.stdout.write('provisioner module loaded\\n'))"
-          node --test src/deployment.test.js src/service-auth.test.js
+          node --test src/deployment.test.js src/service-auth.test.js ../../apps/tenant/tenant-route.test.js
       - name: Build and verify immutable tenant release bundle
         run: |
           bash scripts/build-tenant-release.sh 0.5.0

@@ -6,6 +6,8 @@ declare
   v_admin uuid := 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
   v_firm uuid;
   v_firm2 uuid;
+  v_canonical_origin text;
+  v_origin_token text;
   v_job uuid;
   v_job2 uuid;
   v_lease uuid;
@@ -33,11 +35,11 @@ begin
     if sqlerrm='Platform owner RPC accepted aal1' then raise; end if;
   end;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',v_owner::text,'aal','aal2')::text,false);
-  select firm_id,job_id into v_firm,v_job
-  from public.owner_create_firm_request('Test Firm','test-firm','admin@firm.test','eu-west-2','1.0.0','cccccccc-cccc-4ccc-8ccc-cccccccccccc');
+  select firm_id,job_id,canonical_origin,verification_token into v_firm,v_job,v_canonical_origin,v_origin_token
+  from public.owner_create_firm_request('Test Firm','test-firm','admin@firm.test','eu-west-2','1.0.0','https://firm.example','cccccccc-cccc-4ccc-8ccc-cccccccccccc');
 
   select firm_id,job_id into v_firm,v_job2
-  from public.owner_create_firm_request('Test Firm','test-firm','admin@firm.test','eu-west-2','1.0.0','cccccccc-cccc-4ccc-8ccc-cccccccccccc');
+  from public.owner_create_firm_request('Test Firm','test-firm','admin@firm.test','eu-west-2','1.0.0','https://firm.example','cccccccc-cccc-4ccc-8ccc-cccccccccccc');
   if v_job <> v_job2 then raise exception 'Idempotent request did not return the original job'; end if;
 
   if (select count(*) from control.platform_firms where id=v_firm) <> 1 then raise exception 'Duplicate firm created'; end if;
@@ -74,8 +76,8 @@ begin
 
   insert into control.tenant_projects(firm_id,project_ref,project_url,publishable_key,region,template_version,project_status,secret_bundle_ref)
   values(v_firm,'tenant-project-ref','https://tenant-project.supabase.co','sb_publishable_test_key_123456','eu-west-2','1.0.0','ready','cloudflare:tekgo/test-firm');
-  insert into control.tenant_origins(firm_id,origin_id,canonical_origin,status,verified_at)
-  values(v_firm,'tekgo-primary','https://firm.example','verified',now());
+  if v_canonical_origin<>'https://firm.example' or v_origin_token is null then raise exception 'Canonical-origin verification challenge was not returned'; end if;
+  if not public.mark_tenant_origin_verified(v_firm,'tekgo-primary',v_origin_token) then raise exception 'Canonical-origin verification failed'; end if;
   update control.tenant_licenses set status='trial' where firm_id=v_firm;
 
   if not public.record_provisioning_step(v_job,'ci-worker',v_lease,'CLAIMED','PROJECT_CREATING','PROJECT_CREATE') then raise exception 'PROJECT_CREATING transition failed'; end if;
@@ -106,7 +108,7 @@ begin
 
   -- A non-zero infrastructure quote must be explicitly approved at the exact amount.
   select firm_id,job_id into v_firm2,v_job2
-  from public.owner_create_firm_request('Paid Test Firm','paid-test-firm','admin2@firm.test','eu-west-2','1.0.0','dddddddd-dddd-4ddd-8ddd-dddddddddddd');
+  from public.owner_create_firm_request('Paid Test Firm','paid-test-firm','admin2@firm.test','eu-west-2','1.0.0','https://paid.example','dddddddd-dddd-4ddd-8ddd-dddddddddddd');
   perform public.owner_set_tenant_license(v_firm2,'pilot','trial',null);
   perform public.owner_set_provisioning_cost_quote(v_job2,5.00,'USD','monthly','Supabase project monthly cost quote',now()+interval '1 day');
   select job_id into v_claimed_job from public.claim_provisioning_job('ci-worker-2',180);

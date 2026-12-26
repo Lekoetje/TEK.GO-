@@ -1,5 +1,5 @@
 {
-  "manifest_version": "0.3.0",
+  "manifest_version": "0.4.0",
   "template_id": "TEKGO-TENANT-TEMPLATE",
   "status": "INCOMPLETE_NOT_PROVISIONING_READY",
   "classification": "recovery_manifest",
@@ -51,14 +51,58 @@
       "name": "send-calendar-reminders",
       "deployed_version": 9,
       "repository_source": "supabase/functions/send-calendar-reminders/index.ts",
-      "status": "DEPLOYED_REPOSITORY_MISMATCH_REVIEWED",
+      "status": "DEPLOYED_V9_SOURCE_RECOVERED_AND_RESTORED_IN_REPOSITORY_VERIFIER_DEPENDENCIES_PARTIALLY_UNRESOLVED",
       "deployed_source_sha256": "33a920a66a4a34b0413499d68dbebf503f044751f871597f28f869b86c4ab9be",
       "deployment_verify_jwt": true,
       "findings": [
-        "Deployed v9 requires x-tekgo-cron-timestamp and x-tekgo-cron-signature and verifies them through verify_tekgo_reminder_cron before claiming reminders.",
-        "Repository source lacks the HMAC verification guard and returns internal processing errors in its 500 response; deployed v9 logs details server-side and returns a generic error."
+        "Previous repository source omitted timestamp and signature validation and the verify_tekgo_reminder_cron RPC call before claim_due_calendar_reminders.",
+        "Previous repository outer catch exposed internal exception text in the HTTP 500 response; deployed v9 logs the error server-side and returns a generic error.",
+        "Exact deployed v9 source has been recovered and restored to the repository; no HMAC algorithm or verifier implementation was reconstructed."
       ],
-      "required_action": "Do not deploy repository source over v9. Reconcile source with deployed HMAC guard and add parity tests."
+      "required_action": "Keep deployed v9 security behavior. Do not alter verifier semantics or deploy until verifier, secret, cron caller, JWT credential and claim RPC dependencies are recovered and reviewed.",
+      "repository_source_provenance": "Exact index.ts content recovered read-only from deployed version 9 and copied without functional edits.",
+      "repository_blob_sha_after_restore": "2f6d38262877814a3bbcb92ef39e881bc3e3dd96",
+      "deployment_settings": {
+        "verify_jwt": true,
+        "import_map": false,
+        "entrypoint": "index.ts"
+      },
+      "environment_variable_names": [
+        "SUPABASE_URL",
+        "SUPABASE_SERVICE_ROLE_KEY",
+        "RESEND_API_KEY",
+        "TEKGO_FROM_EMAIL"
+      ],
+      "authentication": {
+        "required_headers": [
+          "x-tekgo-cron-timestamp",
+          "x-tekgo-cron-signature"
+        ],
+        "timestamp_format": "10 or more decimal digits",
+        "signature_format": "64 hexadecimal characters",
+        "verifier_rpc": "verify_tekgo_reminder_cron",
+        "verifier_arguments": [
+          "p_timestamp",
+          "p_signature"
+        ],
+        "verifier_expected_result": "JSON boolean true",
+        "claim_rpc": "claim_due_calendar_reminders",
+        "ordering": "Verifier must return true before claim RPC is called."
+      },
+      "recovery_evidence": {
+        "source_retrieval": "Supabase read-only get_edge_function response",
+        "recovered_source_sha256": "33a920a66a4a34b0413499d68dbebf503f044751f871597f28f869b86c4ab9be",
+        "regression_checklist": "docs/security/send-calendar-reminders-v9-regression-checklist.md",
+        "static_comparison": "Completed; deployed v9 includes the authentication gate absent from prior repository source."
+      },
+      "unresolved_dependencies": [
+        "Authoritative definition/body of verify_tekgo_reminder_cron not recovered.",
+        "HMAC canonical message, algorithm, timestamp freshness tolerance and replay protections not independently verified.",
+        "Verifier secret/config storage location, variable name, provisioning and rotation requirements not recovered.",
+        "Cron scheduler definition and caller implementation that generates signature headers not recovered.",
+        "Gateway JWT credential source for verify_jwt=true cron invocation not recovered.",
+        "Authoritative definition and privileges/dependencies of claim_due_calendar_reminders not recovered."
+      ]
     },
     {
       "name": "dropbox-backup",
@@ -130,7 +174,8 @@
     "docs/security/A20-join-code-regression-checklist.md",
     "supabase/migrations/20261225190000_first_firm_administrator_bootstrap.sql",
     "docs/security/first-firm-administrator-regression-checklist.md",
-    "docs/security/phase-0c-dropbox-security-review.md"
+    "docs/security/phase-0c-dropbox-security-review.md",
+    "docs/security/send-calendar-reminders-v9-regression-checklist.md"
   ],
   "provisioning_ready": false,
   "blocking_items": [
@@ -146,9 +191,13 @@
     "Dropbox OAuth state consumption is non-atomic and needs a single-use concurrency-safe operation",
     "Dropbox production origin is hardcoded; tenant-origin allowlisting and redirect binding are not implemented",
     "Dropbox runtime configuration validation is incomplete",
-    "send-calendar-reminders deployed v9 contains an HMAC cron guard missing from repository source; source parity must be restored without redeploying the weaker repository copy"
+    "send-calendar-reminders deployed v9 contains an HMAC cron guard missing from repository source; source parity must be restored without redeploying the weaker repository copy",
+    "send-calendar-reminders v9 verifier RPC definition and HMAC algorithm/configuration remain unrecovered",
+    "Reminder cron caller, signature generation, replay/freshness contract and gateway JWT credential remain unrecovered",
+    "claim_due_calendar_reminders definition and privilege/dependency inventory remain unrecovered",
+    "send-calendar-reminders v9 regression checklist has not yet been executed in an isolated test environment"
   ],
-  "recovery_update": "0.3.0",
+  "recovery_update": "0.4.0",
   "provisioning_readiness": {
     "clean_project_reproduction": "NOT_VERIFIED",
     "readiness_gates": [
@@ -164,7 +213,10 @@
       "End-to-end clean-tenant test and security regression suite pass",
       "Dropbox admin-only authorization and callback membership revalidation tests pass",
       "OAuth state is atomically single-use and tenant redirects are strictly allowlisted",
-      "send-calendar-reminders deployed v9 HMAC guard is reconciled into maintained source and deployment configuration"
+      "send-calendar-reminders deployed v9 HMAC guard is reconciled into maintained source and deployment configuration",
+      "send-calendar-reminders v9 source parity verified against deployed source hash",
+      "verify_tekgo_reminder_cron implementation, secret configuration, replay/freshness behavior and cron caller recovered and reviewed",
+      "Reminder v9 valid/invalid/missing/expired/verifier-unavailable/no-claim regression tests pass in isolated environment"
     ]
   }
 }

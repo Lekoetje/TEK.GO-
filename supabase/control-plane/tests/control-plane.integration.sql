@@ -171,8 +171,8 @@ $$;
 
 do $$
 begin
-  if (select count(*) from pg_tables where schemaname='control' and rowsecurity) <> 10 then
-    raise exception 'Expected RLS on all ten control-plane tables';
+  if (select count(*) from pg_tables where schemaname='control' and rowsecurity) <> 11 then
+    raise exception 'Expected RLS on all eleven control-plane tables';
   end if;
   if has_table_privilege('authenticated','control.platform_firms','select') then
     raise exception 'Authenticated role can directly read control-plane firms';

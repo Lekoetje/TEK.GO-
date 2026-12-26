@@ -46,6 +46,8 @@ create table control.tenant_projects (
   check (length(secret_bundle_ref) > 0)
 );
 
+create unique index tenant_projects_tenant_firm_id_unique on control.tenant_projects(tenant_firm_id) where tenant_firm_id is not null;
+
 create table control.tenant_origins (
   id uuid primary key default gen_random_uuid(),
   firm_id uuid not null references control.platform_firms(id) on delete restrict,

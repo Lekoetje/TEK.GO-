@@ -55,7 +55,7 @@
       <p>Register an immutable release bundle as testing. Approval remains blocked until every required validation suite passes against the exact manifest checksum.</p>
       <form id="registerReleaseForm">
         <div class="grid">
-          <div class="field"><label for="releaseVersionInput">Template version</label><input id="releaseVersionInput" placeholder="1.0.0" pattern="[0-9]+\\.[0-9]+\\.[0-9]+" required></div>
+          <div class="field"><label for="releaseVersionInput">Template version</label><input id="releaseVersionInput" placeholder="1.0.0" pattern="[0-9]+[.][0-9]+[.][0-9]+" required></div>
           <div class="field"><label for="minimumPlatformVersion">Minimum platform version</label><input id="minimumPlatformVersion" placeholder="1.0.0" required></div>
           <div class="field"><label for="manifestSha">Manifest SHA-256</label><input id="manifestSha" minlength="64" maxlength="64" required></div>
           <div class="field"><label for="bundleKey">R2 bundle key</label><input id="bundleKey" placeholder="releases/1.0.0/tenant-template.zip" required></div>

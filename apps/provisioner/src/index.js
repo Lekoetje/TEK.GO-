@@ -3,7 +3,7 @@ import { controlPlane } from "./control-plane.js";
 import { managementApi } from "./management-api.js";
 import {
   decryptJson, dnsTxtMatches, encryptJson, normalizeCanonicalOrigin,
-  projectName, randomHex, sha256Hex,
+  projectName, randomHex, selectCronGatewayToken, sha256Hex,
 } from "./security.js";
 
 class ProvisioningError extends Error {
@@ -162,14 +162,14 @@ async function ensureProject(env, job, workerId) {
   if (!secret) secret = await managementApi.createApiKey(env, ref, { type: "secret", name: "tekgo-provisioner" });
   const publishableKey = publishable.api_key || publishable.key;
   const serviceKey = secret.api_key || secret.key;
-  const legacyAnonKey = legacyAnon?.api_key || legacyAnon?.key || null;
-  const anonJwt = legacyAnonKey || publishableKey;
-  if (!publishableKey || !serviceKey || !anonJwt) throw new ProvisioningError("SUPABASE_PROJECT_API_KEYS_MISSING", false);
+  if (!publishableKey || !serviceKey) throw new ProvisioningError("SUPABASE_PROJECT_API_KEYS_MISSING", false);
+  const cronGateway = selectCronGatewayToken(keys, publishableKey);
+  const anonJwt = cronGateway.token;
 
   const projectUrl = `https://${ref}.supabase.co`;
   const secretBundleRef = `tenant/${job.firm_id}/bundle.enc`;
   const reminderHmac = randomHex(32);
-  const verifyJwt = Boolean(legacyAnonKey && /^[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$/.test(legacyAnonKey));
+  const verifyJwt = cronGateway.verifyJwt;
   const serviceKeyType = secret.name === "service_role" || secret.type === "service_role" ? "legacy_service_role" : "secret";
   const secretBundle = { database_password: dbPassword, service_key: serviceKey, service_key_type: serviceKeyType, anon_jwt: anonJwt, reminder_hmac: reminderHmac, created_at: new Date().toISOString() };
   await env.TENANT_SECRET_STORE.put(secretBundleRef, await encryptJson(secretBundle, env.TENANT_SECRET_ENCRYPTION_KEY));

@@ -2,6 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { consumeOAuthState, OAuthStateConsumptionError } from "./oauth-state.ts";
 import { isValidOriginConfig } from "./origin-config.ts";
 import { isFirmScopedStoragePath } from "./backup-path.ts";
+import { isValidDropboxRuntimeConfig } from "./runtime-config.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -14,6 +15,11 @@ const APP_ORIGIN = Deno.env.get("TEKGO_APP_ORIGIN") || "";
 const ORIGIN_ID = Deno.env.get("TEKGO_ORIGIN_ID") || "";
 const DB = SUPABASE_URL + "/rest/v1/";
 const serviceHeaders = { apikey: SERVICE_KEY, Authorization: "Bearer " + SERVICE_KEY, "Content-Type": "application/json" };
+const RUNTIME_CONFIG_VALID = isValidDropboxRuntimeConfig({
+  supabaseUrl: SUPABASE_URL, serviceKey: SERVICE_KEY, anonKey: ANON_KEY,
+  appKey: APP_KEY, appSecret: APP_SECRET, redirectUri: REDIRECT_URI,
+  encryptionKey: ENCRYPTION_KEY, appOrigin: APP_ORIGIN, originId: ORIGIN_ID,
+});
 const cors = { "Access-Control-Allow-Origin": APP_ORIGIN, "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-retry-count, traceparent, tracestate, baggage", "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS", "Vary": "Origin" };
 function json(data: unknown, status = 200) { return new Response(JSON.stringify(data), { status, headers: { ...cors, "Content-Type": "application/json" } }); }
 function b64(bytes: Uint8Array) { return btoa(String.fromCharCode(...bytes)); }
@@ -138,6 +144,7 @@ async function updateRun(id: string, patch: Record<string, unknown>) {
 async function runBackup(firmId: string, userId: string, options: { scope?: string; case_ids?: string[] }) {
   const scope = options.scope === "selected" ? "selected" : "full";
   const selectedIds = [...new Set((Array.isArray(options.case_ids) ? options.case_ids : []).filter((id): id is string => typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)))];
+  if (options.scope !== "selected" && options.scope !== "full") throw new RequestError("Choose a valid backup scope.");
   if (scope === "selected" && !selectedIds.length) throw new RequestError("Select at least one case file for a selected backup.");
   const connResp = await fetch(DB + "firm_dropbox_connections?firm_id=eq." + encodeURIComponent(firmId) + "&select=encrypted_refresh_token", { headers: serviceHeaders });
   const connections = await connResp.json();
@@ -204,7 +211,7 @@ async function runBackup(firmId: string, userId: string, options: { scope?: stri
 
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("Origin");
-  if (!isValidOriginConfig(APP_ORIGIN, ORIGIN_ID)) return new Response("Dropbox origin configuration is invalid.", { status: 503 });
+  if (!RUNTIME_CONFIG_VALID || !isValidOriginConfig(APP_ORIGIN, ORIGIN_ID)) return new Response("Dropbox service configuration is incomplete or invalid.", { status: 503 });
   if (req.method === "OPTIONS") {
     if (origin !== APP_ORIGIN) return new Response("Origin is not allowed.", { status: 403 });
     return new Response("ok", { headers: cors });
@@ -213,12 +220,11 @@ Deno.serve(async (req: Request) => {
     if ((origin && origin !== APP_ORIGIN) || (req.method === "POST" && !origin)) {
       return json({ error: "This request did not come from the registered TEK.Go app." }, 403);
     }
-    if (!APP_KEY || !APP_SECRET || !REDIRECT_URI || !ENCRYPTION_KEY) return json({ error: "Dropbox connection is not configured. Check the four Dropbox secrets in Supabase." }, 503);
     const url = new URL(req.url);
     if (req.method === "GET" && url.searchParams.has("code")) {
       const state = url.searchParams.get("state") || "";
       const code = url.searchParams.get("code") || "";
-      if (!state || !code) return new Response("Dropbox OAuth state is invalid, expired, or already used.", { status: 400 });
+      if (!state || state.length > 128 || !code || code.length > 4096) return new Response("Dropbox OAuth state is invalid, expired, or already used.", { status: 400 });
       const stateHash = await sha(state);
       // The database atomically deletes and returns the state only if it is
       // unexpired according to database time. No callback may reuse the row.
@@ -252,6 +258,7 @@ Deno.serve(async (req: Request) => {
     const member = await requireActiveFirmAdmin(user.id);
     const firmId = member.firm_id;
     const body = await req.json();
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new RequestError("Invalid Dropbox request.");
     if (body.action === "connect") {
       const state = b64(crypto.getRandomValues(new Uint8Array(32))).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
       const saved = await fetch(DB + "firm_dropbox_oauth_states", { method: "POST", headers: { ...serviceHeaders, Prefer: "return=minimal" }, body: JSON.stringify({ state_hash: await sha(state), firm_id: firmId, user_id: user.id, origin_id: ORIGIN_ID, expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString() }) });

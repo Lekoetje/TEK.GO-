@@ -71,30 +71,37 @@ select cron.schedule(
   'tekgo-send-calendar-reminders',
   '*/5 * * * *',
   $cron$
-    with request_stamp as (
-      select extract(epoch from clock_timestamp())::bigint::text as request_timestamp
+    with request_context as (
+      select
+        extract(epoch from clock_timestamp())::bigint::text as request_timestamp,
+        (select decrypted_secret from vault.decrypted_secrets where name = 'project_url') as project_url,
+        (select decrypted_secret from vault.decrypted_secrets where name = 'anon_jwt') as gateway_token,
+        (select decrypted_secret from vault.decrypted_secrets where name = 'tekgo_reminder_cron_hmac') as hmac_secret
     )
     select net.http_post(
-      url := (select decrypted_secret from vault.decrypted_secrets where name = 'project_url') || '/functions/v1/send-calendar-reminders',
-      headers := jsonb_build_object(
+      url := request_context.project_url || '/functions/v1/send-calendar-reminders',
+      headers := jsonb_strip_nulls(jsonb_build_object(
         'Content-Type', 'application/json',
-        'apikey', (select decrypted_secret from vault.decrypted_secrets where name = 'anon_jwt'),
-        'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'anon_jwt'),
-        'x-tekgo-cron-timestamp', request_stamp.request_timestamp,
+        'apikey', request_context.gateway_token,
+        'Authorization', case
+          when request_context.gateway_token ~ '^[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$'
+            then 'Bearer ' || request_context.gateway_token
+          else null
+        end,
+        'x-tekgo-cron-timestamp', request_context.request_timestamp,
         'x-tekgo-cron-signature', encode(
           extensions.hmac(
-            convert_to(request_stamp.request_timestamp || '.{}', 'UTF8'),
-            convert_to((select decrypted_secret from vault.decrypted_secrets where name = 'tekgo_reminder_cron_hmac'), 'UTF8'),
+            convert_to(request_context.request_timestamp || '.{}', 'UTF8'),
+            convert_to(request_context.hmac_secret, 'UTF8'),
             'sha256'
           ),
           'hex'
         )
-      ),
+      )),
       body := '{}'::jsonb,
       timeout_milliseconds := 10000
     ) as request_id
-    from request_stamp;
+    from request_context;
   $cron$
 );
-
 commit;

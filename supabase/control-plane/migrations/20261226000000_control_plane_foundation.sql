@@ -268,6 +268,8 @@ returns table (
   name text,
   slug text,
   admin_email text,
+  canonical_origin text,
+  origin_status text,
   firm_status text,
   project_ref text,
   project_status text,
@@ -292,10 +294,11 @@ as $function$
 begin
   if not control.is_platform_owner() then raise exception 'Platform owner access required'; end if;
   return query
-  select f.id,pj.id,f.name,f.slug,f.admin_email,f.status,tp.project_ref,tp.project_status,tp.template_version,
+  select f.id,pj.id,f.name,f.slug,f.admin_email,o.canonical_origin,o.status,f.status,tp.project_ref,tp.project_status,tp.template_version,
          coalesce(l.status,'pending'),pj.state,pj.current_step,pj.attempt_count,pj.cost_quote_amount,pj.cost_quote_currency,pj.cost_quote_recurrence,pj.cost_quote_reference,pj.cost_quote_expires_at,pj.cost_approved_at,f.created_at
   from control.platform_firms f
   left join control.tenant_projects tp on tp.firm_id=f.id
+  left join control.tenant_origins o on o.firm_id=f.id and o.origin_id='tekgo-primary'
   left join control.tenant_licenses l on l.firm_id=f.id
   left join control.provisioning_jobs pj on pj.firm_id=f.id
   order by f.created_at desc;

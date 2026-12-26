@@ -1,7 +1,7 @@
 import { validateTenantRoute, validateControlPlaneConfig } from "./tenant-route.js";
 
 const valid = {
-  project_url: "https://tenant-project.supabase.co",
+  project_url: "https://abcdefghijklmnopqrst.supabase.co",
   publishable_key: "sb_publishable_12345678901234567890",
   canonical_origin: "https://firm.example",
   origin_id: "tekgo-primary",
@@ -23,7 +23,7 @@ Deno.test("rejects non-HTTPS project URLs, credentials, paths and missing keys",
   for (const route of [
     { ...valid, project_url: "http://tenant-project.supabase.co" },
     { ...valid, project_url: "https://user:pass@tenant-project.supabase.co" },
-    { ...valid, project_url: "https://tenant-project.supabase.co/path" },
+    { ...valid, project_url: "https://abcdefghijklmnopqrst.supabase.co/path" },
     { ...valid, publishable_key: "" },
     { ...valid, origin_id: "BAD ID" },
     { ...valid, template_version: "latest" },
@@ -31,7 +31,7 @@ Deno.test("rejects non-HTTPS project URLs, credentials, paths and missing keys",
 });
 
 Deno.test("validates control-plane bootstrap configuration", () => {
-  assert(validateControlPlaneConfig({ url: "https://control.supabase.co", publishableKey: "sb_publishable_12345678901234567890" }), "valid control-plane config rejected");
+  assert(validateControlPlaneConfig({ url: "https://abcdefghijklmnopqrst.supabase.co", publishableKey: "sb_publishable_12345678901234567890" }), "valid control-plane config rejected");
   assert(!validateControlPlaneConfig({ url: "http://control.supabase.co", publishableKey: "sb_publishable_12345678901234567890" }), "HTTP control-plane URL accepted");
-  assert(!validateControlPlaneConfig({ url: "https://control.supabase.co/path", publishableKey: "sb_publishable_12345678901234567890" }), "path-bearing control-plane URL accepted");
+  assert(!validateControlPlaneConfig({ url: "https://abcdefghijklmnopqrst.supabase.co/path", publishableKey: "sb_publishable_12345678901234567890" }), "path-bearing control-plane URL accepted");
 });

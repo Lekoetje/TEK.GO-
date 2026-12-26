@@ -84,6 +84,13 @@ create table control.provisioning_jobs (
   firm_id uuid not null unique references control.platform_firms(id) on delete restrict,
   idempotency_key uuid not null unique,
   request_fingerprint text not null,
+  cost_quote_amount numeric(12,2),
+  cost_quote_currency text,
+  cost_quote_reference text,
+  cost_quoted_at timestamptz,
+  cost_quote_expires_at timestamptz,
+  cost_approved_at timestamptz,
+  cost_approved_by uuid references auth.users(id) on delete restrict,
   requested_by uuid not null references auth.users(id) on delete restrict,
   requested_template_version text not null references control.release_versions(template_version),
   requested_region text not null,
@@ -99,7 +106,10 @@ create table control.provisioning_jobs (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   check ((worker_id is null) = (lease_token is null)),
-  check ((lease_token is null) = (lease_expires_at is null))
+  check ((lease_token is null) = (lease_expires_at is null)),
+  check ((cost_quote_amount is null and cost_quote_currency is null and cost_quoted_at is null and cost_quote_expires_at is null) or
+         (cost_quote_amount >= 0 and cost_quote_currency ~ '^[A-Z]{3}$' and cost_quoted_at is not null and cost_quote_expires_at > cost_quoted_at)),
+  check ((cost_approved_at is null) = (cost_approved_by is null))
 );
 
 create index provisioning_jobs_claim_idx
@@ -251,6 +261,11 @@ returns table (
   provisioning_state text,
   current_step text,
   attempt_count integer,
+  cost_quote_amount numeric(12,2),
+  cost_quote_currency text,
+  cost_quote_reference text,
+  cost_quote_expires_at timestamptz,
+  cost_approved_at timestamptz,
   created_at timestamptz
 )
 language plpgsql
@@ -262,7 +277,7 @@ begin
   if not control.is_platform_owner() then raise exception 'Platform owner access required'; end if;
   return query
   select f.id,f.name,f.slug,f.admin_email,f.status,tp.project_ref,tp.project_status,tp.template_version,
-         coalesce(l.status,'pending'),pj.state,pj.current_step,pj.attempt_count,f.created_at
+         coalesce(l.status,'pending'),pj.state,pj.current_step,pj.attempt_count,pj.cost_quote_amount,pj.cost_quote_currency,pj.cost_quote_reference,pj.cost_quote_expires_at,pj.cost_approved_at,f.created_at
   from control.platform_firms f
   left join control.tenant_projects tp on tp.firm_id=f.id
   left join control.tenant_licenses l on l.firm_id=f.id
@@ -350,6 +365,61 @@ as $function$
   limit 1;
 $function$;
 
+
+create or replace function public.owner_set_provisioning_cost_quote(
+  p_job_id uuid,p_amount numeric,p_currency text,p_reference text,p_expires_at timestamptz
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  if not control.is_platform_owner() then raise exception 'Platform owner access required'; end if;
+  if p_amount is null or p_amount<0 then raise exception 'Invalid infrastructure cost quote'; end if;
+  if p_currency !~ '^[A-Z]{3}$' then raise exception 'Currency must be a three-letter uppercase code'; end if;
+  if p_reference is null or char_length(btrim(p_reference))<3 or char_length(btrim(p_reference))>160 then raise exception 'Quote reference is required'; end if;
+  if p_expires_at<=now() or p_expires_at>now()+interval '48 hours' then raise exception 'Quote expiry must be within 48 hours'; end if;
+  update control.provisioning_jobs
+  set cost_quote_amount=p_amount,cost_quote_currency=p_currency,cost_quote_reference=btrim(p_reference),
+      cost_quoted_at=now(),cost_quote_expires_at=p_expires_at,
+      cost_approved_at=case when p_amount=0 then now() else null end,
+      cost_approved_by=case when p_amount=0 then (select auth.uid()) else null end,
+      updated_at=now()
+  where id=p_job_id and state in ('REQUESTED','RETRYABLE_FAILED') and resource_ref is null;
+  if not found then raise exception 'Provisioning job cannot accept a cost quote in its current state'; end if;
+  insert into control.platform_audit_events(actor_user_id,firm_id,action,outcome,metadata)
+  select (select auth.uid()),j.firm_id,'provisioning.cost_quoted','success',
+    jsonb_build_object('job_id',j.id,'amount',p_amount,'currency',p_currency,'reference',btrim(p_reference),'auto_approved',p_amount=0)
+  from control.provisioning_jobs j where j.id=p_job_id;
+  return true;
+end;
+$function$;
+
+create or replace function public.owner_approve_provisioning_cost(
+  p_job_id uuid,p_amount numeric,p_currency text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare v_job control.provisioning_jobs%rowtype;
+begin
+  if not control.is_platform_owner() then raise exception 'Platform owner access required'; end if;
+  select * into v_job from control.provisioning_jobs where id=p_job_id for update;
+  if not found then raise exception 'Provisioning job not found'; end if;
+  if v_job.cost_quoted_at is null or v_job.cost_quote_expires_at<=now() then raise exception 'Infrastructure cost quote is missing or expired'; end if;
+  if v_job.cost_quote_amount<>p_amount or v_job.cost_quote_currency<>p_currency then raise exception 'Approval does not match the current cost quote'; end if;
+  if v_job.cost_quote_amount=0 then return true; end if;
+  update control.provisioning_jobs set cost_approved_at=now(),cost_approved_by=(select auth.uid()),updated_at=now() where id=p_job_id;
+  insert into control.platform_audit_events(actor_user_id,firm_id,action,outcome,metadata)
+  values((select auth.uid()),v_job.firm_id,'provisioning.cost_approved','success',
+    jsonb_build_object('job_id',p_job_id,'amount',p_amount,'currency',p_currency,'reference',v_job.cost_quote_reference));
+  return true;
+end;
+$function$;
+
 create or replace function public.claim_provisioning_job(p_worker_id text,p_lease_seconds integer default 180)
 returns table (
   job_id uuid,firm_id uuid,admin_email text,project_region text,template_version text,
@@ -366,6 +436,9 @@ begin
   select * into v_job
   from control.provisioning_jobs j
   where j.state in ('REQUESTED','RETRYABLE_FAILED','CLAIMED','PROJECT_CREATING','PROJECT_READY','TEMPLATE_INSTALLING','CONFIGURING','VERIFYING')
+    and j.cost_quoted_at is not null
+    and j.cost_quote_expires_at > clock_timestamp()
+    and (j.cost_quote_amount=0 or (j.cost_approved_at is not null and j.cost_approved_by is not null))
     and (j.lease_expires_at is null or j.lease_expires_at < clock_timestamp())
   order by j.created_at
   for update skip locked
@@ -537,6 +610,8 @@ revoke all on function public.owner_list_platform_firms() from public,anon,authe
 revoke all on function public.owner_list_approved_releases() from public,anon,authenticated,service_role;
 revoke all on function public.owner_set_platform_firm_status(uuid,text) from public,anon,authenticated,service_role;
 revoke all on function public.owner_set_tenant_license(uuid,text,text,timestamptz) from public,anon,authenticated,service_role;
+revoke all on function public.owner_set_provisioning_cost_quote(uuid,numeric,text,text,timestamptz) from public,anon,authenticated,service_role;
+revoke all on function public.owner_approve_provisioning_cost(uuid,numeric,text) from public,anon,authenticated,service_role;
 revoke all on function public.create_tenant_admin_invitation(uuid,text,text,timestamptz) from public,anon,authenticated,service_role;
 revoke all on function public.confirm_tenant_admin_bootstrap(uuid,text,uuid,text,timestamptz) from public,anon,authenticated,service_role;
 revoke all on function public.tenant_route_lookup(text) from public,anon,authenticated,service_role;
@@ -548,6 +623,8 @@ grant execute on function public.owner_list_platform_firms() to authenticated;
 grant execute on function public.owner_list_approved_releases() to authenticated;
 grant execute on function public.owner_set_platform_firm_status(uuid,text) to authenticated;
 grant execute on function public.owner_set_tenant_license(uuid,text,text,timestamptz) to authenticated;
+grant execute on function public.owner_set_provisioning_cost_quote(uuid,numeric,text,text,timestamptz) to authenticated;
+grant execute on function public.owner_approve_provisioning_cost(uuid,numeric,text) to authenticated;
 grant execute on function public.create_tenant_admin_invitation(uuid,text,text,timestamptz) to service_role;
 grant execute on function public.confirm_tenant_admin_bootstrap(uuid,text,uuid,text,timestamptz) to service_role;
 grant execute on function public.tenant_route_lookup(text) to anon,authenticated;

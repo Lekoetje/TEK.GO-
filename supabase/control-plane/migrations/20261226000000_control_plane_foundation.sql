@@ -592,7 +592,13 @@ begin
   set status='verified',verified_at=clock_timestamp(),verification_token=null,verification_token_hash=null
   where firm_id=p_firm_id and origin_id=p_origin_id and status='pending'
     and verification_token_hash=encode(extensions.digest(convert_to(p_verification_token,'UTF8'),'sha256'),'hex');
-  if found then return true; end if;
+  if found then
+    insert into control.platform_audit_events(actor_user_id,firm_id,action,outcome,metadata)
+    values(null,p_firm_id,'tenant.origin_verified','success',
+      jsonb_build_object('origin_id',p_origin_id,'canonical_origin',
+        (select canonical_origin from control.tenant_origins where firm_id=p_firm_id and origin_id=p_origin_id)));
+    return true;
+  end if;
   return exists(select 1 from control.tenant_origins
     where firm_id=p_firm_id and origin_id=p_origin_id and status='verified' and verified_at is not null);
 end;

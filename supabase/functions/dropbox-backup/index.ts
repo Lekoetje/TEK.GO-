@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { consumeOAuthState, OAuthStateConsumptionError } from "./oauth-state.ts";
+import { isValidOriginConfig } from "./origin-config.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -10,15 +11,6 @@ const REDIRECT_URI = Deno.env.get("DROPBOX_REDIRECT_URI")!;
 const ENCRYPTION_KEY = Deno.env.get("BACKUP_ENCRYPTION_KEY")!;
 const APP_ORIGIN = Deno.env.get("TEKGO_APP_ORIGIN") || "";
 const ORIGIN_ID = Deno.env.get("TEKGO_ORIGIN_ID") || "";
-function validOriginConfig() {
-  if (!APP_ORIGIN || !ORIGIN_ID || !/^[a-z0-9][a-z0-9._-]{2,63}$/.test(ORIGIN_ID)) return false;
-  try {
-    const parsed = new URL(APP_ORIGIN);
-    return parsed.protocol === "https:" && parsed.origin === APP_ORIGIN &&
-      parsed.pathname === "/" && !parsed.search && !parsed.hash &&
-      !parsed.username && !parsed.password;
-  } catch { return false; }
-}
 const DB = SUPABASE_URL + "/rest/v1/";
 const serviceHeaders = { apikey: SERVICE_KEY, Authorization: "Bearer " + SERVICE_KEY, "Content-Type": "application/json" };
 const cors = { "Access-Control-Allow-Origin": APP_ORIGIN, "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-retry-count, traceparent, tracestate, baggage", "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS", "Vary": "Origin" };
@@ -204,7 +196,7 @@ async function runBackup(firmId: string, userId: string, options: { scope?: stri
 
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("Origin");
-  if (!validOriginConfig()) return new Response("Dropbox origin configuration is invalid.", { status: 503 });
+  if (!isValidOriginConfig(APP_ORIGIN, ORIGIN_ID)) return new Response("Dropbox origin configuration is invalid.", { status: 503 });
   if (req.method === "OPTIONS") {
     if (origin !== APP_ORIGIN) return new Response("Origin is not allowed.", { status: 403 });
     return new Response("ok", { headers: cors });

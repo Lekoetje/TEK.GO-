@@ -95,6 +95,8 @@ create table control.release_validation_runs (
 );
 create index release_validation_version_suite_idx
   on control.release_validation_runs(template_version,manifest_sha256,test_suite,created_at desc);
+create unique index release_validation_dedupe_idx
+  on control.release_validation_runs(template_version,manifest_sha256,test_suite,report_sha256);
 
 create table control.provisioning_jobs (
   id uuid primary key default gen_random_uuid(),
@@ -320,6 +322,49 @@ end;
 $function$;
 
 
+
+
+create or replace function public.record_release_validation(
+  p_template_version text,p_manifest_sha256 text,p_test_suite text,p_result text,p_report_sha256 text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  if p_test_suite not in ('deno_unit','tenant_app_syntax','schema_sql','tenant_bootstrap','oauth_state','clean_supabase','auth_config','storage','edge_functions','backup_restore') then
+    raise exception 'Unknown release validation suite';
+  end if;
+  if p_result not in ('passed','failed') then raise exception 'Invalid validation result'; end if;
+  if p_manifest_sha256 !~ '^[0-9a-f]{64}$' or p_report_sha256 !~ '^[0-9a-f]{64}$' then raise exception 'Invalid validation checksum'; end if;
+  if not exists(select 1 from control.release_versions rv where rv.template_version=p_template_version
+    and rv.manifest_sha256=p_manifest_sha256 and rv.release_state in ('draft','testing')) then
+    raise exception 'Validation does not match a testing release';
+  end if;
+  insert into control.release_validation_runs(template_version,manifest_sha256,test_suite,result,report_sha256,recorded_by)
+  values(p_template_version,p_manifest_sha256,p_test_suite,p_result,p_report_sha256,null)
+  on conflict (template_version,manifest_sha256,test_suite,report_sha256) do nothing;
+  return true;
+end;
+$function$;
+
+create or replace function public.owner_list_release_validation(p_template_version text)
+returns table(test_suite text,result text,report_sha256 text,created_at timestamptz)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $function$
+begin
+  if not control.is_platform_owner() then raise exception 'Platform owner access required'; end if;
+  return query
+  select r.test_suite,r.result,r.report_sha256,r.created_at
+  from control.release_validation_runs r
+  where r.template_version=p_template_version
+  order by r.created_at desc;
+end;
+$function$;
 
 create or replace function public.owner_register_template_release(
   p_template_version text,p_manifest_sha256 text,p_minimum_platform_version text,p_bundle_key text,p_bundle_sha256 text
@@ -749,6 +794,8 @@ $function$;
 revoke all on function public.owner_create_firm_request(text,text,text,text,text,text,uuid) from public,anon,authenticated,service_role;
 revoke all on function public.owner_list_platform_firms() from public,anon,authenticated,service_role;
 revoke all on function public.owner_list_approved_releases() from public,anon,authenticated,service_role;
+revoke all on function public.record_release_validation(text,text,text,text,text) from public,anon,authenticated,service_role;
+revoke all on function public.owner_list_release_validation(text) from public,anon,authenticated,service_role;
 revoke all on function public.owner_register_template_release(text,text,text,text,text) from public,anon,authenticated,service_role;
 revoke all on function public.owner_approve_template_release(text) from public,anon,authenticated,service_role;
 revoke all on function public.owner_set_platform_firm_status(uuid,text) from public,anon,authenticated,service_role;
@@ -765,6 +812,8 @@ revoke all on function public.record_provisioning_step(uuid,text,uuid,text,text,
 grant execute on function public.owner_create_firm_request(text,text,text,text,text,text,uuid) to authenticated;
 grant execute on function public.owner_list_platform_firms() to authenticated;
 grant execute on function public.owner_list_approved_releases() to authenticated;
+grant execute on function public.record_release_validation(text,text,text,text,text) to service_role;
+grant execute on function public.owner_list_release_validation(text) to authenticated;
 grant execute on function public.owner_register_template_release(text,text,text,text,text) to authenticated;
 grant execute on function public.owner_approve_template_release(text) to authenticated;
 grant execute on function public.owner_set_platform_firm_status(uuid,text) to authenticated;

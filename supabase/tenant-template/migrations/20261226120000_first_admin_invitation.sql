@@ -194,7 +194,8 @@ returns table (
   admin_user_id uuid,
   admin_email text,
   email_confirmed_at timestamptz,
-  firm_id uuid
+  firm_id uuid,
+  bootstrap_completed_at timestamptz
 )
 language sql
 stable
@@ -210,7 +211,7 @@ as $function$
           and m.role='admin' and m.active is true
       )
     ),
-    i.consumed_by,u.email::text,u.email_confirmed_at,i.firm_id
+    i.consumed_by,u.email::text,u.email_confirmed_at,i.firm_id,i.consumed_at
   from public.firm_admin_invitations i
   left join auth.users u on u.id=i.consumed_by
   where i.central_invitation_id=p_central_invitation_id;

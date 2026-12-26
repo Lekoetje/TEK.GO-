@@ -6,7 +6,7 @@ function assert(condition: unknown, message: string): asserts condition {
 function response(rows: unknown, status = 200): Response {
   return new Response(JSON.stringify(rows), { status, headers: { "Content-Type": "application/json" } });
 }
-const row = { firm_id: "11111111-1111-4111-8111-111111111111", user_id: "22222222-2222-4222-8222-222222222222" };
+const row = { firm_id: "11111111-1111-4111-8111-111111111111", user_id: "22222222-2222-4222-8222-222222222222", origin_id: "tekgo-primary" };
 const headers = { apikey: "test-service-key", Authorization: "Bearer test-service-key", "Content-Type": "application/json" };
 
 Deno.test("one valid state returns exactly one initiating firm and user", async () => {
@@ -15,7 +15,7 @@ Deno.test("one valid state returns exactly one initiating firm and user", async 
     assert(JSON.parse(String(init?.body)).p_state_hash === "hash", "RPC must send the hash");
     return response([row]);
   });
-  assert(result.firm_id === row.firm_id && result.user_id === row.user_id, "unexpected state result");
+  assert(result.firm_id === row.firm_id && result.user_id === row.user_id && result.origin_id === row.origin_id, "unexpected state result");
 });
 
 Deno.test("simultaneous callbacks: only one callback receives a consumed state", async () => {

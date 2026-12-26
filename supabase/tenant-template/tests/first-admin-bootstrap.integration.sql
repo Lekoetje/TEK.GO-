@@ -37,7 +37,7 @@ begin
   if not exists(
     select 1 from public.get_first_admin_bootstrap_status('f5555555-5555-4555-8555-555555555555') s
     where s.bootstrap_complete is true and s.admin_user_id=v_user
-      and s.admin_email='first-admin@tenant.test' and s.email_confirmed_at is not null and s.firm_id=v_firm
+      and s.admin_email='first-admin@tenant.test' and s.email_confirmed_at is not null and s.firm_id=v_firm and s.bootstrap_completed_at is not null
   ) then raise exception 'Central provisioning service cannot verify first-admin bootstrap'; end if;
   perform set_config('request.jwt.claim.role','service_role',false);
   if not public.install_firm_admin_invitation('f5555555-5555-4555-8555-555555555555',v_firm,'first-admin@tenant.test',

@@ -165,6 +165,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Lint GitHub Actions workflow files
+        uses: reviewdog/action-actionlint@v1
       - uses: actions/download-artifact@v4
         with:
           name: tekgo-tenant-template-0.5.0

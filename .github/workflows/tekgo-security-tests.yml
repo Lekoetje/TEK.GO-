@@ -4,10 +4,12 @@ on:
   push:
     branches:
       - feat/owner-dashboard-navigation
+      - feat/lefikeng-tenant-cutover
   pull_request:
     branches:
       - main
       - feat/owner-dashboard-navigation
+      - feat/lefikeng-logistics-branding
 
 permissions:
   contents: read
@@ -152,12 +154,13 @@ jobs:
           psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -f supabase/tenant-template/migrations/20261226020000_atomic_dropbox_oauth_state_consumption.sql
           psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -f supabase/tenant-template/migrations/20261226030000_bind_dropbox_oauth_state_to_origin.sql
           psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -f supabase/tenant-template/migrations/20261229000000_calendar_cron_vault_configuration.sql
+          psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -f supabase/tenant-template/migrations/20261230000000_tenant_security_indexes_and_service_only_tables.sql
       - name: Test clean tenant bootstrap and OAuth state
         env:
           PGPASSWORD: postgres
         run: |
           psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -f supabase/tenant-template/tests/first-admin-bootstrap.integration.sql
-          psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -f supabase/functions/dropbox-backup/oauth-state.integration.sql
+          psql -h localhost -U postgres -d tekgo_test -v ON_ERROR_STOP=1 -f supabase/functions/dropbox-backup/oauth-state.integration.sql
           psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -f supabase/tenant-template/tests/calendar-cron-config.integration.sql
           psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -c "select count(*) = 12 as tenant_tables_with_invites from pg_tables where schemaname='public';"
           psql -h localhost -U postgres -d tekgo_tenant_test -v ON_ERROR_STOP=1 -c "select count(*) = 0 as no_platform_owner_table from pg_tables where schemaname='public' and tablename='platform_owners';"
@@ -203,4 +206,3 @@ jobs:
           GITHUB_SHA: ${{ github.sha }}
           GITHUB_RUN_ID: ${{ github.run_id }}
         run: node scripts/record-template-validation.mjs
-

@@ -5,5 +5,24 @@ window.$$$ = (selector) => document.querySelectorAll(selector);
   if (!createClient) { window.tekGoSupabaseError = "Supabase could not be loaded. Refresh the page and try again."; return; }
   const projectUrl = "https://uqmvyivngvmmdafwiyuy.supabase.co";
   const publishableKey = "sb_publishable_HSasnq2x2t456fKAbMDIxQ_NS8ywcFT";
-  window.tekGoSupabaseClients = { remembered: createClient(projectUrl, publishableKey, { auth: { autoRefreshToken:true, detectSessionInUrl:true, persistSession:true, storage:window.localStorage, storageKey:"tekgo-auth" } }) };
+  window.tekGoSupabaseClients = {
+    remembered: createClient(projectUrl, publishableKey, {
+      auth: {
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+        persistSession: true,
+        storage: window.localStorage,
+        storageKey: "tekgo-auth",
+      },
+    }),
+    temporary: createClient(projectUrl, publishableKey, {
+      auth: {
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+        persistSession: true,
+        storage: window.sessionStorage,
+        storageKey: "tekgo-temporary-auth",
+      },
+    }),
+  };
 })();

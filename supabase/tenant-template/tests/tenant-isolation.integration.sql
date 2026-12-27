@@ -83,7 +83,7 @@ begin
   end;
   begin
     insert into public.matter_cases(case_number,title,created_by,firm_id)
-    values('ISO-BLOCKED','Cross-tenant write',v_user_a,v_firm_b::uuid);
+    values('ISO-BLOCKED','Cross-tenant write',v_user_a::uuid,v_firm_b::uuid);
     raise exception 'Tenant A created a case in another firm';
   exception when insufficient_privilege then
     null;

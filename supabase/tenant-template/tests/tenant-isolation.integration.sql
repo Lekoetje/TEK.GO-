@@ -3,6 +3,7 @@
 begin;
 
 grant usage on schema storage to authenticated;
+grant select, insert, update, delete on storage.objects to authenticated;
 
 do $
 declare

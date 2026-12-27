@@ -1,7 +1,7 @@
 // Public routing configuration only. Never place a Supabase secret/service-role key here.
-// Populate these two values during the dedicated tenant-frontend deployment.
+// The tenant frontend resolves its firm backend through the dedicated control plane.
 window.TEKGO_CONTROL_PLANE_CONFIG = Object.freeze({
-  url: "",
-  publishableKey: "",
+  url: "https://xpoyafgiwwcfmbdyaqkd.supabase.co",
+  publishableKey: "sb_publishable_dTcmETN7YkwWKGdSllEqRg_ORhYH9t1",
 });
 window.TEKGO_FEATURES = Object.freeze({ dropboxBackup: false });

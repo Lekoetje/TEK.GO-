@@ -203,25 +203,32 @@ async function configureAuth(env, projectRef, origin, release) {
   const spec = JSON.parse(readText(release, "config/auth-config-spec.json"));
   const smtpPort = Number(env.SMTP_PORT);
   if (!Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65535) throw new ProvisioningError("SMTP_PORT_INVALID", false);
+  if (typeof spec.disable_signup !== "boolean" ||
+      typeof spec.email_confirmation_required !== "boolean" ||
+      !Number.isInteger(spec.password_min_length) || spec.password_min_length < 8 ||
+      typeof spec.password_hibp_enabled !== "boolean" ||
+      typeof spec.mfa_totp_enroll_enabled !== "boolean" ||
+      typeof spec.mfa_totp_verify_enabled !== "boolean") {
+    throw new ProvisioningError("AUTH_CONFIG_SPEC_INVALID", false);
+  }
   const payload = {
     site_url: origin,
     uri_allow_list: `${origin}/tenant.html`,
-    disable_signup: !spec.signup_enabled,
-    external_email_enabled: true,
-    mailer_autoconfirm: false,
-    mailer_allow_unverified_email_sign_ins: false,
-    mailer_secure_email_change_enabled: true,
-    password_min_length: spec.minimum_password_length,
-    password_hibp_enabled: true,
-    mailer_otp_exp: 3600,
-    mailer_otp_length: 8,
-    rate_limit_email_sent: 30,
+    disable_signup: spec.disable_signup,
+    external_email_enabled: spec.external_email_enabled !== false,
+    mailer_autoconfirm: !spec.email_confirmation_required,
+    mailer_allow_unverified_email_sign_ins: spec.mailer_allow_unverified_email_sign_ins === true,
+    mailer_secure_email_change_enabled: spec.mailer_secure_email_change_enabled !== false,
+    password_min_length: spec.password_min_length,
+    password_hibp_enabled: spec.password_hibp_enabled,
+    mfa_totp_enroll_enabled: spec.mfa_totp_enroll_enabled,
+    mfa_totp_verify_enabled: spec.mfa_totp_verify_enabled,
     smtp_host: env.SMTP_HOST,
-    smtp_port: String(smtpPort),
+    smtp_port: smtpPort,
     smtp_user: env.SMTP_USERNAME,
     smtp_pass: env.SMTP_PASSWORD,
     smtp_admin_email: env.SMTP_SENDER_EMAIL,
-    smtp_sender_name: env.SMTP_SENDER_NAME || "TEK.Go",
+    smtp_sender_name: env.SMTP_SENDER_NAME || spec.smtp?.sender_name || "TEK.Go",
   };
   await managementApi.patchAuthConfig(env, projectRef, payload);
 }

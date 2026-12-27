@@ -1,6 +1,7 @@
 import { validateControlPlaneConfig, validateTenantRoute } from "./tenant-route.js";
 
 window.TEKGO_TENANT_CONFIG_REQUIRED = true;
+window.$ = (selector) => document.querySelectorAll(selector);
 window.$$ = (selector) => document.querySelectorAll(selector);
 
 export async function bootstrapTenant() {

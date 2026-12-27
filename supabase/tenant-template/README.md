@@ -10,11 +10,12 @@ This directory is the reproducible tenant database/configuration baseline for ne
 
 ## Migration order
 
-1. `20261226000000_reconstructed_tenant_baseline.sql` — tenant tables, functions, triggers, RLS, grants, indexes, storage and scheduled-job foundation.
-2. `20261226020000_atomic_dropbox_oauth_state_consumption.sql` — single-use atomic OAuth-state consumption.
-3. `20261226030000_bind_dropbox_oauth_state_to_origin.sql` — transitional single-origin binding.
-4. `20261226120000_first_admin_invitation.sql` — one-time first-administrator bootstrap, service-only invitation installation and audit.
-5. `20261229000000_calendar_cron_vault_configuration.sql` — service-only provisioning/rotation of the three per-tenant calendar cron Vault secrets.
+1. `20261225990000_enable_tenant_prerequisite_extensions.sql` — enable pg_cron and pg_net before the baseline.
+2. `20261226000000_reconstructed_tenant_baseline.sql` — tenant tables, functions, triggers, RLS, grants, indexes, storage and scheduled-job foundation.
+3. `20261226020000_atomic_dropbox_oauth_state_consumption.sql` — single-use atomic OAuth-state consumption.
+4. `20261226030000_bind_dropbox_oauth_state_to_origin.sql` — transitional single-origin binding.
+5. `20261226120000_first_admin_invitation.sql` — one-time first-administrator bootstrap, service-only invitation installation and audit.
+6. `20261229000000_calendar_cron_vault_configuration.sql` — service-only provisioning/rotation of the three per-tenant calendar cron Vault secrets.
 
 ## Tenant defaults
 

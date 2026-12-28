@@ -12,7 +12,7 @@ begin
   ) then
     alter table public.firm_accounts
       add constraint firm_accounts_terminology_profile_check
-      check (terminology_profile in ('legal', 'tender'));
+      check (terminology_profile in ('legal', 'logistics'));
   end if;
 end
 $$;
@@ -30,7 +30,7 @@ begin
     raise exception 'Authentication required';
   end if;
 
-  if p_profile not in ('legal', 'tender') then
+  if p_profile not in ('legal', 'logistics') then
     raise exception 'Unsupported terminology profile';
   end if;
 

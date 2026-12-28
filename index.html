@@ -446,7 +446,7 @@ async function renderOwnerDashboard(rows){
  <div class="panel">
   <div class="toolbar" style="justify-content:space-between;align-items:center"><h2>All firms</h2><button class="btn small" id="ownerRefresh">Refresh</button></div>
   ${ownerFirmRows.length?`<div class="tablewrap"><table><thead><tr><th>Firm</th><th>Status</th><th>Members</th><th>Cases</th><th>Documents</th><th>Access code</th><th>Management</th></tr></thead><tbody>
-  ${ownerFirmRows.map(f=>`<tr><td><strong>${esc(f.name)}</strong><div class="muted">${esc(f.slug)}</div></td><td><span class="pill ${f.status==="active"?"green":"orange"}">${esc(f.status)}</span></td><td>${Number(f.member_count||0)}</td><td>${Number(f.case_count||0)}</td><td>${Number(f.document_count||0)}</td><td><code>${esc(f.join_code)}</code></td><td><button class="btn small" data-owner-status="${esc(f.id)}" data-next-status="${f.status==="active"?"suspended":"active"}">${f.status==="active"?"Suspend":"Activate"}</button> <button class="btn small" data-owner-rotate="${esc(f.id)}">Reset code</button></td></tr>`).join("")}
+  ${ownerFirmRows.map(f=>`<tr><td><strong>${esc(f.name)}</strong><div class="muted">${esc(f.slug)}</div></td><td><span class="pill ${f.status==="active"?"green":"orange"}">${esc(f.status)}</span></td><td>${Number(f.member_count||0)}</td><td>${Number(f.case_count||0)}</td><td>${Number(f.document_count||0)}</td><td><code>${esc(f.join_code)}</code></td><td><button class="btn small" data-owner-status="${esc(f.id)}" data-next-status="${f.status==="active"?"suspended":"active"}">${f.status==="active"?"Suspend":"Activate"}</button> <button class="btn small" data-owner-rotate="${esc(f.id)}">Reset code</button> <button class="btn small danger" data-owner-delete="${esc(f.id)}">Delete</button></td></tr>`).join("")}
   </tbody></table></div>`:'<div class="empty">No firms registered yet.</div>'}
  </div>
  <div class="panel"><h2>Platform overview</h2><p class="muted">Across all firms: ${cases} case files and ${ownerFirmRows.reduce((n,f)=>n+Number(f.document_count||0),0)} documents. Firm records remain separated from one another.</p></div>`;
@@ -455,6 +455,7 @@ async function renderOwnerDashboard(rows){
  $("ownerOpenMyFirm")?.addEventListener("click",()=>{if(!platformOwnerVerified||!currentUserFirmId)return toast("Your firm workspace is not available.");const ownFirm=ownerFirmRows.find(f=>f.id===currentUserFirmId&&f.status==="active");if(!ownFirm)return toast("Your firm is not active or is not linked to this account.");currentIsPlatformOwner=false;current="dashboard";render();startCalendarRealtime();toast("Opened "+ownFirm.name+".");});
  $("main").querySelectorAll("[data-owner-status]").forEach(b=>b.onclick=()=>ownerSetStatus(b.dataset.ownerStatus,b.dataset.nextStatus));
  $("main").querySelectorAll("[data-owner-rotate]").forEach(b=>b.onclick=()=>ownerRotateCode(b.dataset.ownerRotate));
+ $("main").querySelectorAll("[data-owner-delete]").forEach(b=>b.onclick=()=>ownerDeleteFirm(b.dataset.ownerDelete));
 }
 async function loadOwnerDashboard(){
  const {data,error}=await sb.rpc("owner_list_firms");
@@ -475,6 +476,39 @@ async function ownerSetStatus(id,status){
  const {error}=await sb.rpc("owner_set_firm_status",{p_firm_id:id,p_status:status});
  if(error){toast(error.message||"Could not update firm.");return}
  await loadOwnerDashboard();toast("Firm "+status+".");
+}
+async function listFirmStorageFiles(folder){
+ const files=[];let offset=0;
+ while(true){
+  const {data,error}=await sb.storage.from("case-files").list(folder,{limit:1000,offset});
+  if(error)throw error;
+  if(!data?.length)break;
+  for(const item of data){
+   const path=folder+"/"+item.name;
+   if(item.id)files.push(path);
+   else files.push(...await listFirmStorageFiles(path));
+  }
+  if(data.length<1000)break;
+  offset+=data.length;
+ }
+ return files;
+}
+async function ownerDeleteFirm(id){
+ const firm=ownerFirmRows.find(f=>f.id===id);if(!firm)return;
+ const typed=window.prompt('Permanently delete "'+firm.name+'"? This removes the firm, its members, cases, records and stored documents. Type the exact firm name to continue.');
+ if(typed===null)return;
+ if(typed.trim()!==firm.name)return toast("Firm name did not match. Nothing was deleted.");
+ const button=$("main").querySelector('[data-owner-delete="'+id+'"]');if(button)button.disabled=true;
+ try{
+  const paths=await listFirmStorageFiles(id);
+  for(let i=0;i<paths.length;i+=100){
+   const {error}=await sb.storage.from("case-files").remove(paths.slice(i,i+100));
+   if(error)throw error;
+  }
+  const {error}=await sb.rpc("owner_delete_firm",{p_firm_id:id});
+  if(error)throw error;
+  await loadOwnerDashboard();toast("Firm permanently deleted, including "+paths.length+" stored file(s).");
+ }catch(err){if(button)button.disabled=false;toast("Firm deletion failed: "+(err.message||"Please try again."));}
 }
 async function ownerRotateCode(id){
  if(!await showConfirm("The firm's current access code will stop working for new registrations. Existing members keep their accounts. Continue?","Reset firm access code","Reset code"))return;

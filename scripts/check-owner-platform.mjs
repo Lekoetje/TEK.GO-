@@ -52,7 +52,7 @@ console.log("PASS: Activation is owner-only and checks project, database readine
 assert.match(html, /data-owner-action="activate"/);
 assert.match(html, /owner_list_platform_readiness/);
 assert.match(html, /Supabase connection/);
-assert.match(html, /\\/auth\\/v1\\/health/);
+assert.ok(html.includes("/auth/v1/health"), "Dashboard must check the Supabase Auth health endpoint");
 assert.match(html, /project_url/);
 assert.match(html, /AbortController/);
 assert.match(html, /6000/);

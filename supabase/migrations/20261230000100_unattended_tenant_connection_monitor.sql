@@ -63,6 +63,41 @@ $function$;
 revoke all on function public.owner_validate_monitor_secret(text) from public, anon, authenticated;
 grant execute on function public.owner_validate_monitor_secret(text) to service_role;
 
+
+-- A scheduled service-role request has no browser owner session. Give it a
+-- dedicated, narrowly scoped lookup RPC that returns only connection metadata.
+create or replace function control.owner_get_tenant_verification_target_for_monitor(p_firm_id uuid)
+returns table(project_ref text, project_url text, publishable_key text, template_version text)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $function$
+begin
+  if coalesce((select auth.jwt())->>'role','') <> 'service_role' then
+    raise exception 'Service role required' using errcode='42501';
+  end if;
+  return query
+    select tp.project_ref, tp.project_url, tp.publishable_key, tp.template_version
+      from control.tenant_projects tp
+     where tp.firm_id = p_firm_id;
+end;
+$function$;
+revoke all on function control.owner_get_tenant_verification_target_for_monitor(uuid) from public, anon, authenticated;
+grant execute on function control.owner_get_tenant_verification_target_for_monitor(uuid) to service_role;
+
+create or replace function public.owner_get_tenant_verification_target_for_monitor(p_firm_id uuid)
+returns table(project_ref text, project_url text, publishable_key text, template_version text)
+language sql
+stable
+security invoker
+set search_path = ''
+as $function$
+  select * from control.owner_get_tenant_verification_target_for_monitor(p_firm_id);
+$function$;
+revoke all on function public.owner_get_tenant_verification_target_for_monitor(uuid) from public, anon, authenticated;
+grant execute on function public.owner_get_tenant_verification_target_for_monitor(uuid) to service_role;
+
 create or replace function control.schedule_tenant_connection_monitor()
 returns bigint
 language plpgsql

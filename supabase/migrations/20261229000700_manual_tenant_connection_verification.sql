@@ -132,8 +132,11 @@ begin
     raise exception 'Registered tenant project was not found' using errcode='P0002';
   end if;
   insert into control.platform_audit_events(actor_user_id,firm_id,action,outcome,metadata)
-  values(null,p_firm_id,'tenant.connection.checked',p_connection_status,
-         jsonb_build_object('project_ref',p_project_ref,'report',p_report));
+  values(null,p_firm_id,'tenant.connection.checked',
+         case when p_connection_status='verified' then 'success' else 'failed' end,
+         jsonb_build_object('project_ref',p_project_ref,
+                            'connection_status',p_connection_status,
+                            'report',p_report));
 end;
 $function$;
 

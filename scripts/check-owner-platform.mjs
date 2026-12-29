@@ -64,6 +64,20 @@ for (const simpleFeature of ["Total firms", "Pending setup", "All firms", "Searc
   assert.ok(platformDashboard.includes(simpleFeature), "Actual owner dashboard is missing " + simpleFeature);
 }
 assert.match(platformDashboard, /data-owner-action="link"/);
+assert.match(platformDashboard, /data-owner-action="details"/);
+assert.match(platformDashboard, /data-owner-action="edit"/);
+assert.match(platformDashboard, /data-owner-action="delete"/);
+assert.match(platformDashboard, /data-owner-action="suspend"/);
+assert.match(platformDashboard, /data-owner-action="activate"/);
+assert.match(platformDashboard, /if\(action==="details"\)/);
+assert.match(platformDashboard, /Platform firm ID:/);
+assert.match(platformDashboard, /Platform access key:/);
+assert.match(platformDashboard, /Project status:/);
+assert.match(platformDashboard, /Readiness:/);
+assert.match(platformDashboard, /Last connection check:/);
+assert.match(platformDashboard, /Usage reporting:/);
+assert.match(platformDashboard, /Delete firm/);
+
 assert.match(platformDashboard, /owner_link_tenant_project/);
 assert.match(platformDashboard, /20-character Supabase project reference/);
 assert.match(platformDashboard, /No tenant data will be changed/);

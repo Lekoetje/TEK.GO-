@@ -415,10 +415,11 @@ async function renderPlatformOwnerDashboard(){
    });
    if(error)throw error;
    const created=data?.[0];if(!created)throw new Error("The platform did not return the registration details.");
-   output.hidden=false;
-   output.innerHTML='<strong>Registration request created.</strong><div style="margin-top:7px">Status: Pending setup</div><div>Firm reference: <code>'+esc(created.firm_id)+'</code></div><div>App origin: <code>'+esc(created.canonical_origin)+'</code></div><div style="margin-top:8px">DNS TXT verification token: <code style="overflow-wrap:anywhere">'+esc(created.verification_token)+'</code></div><div class="owner-muted" style="margin-top:7px">Keep this token for the app-origin verification step. The firm is not active and no tenant database has been changed.</div>';
-   $("platformFirmRegisterForm").reset();message.textContent="Pending registration saved. Connect and verify the firm's separate Supabase project before activation.";
+   const verificationMarkup='<strong>Registration request created.</strong><div style="margin-top:7px">Status: Pending setup</div><div>Firm reference: <code>'+esc(created.firm_id)+'</code></div><div>App origin: <code>'+esc(created.canonical_origin)+'</code></div><div style="margin-top:8px">DNS TXT verification token: <code style="overflow-wrap:anywhere">'+esc(created.verification_token)+'</code></div><div class="owner-muted" style="margin-top:7px">Keep this token for the app-origin verification step. The firm is not active and no tenant database has been changed.</div>';
    await renderPlatformOwnerDashboard();
+   const latestOutput=$("platformFirmVerification"),latestMessage=$("platformFirmRegisterMessage");
+   if(latestOutput){latestOutput.hidden=false;latestOutput.innerHTML=verificationMarkup;}
+   if(latestMessage)latestMessage.textContent="Pending registration saved. Connect and verify the firm's separate Supabase project before activation.";
   }catch(error){message.textContent=error.message||"Firm registration failed.";toast(message.textContent);}
   finally{const current=$("platformFirmRegisterSubmit");if(current){current.disabled=!releases.length;current.textContent=releases.length?"＋ Register firm":"Registration unavailable";}}
  };

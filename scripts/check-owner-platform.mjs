@@ -52,7 +52,14 @@ assert.match(platformDashboard, /data-owner-action="edit"/);
 assert.match(platformDashboard, /data-owner-action="suspend"/);
 assert.match(platformDashboard, /data-owner-action="activate"/);
 assert.match(platformDashboard, /owner_list_platform_readiness/);
+assert.match(platformDashboard, /id="platformFirmRegisterForm"/);
+assert.match(platformDashboard, /owner_create_firm_request/);
+assert.match(platformDashboard, /owner_list_approved_template_releases/);
+assert.match(platformDashboard, /crypto\.randomUUID\(\)/);
+assert.match(platformDashboard, /name\.normalize\("NFKD"\)/);
+assert.ok(!platformDashboard.includes('name="firm_slug"'), "Firm slug must be generated internally, not requested from the owner");
 console.log("PASS: Actual signed-in platform owner dashboard is simplified and retains safe firm management/readiness controls");
+console.log("PASS: Firm registration uses approved releases, idempotent requests and internally generated slugs");
 
 
 

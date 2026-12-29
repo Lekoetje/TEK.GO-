@@ -192,7 +192,8 @@ as $function$
   select control.owner_set_platform_firm_status(p_firm_id,p_status);
 $function$;
 
-revoke all on function control.reset_tenant_connection_on_change() from public,anon,authenticated;\nrevoke all on function control.owner_get_tenant_verification_target(uuid) from public,anon;
+revoke all on function control.reset_tenant_connection_on_change() from public,anon,authenticated;
+revoke all on function control.owner_get_tenant_verification_target(uuid) from public,anon;
 grant execute on function control.owner_get_tenant_verification_target(uuid) to authenticated;
 revoke all on function public.owner_get_tenant_verification_target(uuid) from public,anon;
 grant execute on function public.owner_get_tenant_verification_target(uuid) to authenticated;

@@ -603,7 +603,7 @@ async function renderOwnerDashboard(rows){
  const legacyLefikengId="b0ce34e4-9369-40d8-81a9-def7a2e8bf14";
  const managedFirmRows=ownerFirmRows.filter(f=>f.id!==legacyLefikengId);
  const active=managedFirmRows.filter(f=>f.status==="active").length;
- const suspended=managedFirmRows.filter(f=>f.status!=="active").length;
+ const suspended=managedFirmRows.filter(f=>f.status==="suspended").length;
  const members=managedFirmRows.reduce((n,f)=>n+Number(f.member_count||0),0);
  const cases=managedFirmRows.reduce((n,f)=>n+Number(f.case_count||0),0);
  const documents=managedFirmRows.reduce((n,f)=>n+Number(f.document_count||0),0);
@@ -631,7 +631,7 @@ async function renderOwnerDashboard(rows){
  <div id="ownerDashboard">
   <div class="owner-intro">
    <div><h1>Owners Dashboard</h1><div class="muted">A simple overview of your TEK.Go firms.</div></div>
-   <button class="btn" id="ownerRefresh" type="button">↻ Refresh</button>
+   <div class="owner-actions"><button class="btn" id="ownerOpenMyFirm" type="button">Open My Firm</button><button class="btn" id="ownerRefresh" type="button">↻ Refresh</button></div>
   </div>
   <div class="owner-stats">
    <div class="owner-stat"><span>Total firms</span><strong>${ownerFirmRows.length}</strong></div>
@@ -661,6 +661,7 @@ async function renderOwnerDashboard(rows){
  </div>`;
  $("ownerCreateForm").onsubmit=ownerCreateFirm;
  $("ownerRefresh").onclick=loadOwnerDashboard;
+ $("ownerOpenMyFirm")?.addEventListener("click",()=>{if(!platformOwnerVerified||!currentUserFirmId)return toast("Your firm workspace is not available.");const ownFirm=ownerFirmRows.find(f=>f.id===currentUserFirmId&&f.status==="active");if(!ownFirm)return toast("Your firm is not active or is not linked to this account.");currentIsPlatformOwner=false;current="dashboard";render();startCalendarRealtime();toast("Opened "+ownFirm.name+".");});
  $("ownerFirmSearch")?.addEventListener("input",e=>{
   const q=e.target.value.trim().toLowerCase();let shown=0;
   $("main").querySelectorAll("#ownerFirmRows tr").forEach(row=>{const match=(row.dataset.ownerFirmSearch||"").includes(q);row.classList.toggle("hidden",!match);if(match)shown++;});

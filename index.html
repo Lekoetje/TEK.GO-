@@ -363,7 +363,7 @@ async function renderPlatformOwnerDashboard(){
  $("platformNewFirmSlug").addEventListener("input",e=>{e.target.dataset.touched="1";});
  $("platformOwnerCreateFirm").onsubmit=async e=>{
   e.preventDefault();const button=$("platformNewFirmSubmit"),result=$("platformNewFirmResult");
-  const name=$("platformNewFirmName").value.trim(),slug=$("platformNewFirmSlug").value.trim().toLowerCase(),email=$("platformNewFirmEmail").value.trim().toLowerCase(),region=$("platformNewFirmRegion").value.trim(),template=$("platformNewFirmTemplate").value,origin=$("platformNewFirmOrigin").value.trim().replace(/\\/$/,"");
+  const name=$("platformNewFirmName").value.trim(),slug=$("platformNewFirmSlug").value.trim().toLowerCase(),email=$("platformNewFirmEmail").value.trim().toLowerCase(),region=$("platformNewFirmRegion").value.trim(),template=$("platformNewFirmTemplate").value,origin=$("platformNewFirmOrigin").value.trim().replace(/\/$/,"");
   if(!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)){result.textContent="Use a lowercase URL-safe slug.";return;}
   if(!window.crypto||!crypto.randomUUID){result.textContent="Secure request ID generation is unavailable in this browser.";return;}
   button.disabled=true;result.textContent="Creating pending firm…";

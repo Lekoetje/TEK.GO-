@@ -353,7 +353,7 @@ async function renderPlatformOwnerDashboard(){
   if(!f.project_url)return [f.id,{active:false,checkedAt:new Date().toISOString()}];
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),6000);
   try{
-   const response=await fetch(f.project_url.replace(/\\/+$/,"")+"/auth/v1/health",{method:"GET",cache:"no-store",signal:controller.signal});
+   const response=await fetch(f.project_url.replace(/\/+$/,"")+"/auth/v1/health",{method:"GET",cache:"no-store",signal:controller.signal});
    return [f.id,{active:response.ok,checkedAt:new Date().toISOString()}];
   }catch(_){return [f.id,{active:false,checkedAt:new Date().toISOString()}];}
   finally{clearTimeout(timeout);}

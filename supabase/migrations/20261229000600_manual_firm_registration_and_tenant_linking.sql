@@ -114,7 +114,7 @@ begin
   if p_firm_id is null then raise exception 'Firm ID is required' using errcode = '22023'; end if;
   if v_ref !~ '^[a-z0-9]{20}$' then raise exception 'Invalid Supabase project reference' using errcode = '22023'; end if;
   if v_region !~ '^[a-z0-9-]{3,32}$' then raise exception 'Invalid Supabase project region' using errcode = '22023'; end if;
-  if length(v_key) < 10 or length(v_key) > 4096 then raise exception 'Enter the project's public publishable/anon key' using errcode = '22023'; end if;
+  if length(v_key) <= 10 or length(v_key) > 4096 then raise exception 'Enter the project's public publishable/anon key' using errcode = '22023'; end if;
   if not exists (select 1 from control.release_versions r where r.template_version=v_template and r.release_state='approved') then
     raise exception 'The approved TEK.Go multi-firm template release is unavailable' using errcode = '22023';
   end if;

@@ -43,7 +43,7 @@ begin
   if not control.is_platform_owner() then
     raise exception 'Platform owner access required' using errcode='42501';
   end if;
-  if not exists (select 1 from control.tenant_projects tp where tp.firm_id=p_firm_id and tp.project_ref is not null) then
+  if not exists (select 1 from control.tenant_projects tp where tp.firm_id=p_firm_id and tp.project_ref is not null and tp.connection_status='verified') then
     raise exception 'Link and verify this firm project before enabling reporting' using errcode='22023';
   end if;
   v_token := encode(extensions.gen_random_bytes(32),'hex');

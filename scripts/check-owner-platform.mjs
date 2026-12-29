@@ -26,6 +26,16 @@ assert.match(html, /id="platformOwnerEmail" type="email"[^>]*required/);
 assert.match(html, /signInWithPassword\(\{email,password\}\)/);
 console.log("PASS: Owner startup, numeric MFA validation and multi-owner email sign-in regressions");
 
+assert.match(html, /id="ownerDashboard"/);
+assert.match(html, /id="ownerFirmSearch"/);
+assert.match(html, /id="ownerCreateForm"/);
+assert.match(html, /Total firms/);
+assert.match(html, /All firms/);
+assert.match(html, /Regenerate key/);
+assert.ok(!html.includes('${esc(f.slug)}'), "Owners Dashboard must not expose or request a firm slug");
+console.log("PASS: Simple Owners Dashboard layout, manual firm entry, firm search and no slug display");
+
+
 const ownerRpcs = [...new Set(
   [...html.matchAll(/platformClient\.rpc\(["'](owner_[^"']+)["']/g)].map((m) => m[1])
 )];

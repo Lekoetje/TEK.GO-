@@ -599,35 +599,74 @@ async function saveMemberAccess(email,role,active){
 async function renderOwnerDashboard(rows){
  currentIsPlatformOwner=true;ownerFirmRows=rows||[];
  $("who").textContent=(currentUserEmail||"Owner")+" · Platform Owner";
- $("nav").innerHTML='<button class="active" type="button">Owner Dashboard</button>';
+ $("nav").innerHTML='<button class="active" type="button">Owners Dashboard</button>';
  const legacyLefikengId="b0ce34e4-9369-40d8-81a9-def7a2e8bf14";
  const managedFirmRows=ownerFirmRows.filter(f=>f.id!==legacyLefikengId);
  const active=managedFirmRows.filter(f=>f.status==="active").length;
- const suspended=managedFirmRows.length-active;
+ const suspended=managedFirmRows.filter(f=>f.status==="suspended").length;
  const members=managedFirmRows.reduce((n,f)=>n+Number(f.member_count||0),0);
  const cases=managedFirmRows.reduce((n,f)=>n+Number(f.case_count||0),0);
+ const documents=managedFirmRows.reduce((n,f)=>n+Number(f.document_count||0),0);
  $("main").innerHTML=`
- ${head("TEK.Go Owner Dashboard","Central management for all subscribed law firms",`<button class="btn primary" id="ownerOpenMyFirm">Open My Firm</button>`)}
- <div class="cards">
-  <div class="stat"><span class="muted">Total firms</span><strong>${ownerFirmRows.length}</strong></div>
-  <div class="stat"><span class="muted">Active firms</span><strong>${active}</strong></div>
-  <div class="stat"><span class="muted">Suspended firms</span><strong>${suspended}</strong></div>
-  <div class="stat"><span class="muted">Firm members</span><strong>${members}</strong></div>
- </div>
- <div class="panel">
-  <div class="toolbar" style="justify-content:space-between;align-items:center"><h2>Register a firm</h2><span class="muted">A unique access code is generated automatically.</span></div>
-  <form id="ownerCreateForm" class="toolbar"><input id="ownerFirmName" required minlength="2" maxlength="120" placeholder="Law firm name"><button class="btn primary" type="submit">Create firm</button></form>
- </div>
- <div class="panel">
-  <div class="toolbar" style="justify-content:space-between;align-items:center"><h2>All firms</h2><button class="btn small" id="ownerRefresh">Refresh</button></div>
-  ${ownerFirmRows.length?`<div class="tablewrap"><table><thead><tr><th>Firm</th><th>Status</th><th>Members</th><th>Cases</th><th>Documents</th><th>Access code</th><th>Management</th></tr></thead><tbody>
-  ${ownerFirmRows.map(f=>f.id===legacyLefikengId?`<tr><td><strong>${esc(f.name)}</strong><div class="muted">Dedicated Lefikeng Supabase project</div></td><td><span class="pill">Separate project</span></td><td>—</td><td>—</td><td>—</td><td>Separate tenant login</td><td><button class="btn small primary" id="ownerOpenLefikeng">Open Lefikeng login</button></td></tr>`:`<tr><td><strong>${esc(f.name)}</strong><div class="muted">${esc(f.slug)}</div></td><td><span class="pill ${f.status==="active"?"green":"orange"}">${esc(f.status)}</span></td><td>${Number(f.member_count||0)}</td><td>${Number(f.case_count||0)}</td><td>${Number(f.document_count||0)}</td><td><code>${esc(f.join_code)}</code></td><td><button class="btn small" data-owner-status="${esc(f.id)}" data-next-status="${f.status==="active"?"suspended":"active"}">${f.status==="active"?"Suspend":"Activate"}</button> <button class="btn small" data-owner-rotate="${esc(f.id)}">Reset code</button></td></tr>`).join("")}
-  </tbody></table></div>`:'<div class="empty">No firms registered yet.</div>'}
- </div>
- <div class="panel"><h2>Platform overview</h2><p class="muted">Across TEK.Go-managed firms: ${cases} case files and ${managedFirmRows.reduce((n,f)=>n+Number(f.document_count||0),0)} documents. Lefikeng is managed in its own Supabase project.</p></div>`;
+ <style>
+ #ownerDashboard .owner-intro{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:22px}
+ #ownerDashboard .owner-intro h1{margin:0 0 6px;font-size:clamp(23px,3vw,30px)}
+ #ownerDashboard .owner-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-bottom:18px}
+ #ownerDashboard .owner-stat{padding:17px 18px;border:1px solid #1a4564;border-radius:13px;background:linear-gradient(145deg,#112a40,#0a1d2e)}
+ #ownerDashboard .owner-stat span{display:block;color:#91a9bf;font-size:13px}
+ #ownerDashboard .owner-stat strong{display:block;color:#54c8ff;font-size:27px;margin-top:5px}
+ #ownerDashboard .owner-register{display:flex;gap:10px;align-items:center;max-width:640px}
+ #ownerDashboard .owner-register input{flex:1;min-width:0;background:#081a2a;border:1px solid #28506c;color:#e5f3ff;border-radius:8px;padding:11px 12px}
+ #ownerDashboard .owner-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:13px}
+ #ownerDashboard .owner-search{width:min(300px,100%);background:#081a2a;border:1px solid #28506c;color:#e5f3ff;border-radius:8px;padding:10px 12px}
+ #ownerDashboard .owner-actions{display:flex;gap:7px;flex-wrap:wrap}
+ #ownerDashboard .owner-firm-name{font-weight:700;color:#edf7ff}
+ #ownerDashboard .owner-firm-sub{display:block;color:#819bb3;font-size:12px;margin-top:3px}
+ #ownerDashboard .owner-code{display:inline-block;max-width:180px;overflow-wrap:anywhere;color:#8bdcff;background:#081a2a;border:1px solid #234761;padding:5px 7px;border-radius:6px;font-size:12px}
+ #ownerDashboard .owner-health{display:flex;align-items:center;gap:10px;padding:15px 17px;border:1px solid #1a4564;border-radius:12px;background:#0c263a;color:#b8d4e8}
+ #ownerDashboard .owner-health i{width:9px;height:9px;border-radius:50%;background:#36d6a0;box-shadow:0 0 12px #36d6a0;flex:none}
+ @media(max-width:850px){#ownerDashboard .owner-stats{grid-template-columns:repeat(2,minmax(0,1fr))}#ownerDashboard .owner-register{flex-wrap:wrap}#ownerDashboard .owner-register input{flex-basis:100%}}
+ @media(max-width:520px){#ownerDashboard .owner-intro{display:block}#ownerDashboard .owner-intro>.btn{margin-top:12px}#ownerDashboard .owner-stats{gap:8px}#ownerDashboard .owner-stat{padding:13px}#ownerDashboard .owner-stat strong{font-size:23px}#ownerDashboard .owner-toolbar{align-items:stretch}#ownerDashboard .owner-search{width:100%}}
+ </style>
+ <div id="ownerDashboard">
+  <div class="owner-intro">
+   <div><h1>Owners Dashboard</h1><div class="muted">A simple overview of your TEK.Go firms.</div></div>
+   <div class="owner-actions"><button class="btn" id="ownerOpenMyFirm" type="button">Open My Firm</button><button class="btn" id="ownerRefresh" type="button">↻ Refresh</button></div>
+  </div>
+  <div class="owner-stats">
+   <div class="owner-stat"><span>Total firms</span><strong>${ownerFirmRows.length}</strong></div>
+   <div class="owner-stat"><span>Active firms</span><strong>${active}</strong></div>
+   <div class="owner-stat"><span>Suspended firms</span><strong>${suspended}</strong></div>
+   <div class="owner-stat"><span>Firm members</span><strong>${members}</strong></div>
+  </div>
+  <section class="panel">
+   <h2>Register a firm</h2>
+   <p class="muted" style="margin:0 0 13px">Enter the firm's name. TEK.Go will create its access key.</p>
+   <form id="ownerCreateForm" class="owner-register">
+    <input id="ownerFirmName" required minlength="2" maxlength="120" aria-label="Firm name" placeholder="Enter firm name">
+    <button class="btn primary" type="submit">＋ Add firm</button>
+   </form>
+  </section>
+  <section class="panel">
+   <div class="owner-toolbar">
+    <div><h2 style="margin:0 0 4px">All firms</h2><span class="muted">${ownerFirmRows.length} firm(s) on your platform</span></div>
+    <input class="owner-search" id="ownerFirmSearch" type="search" placeholder="Search firms..." aria-label="Search firms">
+   </div>
+   ${ownerFirmRows.length?`<div class="tablewrap"><table><thead><tr><th>Firm</th><th>Status</th><th>Members</th><th>Access key</th><th>Actions</th></tr></thead><tbody id="ownerFirmRows">
+   ${ownerFirmRows.map(f=>f.id===legacyLefikengId?`<tr data-owner-firm-search="${esc(f.name.toLowerCase())}"><td><span class="owner-firm-name">${esc(f.name)}</span><span class="owner-firm-sub">Independent firm database</span></td><td><span class="pill green">Separate workspace</span></td><td>—</td><td><span class="muted">Managed separately</span></td><td><button class="btn small primary" id="ownerOpenLefikeng" type="button">Open workspace</button></td></tr>`:`<tr data-owner-firm-search="${esc((f.name+" "+f.status).toLowerCase())}"><td><span class="owner-firm-name">${esc(f.name)}</span></td><td><span class="pill ${f.status==="active"?"green":"orange"}">${esc(f.status)}</span></td><td>${Number(f.member_count||0)}</td><td><code class="owner-code">${esc(f.join_code||"Not generated")}</code></td><td><div class="owner-actions"><button class="btn small" type="button" data-owner-status="${esc(f.id)}" data-next-status="${f.status==="active"?"suspended":"active"}">${f.status==="active"?"Suspend":"Activate"}</button><button class="btn small" type="button" data-owner-rotate="${esc(f.id)}">Regenerate key</button></div></td></tr>`).join("")}
+   </tbody></table></div><div class="empty hidden" id="ownerNoSearchResults">No firms match your search.</div>`:'<div class="empty">No firms have been added yet.</div>'}
+  </section>
+  <div class="owner-health"><i></i><div><strong>TEK.Go platform</strong><div class="muted">Your owner access is secure. Firm workspaces remain separate.</div></div></div>
+  <p class="muted" style="font-size:12px;margin:12px 2px 0">Platform overview: ${cases} case files · ${documents} documents across connected firms.</p>
+ </div>`;
  $("ownerCreateForm").onsubmit=ownerCreateFirm;
  $("ownerRefresh").onclick=loadOwnerDashboard;
  $("ownerOpenMyFirm")?.addEventListener("click",()=>{if(!platformOwnerVerified||!currentUserFirmId)return toast("Your firm workspace is not available.");const ownFirm=ownerFirmRows.find(f=>f.id===currentUserFirmId&&f.status==="active");if(!ownFirm)return toast("Your firm is not active or is not linked to this account.");currentIsPlatformOwner=false;current="dashboard";render();startCalendarRealtime();toast("Opened "+ownFirm.name+".");});
+ $("ownerFirmSearch")?.addEventListener("input",e=>{
+  const q=e.target.value.trim().toLowerCase();let shown=0;
+  $("main").querySelectorAll("#ownerFirmRows tr").forEach(row=>{const match=(row.dataset.ownerFirmSearch||"").includes(q);row.classList.toggle("hidden",!match);if(match)shown++;});
+  $("ownerNoSearchResults")?.classList.toggle("hidden",shown>0);
+ });
  $("ownerOpenLefikeng")?.addEventListener("click",()=>{if(!platformOwnerVerified)return toast("Platform owner access is required.");const url=window.location.origin+window.location.pathname+"?tenant=lefikeng";window.open(url,"_blank","noopener,noreferrer");});
  $("main").querySelectorAll("[data-owner-status]").forEach(b=>b.onclick=()=>ownerSetStatus(b.dataset.ownerStatus,b.dataset.nextStatus));
  $("main").querySelectorAll("[data-owner-rotate]").forEach(b=>b.onclick=()=>ownerRotateCode(b.dataset.ownerRotate));

@@ -7,6 +7,13 @@ const registry = read("supabase/migrations/20261229000100_owner_platform_registr
 const registration = read("supabase/migrations/20261229000200_owner_firm_request_registration.sql");
 const activation = read("supabase/migrations/20261229000300_owner_firm_activation_lifecycle.sql");
 const readiness = read("supabase/migrations/20261229000400_tenant_database_readiness_reporting.sql");
+const linking = read("supabase/migrations/20261229000500_owner_link_existing_tenant_project.sql");
+const manual = read("supabase/migrations/20261229000600_manual_firm_registration_and_tenant_linking.sql");
+const verification = read("supabase/migrations/20261229000700_manual_tenant_connection_verification.sql");
+const activationStatus = read("supabase/migrations/20261229000800_sync_tenant_project_status_on_activation.sql");
+const manualLinking = read("supabase/migrations/20261229000900_manual_link_without_provisioning_release_gate.sql");
+const connectionAudit = read("supabase/migrations/20261229001000_fix_connection_audit_outcome.sql");
+const verifier = read("supabase/functions/verify-tenant-connection/index.ts");
 
 const inlineScripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
 assert.ok(inlineScripts.length > 0, "index.html must contain an inline application script");
@@ -42,17 +49,32 @@ const platformStart = html.indexOf("async function renderPlatformOwnerDashboard(
 const platformEnd = html.indexOf("\nfunction ", platformStart + 20);
 assert.ok(platformStart >= 0 && platformEnd > platformStart, "Actual platform owner dashboard renderer must exist");
 const platformDashboard = html.slice(platformStart, platformEnd);
-for (const technicalField of ["Firm slug", "Supabase region", "Approved template release", "Canonical app origin", "platformOwnerCreateFirm"]) {
+for (const technicalField of ["Firm slug", "Canonical app origin", "platformOwnerCreateFirm"]) {
   assert.ok(!platformDashboard.includes(technicalField), "Actual owner dashboard must not expose " + technicalField);
 }
 for (const simpleFeature of ["Total firms", "Pending setup", "All firms", "Search firms...", "Recent activity", "owner_list_platform_registry_firms"]) {
   assert.ok(platformDashboard.includes(simpleFeature), "Actual owner dashboard is missing " + simpleFeature);
 }
-assert.match(platformDashboard, /data-owner-action="edit"/);
+assert.match(platformDashboard, /data-owner-action="link"/);
+assert.match(platformDashboard, /owner_link_tenant_project/);
+assert.match(platformDashboard, /20-character Supabase project reference/);
+assert.match(platformDashboard, /No tenant data will be changed/);
 assert.match(platformDashboard, /data-owner-action="suspend"/);
 assert.match(platformDashboard, /data-owner-action="activate"/);
-assert.match(platformDashboard, /owner_list_platform_readiness/);
-console.log("PASS: Actual signed-in platform owner dashboard is simplified and retains safe firm management/readiness controls");
+assert.match(platformDashboard, /owner_list_platform_connection_status/);
+assert.match(platformDashboard, /data-owner-action="verify"/);
+assert.match(platformDashboard, /verify-tenant-connection/);
+assert.match(platformDashboard, /id="platformFirmRegisterForm"/);
+assert.match(platformDashboard, /owner_register_firm/);
+assert.match(platformDashboard, /owner_list_platform_access_keys/);
+assert.match(platformDashboard, /platform access key/i);
+assert.match(platformDashboard, /not the tenant member invitation code/i);
+assert.match(platformDashboard, /Link Supabase project/);
+assert.ok(!platformDashboard.includes("platformFirmRegisterEmail"), "Firm registration must not request an administrator email");
+assert.ok(!platformDashboard.includes("owner_create_firm_request"), "Firm registration must not create provisioning jobs or app-origin requests");
+assert.ok(!platformDashboard.includes('name="firm_slug"'), "Firm slug must be generated internally, not requested from the owner");
+console.log("PASS: Firm registration asks only for the firm name and displays the generated access key");
+console.log("PASS: Existing tenant connection linking remains separate from firm registration");
 
 
 
@@ -60,7 +82,7 @@ const ownerRpcs = [...new Set(
   [...html.matchAll(/platformClient\.rpc\(["'](owner_[^"']+)["']/g)].map((m) => m[1])
 )];
 assert.ok(ownerRpcs.length > 0, "Owner dashboard must reference owner RPCs");
-const migrations = [registry, registration, activation, readiness].join("\n");
+const migrations = [registry, registration, activation, readiness, linking, manual, verification, activationStatus, manualLinking, connectionAudit].join("\n");
 for (const rpc of ownerRpcs) {
   assert.ok(
     migrations.includes("function public." + rpc + "("),
@@ -69,38 +91,26 @@ for (const rpc of ownerRpcs) {
 }
 console.log("PASS: Every Owner dashboard RPC has a migration wrapper");
 
-assert.match(registration, /values\(v_firm_id,v_name,v_slug,v_email,'provisioning'/);
-assert.match(registration, /rv\.release_state\s*=\s*'approved'/);
-assert.match(registration, /idempotency_key\s*=\s*p_idempotency_key/);
-console.log("PASS: Firm registration starts Pending Setup and requires an approved release");
+assert.match(manual, /alter column admin_email drop not null/);
+assert.match(manual, /add column if not exists access_key text/);
+assert.match(manual, /function control\.owner_register_firm\(p_name text\)/);
+assert.match(manual, /function public\.owner_register_firm\(p_name text\)/);
+assert.match(manual, /gen_random_uuid\(\)/);
+assert.ok(!manual.includes("provisioning_jobs"), "Manual firm registration must not create provisioning jobs");
+console.log("PASS: Manual registration creates only a firm registry record and unique access key");
 
-for (const condition of [
-  "o.status = 'verified'",
-  "o.verified_at is not null",
-  "tp.project_status in ('ready','suspended')",
-  "tp.readiness_status = 'ready'",
-  "tp.readiness_checked_at is not null",
-  "l.status in ('trial','active')",
-  "i.revoked_at is null",
-  "i.consumed_at is not null",
-  "i.admin_user_id is not null",
-  "i.admin_email_confirmed_at is not null",
-  "i.bootstrap_completed_at is not null"
-]) {
-  assert.ok(activation.includes(condition), "Activation readiness guard missing: " + condition);
-}
-assert.match(activation, /control\.is_platform_owner\(\)/);
-console.log("PASS: Activation is owner-only and checks project, database readiness, origin, license and administrator readiness");
+assert.match(verification, /connection_status='verified'/);
+assert.match(verification, /connection_checked_at is not null/);
+assert.match(verification, /control\.is_platform_owner\(\)/);
+console.log("PASS: Activation is owner-only and requires successful tenant connection verification");
 
 assert.match(html, /data-owner-action="activate"/);
-assert.match(html, /owner_list_platform_readiness/);
-assert.match(html, /Database readiness/);
-assert.match(html, /disabled title="Database readiness checks must pass before activation"/);
-assert.match(html, /Needs attention/);
+assert.match(html, /owner_list_platform_connection_status/);
+assert.match(html, /disabled title="Verify the Supabase connection before activation"/);
 assert.match(html, /setInterval\(\(\)=>/);
 assert.match(html, /},30000\)/);
 assert.match(html, /clearInterval\(platformOwnerReadinessTimer\)/);
-console.log("PASS: Dashboard displays readiness, disables premature activation and refreshes status automatically");
+console.log("PASS: Dashboard displays connection status, gates activation and refreshes status automatically");
 
 for (const check of ["database","schema","security","storage","auth","functions"]) {
   assert.ok(readiness.includes("'" + check + "'"), "Missing tenant readiness check: " + check);
@@ -117,10 +127,48 @@ for (const [name, sql] of [
   ["registry", registry],
   ["registration", registration],
   ["activation", activation],
-  ["readiness", readiness]
+  ["readiness", readiness],
+  ["linking", linking],
+  ["manual", manual],
+  ["verification", verification],
+  ["activationStatus", activationStatus],
+  ["manualLinking", manualLinking],
+  ["connectionAudit", connectionAudit]
 ]) {
   assert.match(sql.trimEnd(), /commit;$/i, name + " migration must close its transaction");
   assert.equal((sql.match(/\$\$/g) || []).length % 2, 0, name + " migration has unbalanced $$ delimiters");
   assert.equal((sql.match(/\$function\$/g) || []).length % 2, 0, name + " migration has unbalanced $function$ delimiters");
 }
 console.log("PASS: Migration transaction and dollar-quote structure checks");
+
+assert.match(manual, /v_ref !~ '\^\[a-z0-9\]\{20\}\$'/);
+assert.match(manual, /v_key/);
+assert.match(manual, /publishable_key/);
+assert.match(manual, /secret_bundle_ref=null/);
+assert.match(manual, /readiness_status='pending'/);
+assert.match(manual, /project_status='creating'/);
+assert.match(manual, /public\.owner_link_tenant_project/);
+assert.ok(!manual.includes("service_role"), "Project linking must not expose tenant service-role credentials");
+assert.ok(manual.includes("v_template !~"), "Manual linking must validate the installed template version");
+assert.ok(!manual.includes("release_state='approved'"), "Manual linking must not depend on provisioning-release approval");
+assert.ok(manualLinking.includes("v_template !~"), "Live manual-link override must validate the installed template version");
+assert.ok(!manualLinking.includes("release_state='approved'"), "Live manual-link override must not require a provisioning release approval");
+assert.ok(html.includes("Enter the TEK.Go template version installed"), "Dashboard must allow manual template version entry when no approved release exists");
+assert.ok(verifier.includes("target.template_version.trim()"), "Connection verifier must validate the recorded template version");
+assert.ok(connectionAudit.includes("case when p_connection_status='verified' then 'success' else 'failed' end"), "Connection audit must use an allowed audit outcome");
+console.log("PASS: Manual tenant linking stores only the public project key and verifies the entered template version");
+console.log("PASS: Verified connection audit records a supported success outcome");
+
+assert.match(verification, /owner_get_tenant_verification_target/);
+assert.match(verification, /owner_record_tenant_connection_check/);
+assert.match(verification, /connection_status text not null default 'pending'/);
+assert.match(verifier, /\/rest\/v1\//);
+assert.match(verifier, /\/auth\/v1\/settings/);
+assert.match(verifier, /\/storage\/v1\/bucket/);
+assert.match(verifier, /firm_accounts/);
+assert.match(verifier, /\?select=\*&limit=0/);
+assert.match(verifier, /checks\.template/);
+assert.match(verifier, /table_checks/);
+assert.match(verifier, /matter_cases/);
+assert.match(verifier, /No tenant records, documents, or file contents were read/);
+console.log("PASS: Connection verifier checks public services/schema and stores a privacy-safe report");

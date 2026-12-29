@@ -20,6 +20,12 @@ assert.match(html, /auth\.mfa\.verify\(\{factorId:platformMfaEnrollment\.id,chal
 assert.match(html, /auth\.mfa\.challenge\(\{factorId:factor\.id\}\)/);
 console.log("PASS: Owner login supports secure first-time authenticator enrollment and subsequent MFA challenges");
 
+assert.ok(!html.includes("let platformMfaChallenge=null;\\\\nlet platformMfaEnrollment=null;"), "Owner application script must not contain a literal escaped line break");
+assert.equal((html.match(/!\/\^\\d\{6\}\$\/\.test\(code\)/g) || []).length, 2, "Both owner MFA handlers must validate six numeric digits");
+assert.match(html, /id="platformOwnerEmail" type="email"[^>]*required/);
+assert.match(html, /signInWithPassword\(\{email,password\}\)/);
+console.log("PASS: Owner startup, numeric MFA validation and multi-owner email sign-in regressions");
+
 const ownerRpcs = [...new Set(
   [...html.matchAll(/platformClient\.rpc\(["'](owner_[^"']+)["']/g)].map((m) => m[1])
 )];

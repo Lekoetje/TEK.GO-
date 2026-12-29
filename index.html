@@ -354,61 +354,44 @@ async function finishPlatformOwnerLogin(){
 }
 
 async function renderPlatformOwnerDashboard(){
- const [firmResult,activityResult,releaseResult,readinessResult]=await Promise.all([
+ const [firmResult,activityResult,readinessResult]=await Promise.all([
   platformClient.rpc("owner_list_platform_registry_firms"),
   platformClient.rpc("owner_list_platform_activity",{p_limit:50}),
-  platformClient.rpc("owner_list_approved_template_releases"),
   platformClient.rpc("owner_list_platform_readiness")
  ]);
  if(firmResult.error)throw firmResult.error;
  if(activityResult.error)throw activityResult.error;
- if(releaseResult.error)throw releaseResult.error;
  if(readinessResult.error)throw readinessResult.error;
- const firms=firmResult.data||[],activity=activityResult.data||[],releases=releaseResult.data||[];
+ const firms=firmResult.data||[],activity=activityResult.data||[];
  const readinessByFirm=new Map((readinessResult.data||[]).map(x=>[x.firm_id,x]));
- const readinessLabel=x=>!x?"Not connected":x.readiness_status==="ready"?"Ready":x.readiness_status==="blocked"?"Needs attention":"Pending checks";
- const readinessCount=x=>{const checks=x?.readiness_report||{};return Object.values(checks).filter(v=>v===true).length+"/6 checks passed";};
- const readinessDetail=x=>{if(!x)return "Waiting for project registration";const failed=Object.entries(x.readiness_report||{}).filter(([,v])=>v!==true).map(([k])=>k.replace(/_/g," "));return failed.length?"Needs attention: "+failed.join(", "):"All required database checks passed";};
+ const readinessLabel=x=>!x?"Not connected":x.readiness_status==="ready"?"Ready":x.readiness_status==="blocked"?"Needs attention":"Checking";
+ const readinessDetail=x=>!x?"Database not connected":x.readiness_status==="ready"?"Database checks passed":x.readiness_status==="blocked"?"Database needs attention":"Database checks are pending";
+ const active=firms.filter(f=>f.status==="active").length;
+ const suspended=firms.filter(f=>f.status==="suspended").length;
+ const setup=firms.filter(f=>!["active","suspended"].includes(f.status)).length;
  $("platformOwnerContent").innerHTML=
- '<section class="panel" style="background:#0b2035;color:#e6f1ff;border-color:#285675"><h2>Register a new firm</h2><p class="muted">New firms start as Pending Setup. Activation stays locked until their separate Supabase project and first administrator are verified.</p>'+
- '<form id="platformOwnerCreateFirm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">'+
- '<label>Firm name<input id="platformNewFirmName" required minlength="2" maxlength="120" placeholder="Registered business name"></label>'+
- '<label>Firm slug<input id="platformNewFirmSlug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="firm-name"></label>'+
- '<label>First administrator email<input id="platformNewFirmEmail" type="email" required placeholder="admin@example.com"></label>'+
- '<label>Supabase region<input id="platformNewFirmRegion" required placeholder="Region used for the client project"></label>'+
- '<label>Approved template release<select id="platformNewFirmTemplate" required '+(releases.length?"":"disabled")+'><option value="">'+(releases.length?"Select approved release":"No approved template releases available")+'</option>'+
- releases.map(r=>'<option value="'+esc(r.template_version)+'">'+esc(r.template_version)+'</option>').join("")+'</select></label>'+
- '<label>Canonical app origin<input id="platformNewFirmOrigin" type="url" required value="'+esc(window.location.origin)+'" placeholder="https://your-app.example"></label>'+
- '<div style="display:flex;align-items:end"><button class="btn primary" id="platformNewFirmSubmit" type="submit" '+(releases.length?"":"disabled")+'>Create firm · Pending Setup</button></div></form>'+
- (releases.length?"":'<p class="muted" style="color:#ffc978">Firm creation is safely unavailable until an approved template release is published in the control-plane. No template version has been approved yet.</p>')+
- '<div id="platformNewFirmResult" class="muted" style="margin-top:12px"></div></section>'+
- '<section class="panel" style="margin-top:18px;background:#0b2035;color:#e6f1ff;border-color:#285675"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2>Registered firms</h2><button class="btn small" id="platformOwnerRefresh">Refresh</button></div><p class="muted">Tenant projects and firm files remain in each firm’s own Supabase account. Database readiness is reported by the provisioning worker after the tenant checks pass.</p><div class="tablewrap"><table><thead><tr><th>Firm</th><th>Administrator</th><th>Setup</th><th>Project</th><th>Database readiness</th><th>Actions</th></tr></thead><tbody>'+
- (firms.map(f=>{const readiness=readinessByFirm.get(f.id);const ready=readiness?.readiness_status==="ready";return '<tr data-firm-id="'+esc(f.id)+'"><td><strong>'+esc(f.name)+'</strong><div class="muted">'+esc(f.slug||"")+'</div></td><td>'+esc(f.admin_email||"—")+'</td><td>'+esc(f.status==="provisioning"?"Pending Setup":f.status)+'</td><td>'+esc(f.project_status||"Not connected")+'</td><td><strong>'+esc(readinessLabel(readiness))+'</strong><div class="muted">'+esc(readinessDetail(readiness))+(readiness?.readiness_checked_at?" · "+esc(new Date(readiness.readiness_checked_at).toLocaleString()):"")+'</div></td><td><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn small" data-owner-action="edit">Edit</button>'+
- (f.status==="active"?'<button class="btn small" data-owner-action="suspend">Suspend</button>':'<button class="btn small" data-owner-action="activate" '+(ready?"":'disabled title="Database readiness checks must pass before activation"')+'>Activate</button>')+
- '<button class="btn small" data-owner-action="delete">Delete</button></div></td></tr>';}).join("")||'<tr><td colspan="6">No firms registered yet.</td></tr>')+
- '</tbody></table></div></section>'+
- '<section class="panel" style="margin-top:18px;background:#0b2035;color:#e6f1ff;border-color:#285675"><h2>Recent platform activity</h2><div class="tablewrap"><table><thead><tr><th>Time</th><th>Firm</th><th>Activity</th><th>Result</th></tr></thead><tbody>'+
- (activity.map(a=>'<tr><td>'+esc(a.created_at?new Date(a.created_at).toLocaleString():"—")+'</td><td>'+esc(a.firm_name||"Platform")+'</td><td>'+esc(a.action)+'</td><td>'+esc(a.outcome)+'</td></tr>').join("")||'<tr><td colspan="4">No activity recorded yet.</td></tr>')+
- '</tbody></table></div></section>';
- $("platformNewFirmName").addEventListener("input",()=>{const slug=$("platformNewFirmSlug");if(!slug.dataset.touched)slug.value=$("platformNewFirmName").value.toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");});
- $("platformNewFirmSlug").addEventListener("input",e=>{e.target.dataset.touched="1";});
- $("platformOwnerCreateFirm").onsubmit=async e=>{
-  e.preventDefault();const button=$("platformNewFirmSubmit"),result=$("platformNewFirmResult");
-  const name=$("platformNewFirmName").value.trim(),slug=$("platformNewFirmSlug").value.trim().toLowerCase(),email=$("platformNewFirmEmail").value.trim().toLowerCase(),region=$("platformNewFirmRegion").value.trim(),template=$("platformNewFirmTemplate").value,origin=$("platformNewFirmOrigin").value.trim().replace(/\/$/,"");
-  if(!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)){result.textContent="Use a lowercase URL-safe slug.";return;}
-  if(!window.crypto||!crypto.randomUUID){result.textContent="Secure request ID generation is unavailable in this browser.";return;}
-  button.disabled=true;result.textContent="Creating pending firm…";
-  try{
-   const {data,error}=await platformClient.rpc("owner_create_firm_request",{p_name:name,p_slug:slug,p_admin_email:email,p_region:region,p_template_version:template,p_canonical_origin:origin,p_idempotency_key:crypto.randomUUID()});
-   if(error)throw error;const created=data?.[0];if(!created)throw new Error("The platform did not return the new firm setup request.");
-   $("platformNewFirmName").value="";$("platformNewFirmSlug").value="";$("platformNewFirmSlug").dataset.touched="";
-   $("platformNewFirmEmail").value="";$("platformNewFirmRegion").value="";
-   await renderPlatformOwnerDashboard();
-   $("platformNewFirmResult").innerHTML='<strong>Firm registered as Pending Setup.</strong><br>Verify this app origin by adding a DNS TXT record with value <code>'+esc(created.verification_token)+'</code>. Keep this token private until verification is complete.';
-  }catch(err){result.textContent=err.message||"Could not create firm.";}
-  finally{button.disabled=!releases.length;}
- };
+ '<div class="owner-simple">'+
+ '<style>'+
+ '.owner-simple{color:#e6f1ff}.owner-simple .owner-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 18px}.owner-simple h2{margin:0 0 5px;color:#f1f7ff;font-size:18px}.owner-simple .owner-muted{color:#8da8c0;font-size:13px}.owner-simple .owner-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}.owner-simple .owner-stat,.owner-simple .owner-panel{background:linear-gradient(145deg,#102a41,#0a1d2e);border:1px solid #1b4564;border-radius:12px;padding:16px}.owner-simple .owner-stat span{display:block;color:#9bb2c8;font-size:12px}.owner-simple .owner-stat strong{display:block;color:#58c8ff;font-size:26px;margin-top:5px}.owner-simple .owner-panel{margin-bottom:16px}.owner-simple .owner-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}.owner-simple input[type=search]{background:#081a2a;border:1px solid #28506c;color:#e5f3ff;border-radius:8px;padding:10px 12px;min-width:min(260px,100%)}.owner-simple table{width:100%;border-collapse:collapse}.owner-simple th,.owner-simple td{padding:11px 9px;text-align:left;border-bottom:1px solid #24435d;vertical-align:middle}.owner-simple th{font-size:11px;color:#8da8c0}.owner-simple td{font-size:13px;color:#dcecff}.owner-simple .owner-name{font-weight:700;color:#f0f7ff}.owner-simple .owner-sub{display:block;color:#8da8c0;font-size:11px;margin-top:3px}.owner-simple .owner-actions{display:flex;gap:6px;flex-wrap:wrap}.owner-simple .owner-status{display:inline-block;border-radius:20px;padding:4px 8px;background:#243a50;color:#c7def1;font-size:11px}.owner-simple .owner-status.active{background:#123f39;color:#83e3c0}.owner-simple .owner-status.suspended{background:#4a2c2c;color:#ffc0b7}.owner-simple button:disabled{opacity:.4;cursor:not-allowed}.owner-simple .owner-empty{text-align:center;color:#8da8c0;padding:22px}.owner-simple .owner-table-wrap{overflow-x:auto}@media(max-width:650px){.owner-simple .owner-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.owner-simple .owner-stat{padding:12px}.owner-simple .owner-stat strong{font-size:23px}.owner-simple .owner-toolbar{align-items:stretch}.owner-simple input[type=search]{width:100%}.owner-simple table{min-width:620px}}'+
+ '</style>'+
+ '<div class="owner-head"><div><h2>Owners Dashboard</h2><div class="owner-muted">A clear overview of every firm on your TEK.Go platform.</div></div><button class="btn small" id="platformOwnerRefresh" type="button">↻ Refresh</button></div>'+
+ '<div class="owner-stats">'+
+ '<div class="owner-stat"><span>Total firms</span><strong>'+firms.length+'</strong></div>'+
+ '<div class="owner-stat"><span>Active</span><strong>'+active+'</strong></div>'+
+ '<div class="owner-stat"><span>Pending setup</span><strong>'+setup+'</strong></div>'+
+ '<div class="owner-stat"><span>Suspended</span><strong>'+suspended+'</strong></div>'+
+ '</div>'+
+ '<section class="owner-panel"><div class="owner-toolbar"><div><h2>All firms</h2><div class="owner-muted">View status and manage access from here.</div></div><input id="platformFirmSearch" type="search" placeholder="Search firms..." aria-label="Search firms"></div>'+
+ '<div class="owner-table-wrap"><table><thead><tr><th>Firm</th><th>Administrator</th><th>Status</th><th>Database</th><th>Actions</th></tr></thead><tbody id="platformFirmRows">'+
+ (firms.map(f=>{const readiness=readinessByFirm.get(f.id);const ready=readiness?.readiness_status==="ready";const status=f.status==="provisioning"?"Pending setup":f.status;return '<tr data-firm-id="'+esc(f.id)+'" data-search="'+esc((f.name+" "+(f.admin_email||"")+" "+status).toLowerCase())+'"><td><span class="owner-name">'+esc(f.name)+'</span></td><td>'+esc(f.admin_email||"—")+'</td><td><span class="owner-status '+esc(f.status)+'">'+esc(status)+'</span></td><td><strong>'+esc(readinessLabel(readiness))+'</strong><span class="owner-sub">'+esc(readinessDetail(readiness))+'</span></td><td><div class="owner-actions"><button class="btn small" data-owner-action="edit" type="button">Edit</button>'+
+ (f.status==="active"?'<button class="btn small" data-owner-action="suspend" type="button">Suspend</button>':'<button class="btn small" data-owner-action="activate" type="button" '+(ready?"":'disabled title="Database readiness checks must pass before activation"')+'>Activate</button>')+
+ '<button class="btn small" data-owner-action="delete" type="button">Delete</button></div></td></tr>';}).join("")||'<tr><td colspan="5" class="owner-empty">No firms registered yet.</td></tr>')+
+ '</tbody></table></div><div id="platformFirmNoResults" class="owner-empty" hidden>No firms match your search.</div></section>'+
+ '<section class="owner-panel"><h2>Recent activity</h2><div class="owner-muted" style="margin-bottom:10px">Latest changes across your platform.</div><div class="owner-table-wrap"><table><thead><tr><th>Time</th><th>Firm</th><th>Activity</th><th>Result</th></tr></thead><tbody>'+
+ (activity.map(a=>'<tr><td>'+esc(a.created_at?new Date(a.created_at).toLocaleString():"—")+'</td><td>'+esc(a.firm_name||"Platform")+'</td><td>'+esc(a.action)+'</td><td>'+esc(a.outcome)+'</td></tr>').join("")||'<tr><td colspan="4" class="owner-empty">No activity recorded yet.</td></tr>')+
+ '</tbody></table></div></section></div>';
  $("platformOwnerRefresh").onclick=async()=>{try{await renderPlatformOwnerDashboard();}catch(e){toast(e.message||"Could not refresh dashboard.");}};
+ $("platformFirmSearch").oninput=e=>{const q=e.target.value.trim().toLowerCase();let shown=0;$("platformFirmRows").querySelectorAll("tr[data-firm-id]").forEach(row=>{const match=(row.dataset.search||"").includes(q);row.hidden=!match;if(match)shown++;});$("platformFirmNoResults").hidden=shown>0;};
  $("platformOwnerContent").querySelectorAll("[data-owner-action]").forEach(btn=>btn.onclick=async()=>{
   const row=btn.closest("[data-firm-id]"),firmId=row?.dataset.firmId,action=btn.dataset.ownerAction,firm=firms.find(x=>x.id===firmId);
   if(!firm)return;
@@ -429,9 +412,6 @@ async function renderPlatformOwnerDashboard(){
   }catch(e){toast(e.message||"The requested firm action failed.");}
  });
 }
-
-let sb=window.tekGoSupabaseClients?.restore()?.remembered||null;
-let authListenerClient=null;
 function bindTenantAuthEvents(){if(!sb||authListenerClient===sb)return;sb.auth.onAuthStateChange((event)=>{if(event==="PASSWORD_RECOVERY"){showPasswordRecovery();}});authListenerClient=sb;}
 async function activateTenantFromCode(code){const clients=await window.tekGoSupabaseClients?.selectByAccessCode(code);if(!clients)return false;sb=clients.remembered;bindTenantAuthEvents();return !!sb;}
 

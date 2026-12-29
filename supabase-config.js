@@ -23,7 +23,7 @@ window.$$$ = (selector) => document.querySelectorAll(selector);
     lefikeng: {
       id: "lefikeng",
       name: "Lefikeng Group Pty Ltd",
-      accessKeyHash: "7f774c53d6bd66a7c54f9dd28799cbe2bdbe630553f00b0b4750a54190de7d32",
+      accessKeyHash: "0c37dcddd89ad5a0df76863cc266b37ede339e422a6e058f8b0fed86bc3b9f98",
       url: "https://crbqhkiwfxpnhlciwuah.supabase.co",
       key: "sb_publishable_LtXDwMPulLQ88NswUVi8xg_BKnhIUl7",
       storagePrefix: "lefikeng",

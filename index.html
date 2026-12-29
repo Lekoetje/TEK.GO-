@@ -370,7 +370,7 @@ async function renderPlatformOwnerDashboard(){
  const connectionByFirm=new Map((connectionResult.data||[]).map(x=>[x.firm_id,x]));
  const accessKeyByFirm=new Map((accessKeysResult.data||[]).map(x=>[x.firm_id,x.access_key]));
  const connectionLabel=x=>!x?"Not linked":x.connection_status==="verified"?"Verified connection":x.connection_status==="failed"?"Connection failed":"Verification pending";
- const connectionDetail=x=>!x?"No tenant project is registered":x.connection_checked_at?"Last checked "+new Date(x.connection_checked_at).toLocaleString():"Connection has not been verified";
+ const connectionDetail=x=>{if(!x)return "No tenant project is registered";const checks=x.connection_report?.checks||{};const failed=Object.keys(checks).filter(k=>checks[k]?.ok===false);if(x.connection_status==="failed")return "Failed checks: "+(failed.join(", ")||"Review verification report");return x.connection_checked_at?"Last checked "+new Date(x.connection_checked_at).toLocaleString():"Connection has not been verified";};
  const active=firms.filter(f=>f.status==="active").length;
  const suspended=firms.filter(f=>f.status==="suspended").length;
  const setup=firms.filter(f=>!["active","suspended"].includes(f.status)).length;

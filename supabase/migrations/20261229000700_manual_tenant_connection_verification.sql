@@ -172,7 +172,7 @@ begin
      where tp.firm_id=p_firm_id and tp.connection_status='verified'
        and tp.connection_checked_at is not null
   ) then
-    raise exception 'The firm's Supabase connection has not been verified';
+    raise exception 'The firm Supabase connection has not been verified';
   end if;
   update control.platform_firms set status=p_status,updated_at=clock_timestamp()
    where id=p_firm_id;

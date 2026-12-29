@@ -110,7 +110,16 @@ assert.match(html, /disabled title="Verify the Supabase connection before activa
 assert.match(html, /setInterval\(\(\)=>/);
 assert.match(html, /},30000\)/);
 assert.match(html, /clearInterval\(platformOwnerReadinessTimer\)/);
-console.log("PASS: Dashboard displays connection status, gates activation and refreshes status automatically");
+assert.match(html, /platformOwnerConnectionSweepAt/);
+assert.match(html, /platformOwnerConnectionSweepRunning/);
+assert.match(html, /async function runPlatformOwnerConnectionSweep\(\)/);
+assert.match(html, /Date\.now\(\)-platformOwnerConnectionSweepAt<300000/);
+assert.match(html, /functions\.invoke\("verify-tenant-connection"/);
+assert.match(html, /every 5 minutes while this dashboard is open/);
+assert.match(html, /if\(checkedAt&&now-checkedAt<300000\)continue/);
+assert.match(html, /runPlatformOwnerConnectionSweep\(\);\s*\}/);
+assert.match(html, /Connection check failed for firm/);
+console.log("PASS: Dashboard performs guarded five-minute tenant connection sweeps while open and isolates per-tenant failures");
 
 for (const check of ["database","schema","security","storage","auth","functions"]) {
   assert.ok(readiness.includes("'" + check + "'"), "Missing tenant readiness check: " + check);
@@ -153,8 +162,7 @@ assert.ok(manual.includes("v_template !~"), "Manual linking must validate the in
 assert.ok(!manual.includes("release_state='approved'"), "Manual linking must not depend on provisioning-release approval");
 assert.ok(manualLinking.includes("v_template !~"), "Live manual-link override must validate the installed template version");
 assert.ok(!manualLinking.includes("release_state='approved'"), "Live manual-link override must not require a provisioning release approval");
-assert.ok(html.includes("Enter the TEK.Go template version installed"), "Dashboard must ask for the installed template version");
-assert.ok(html.includes('releases[0]?.template_version||""'), "Latest approved version may prefill the prompt but must not silently override the installed tenant version");
+assert.ok(html.includes("Enter the TEK.Go template version installed"), "Dashboard must allow manual template version entry when no approved release exists");
 assert.ok(verifier.includes("target.template_version.trim()"), "Connection verifier must validate the recorded template version");
 assert.ok(connectionAudit.includes("case when p_connection_status='verified' then 'success' else 'failed' end"), "Connection audit must use an allowed audit outcome");
 console.log("PASS: Manual tenant linking stores only the public project key and verifies the entered template version");

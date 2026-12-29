@@ -317,6 +317,39 @@ function openPlatformOwnerLogin(){ $("platformOwnerOverlay").style.display="flex
 function closePlatformOwnerLogin(){ $("platformOwnerOverlay").classList.remove("open");$("platformOwnerOverlay").style.display="none"; }
 async function platformOwnerDenied(message){await platformClient.auth.signOut();$("platformOwnerStatus").textContent=message;$("platformOwnerContent").innerHTML="";$("platformOwnerApp").classList.add("hidden");$("platformOwnerOverlay").classList.add("open");$("platformOwnerOverlay").style.display="flex";$("platformOwnerMessage").textContent=message;}
 let platformOwnerReadinessTimer=null;
+let platformOwnerConnectionSweepAt=0;
+let platformOwnerConnectionSweepRunning=false;
+let platformOwnerMonitorFirms=[];
+let platformOwnerMonitorConnections=new Map();
+
+async function runPlatformOwnerConnectionSweep(){
+ if(platformOwnerConnectionSweepRunning||document.hidden||$("platformOwnerApp").classList.contains("hidden"))return;
+ if(Date.now()-platformOwnerConnectionSweepAt<300000)return;
+ platformOwnerConnectionSweepRunning=true;
+ platformOwnerConnectionSweepAt=Date.now();
+ let changed=false;
+ try{
+  const firms=platformOwnerMonitorFirms||[];
+  const now=Date.now();
+  for(const firm of firms){
+   if(!firm.project_ref)continue;
+   const previous=platformOwnerMonitorConnections.get(firm.id);
+   const checkedAt=previous?.connection_checked_at?Date.parse(previous.connection_checked_at):0;
+   if(checkedAt&&now-checkedAt<300000)continue;
+   try{
+    const {data,error}=await platformClient.functions.invoke("verify-tenant-connection",{body:{firm_id:firm.id}});
+    if(error)throw error;
+    if(data?.status==="verified"||data?.status==="failed")changed=true;
+   }catch(e){console.warn("Connection check failed for firm "+firm.id+":",e);}
+  }
+ }catch(e){console.warn("TEK.Go connection monitoring sweep failed:",e);}
+ finally{
+  platformOwnerConnectionSweepRunning=false;
+  if(changed&&!document.hidden&&!$("platformOwnerApp").classList.contains("hidden")){
+   renderPlatformOwnerDashboard().catch(e=>console.warn("Owner dashboard refresh after monitoring failed:",e));
+  }
+ }
+}
 async function finishPlatformOwnerLogin(){
  const {data:aal,error:aalError}=await platformClient.auth.mfa.getAuthenticatorAssuranceLevel();
  if(aalError)throw aalError;
@@ -346,11 +379,15 @@ async function finishPlatformOwnerLogin(){
  $("platformOwnerStatus").textContent="Owner identity verified. Control-plane firm registry connected.";
  if(platformOwnerReadinessTimer)clearInterval(platformOwnerReadinessTimer);
  platformOwnerReadinessTimer=setInterval(()=>{
-  const panel=$("platformOwnerContent");
-  if(!document.hidden&&!$("platformOwnerApp").classList.contains("hidden")&&!panel?.contains(document.activeElement)){
-   renderPlatformOwnerDashboard().catch(e=>console.warn("Owner dashboard refresh failed:",e));
+  if(!document.hidden&&!$("platformOwnerApp").classList.contains("hidden")){
+   runPlatformOwnerConnectionSweep();
+   const panel=$("platformOwnerContent");
+   if(!panel?.contains(document.activeElement)){
+    renderPlatformOwnerDashboard().catch(e=>console.warn("Owner dashboard refresh failed:",e));
+   }
   }
  },30000);
+ runPlatformOwnerConnectionSweep();
 }
 
 async function renderPlatformOwnerDashboard(){
@@ -368,6 +405,8 @@ async function renderPlatformOwnerDashboard(){
  if(accessKeysResult.error)throw accessKeysResult.error;
  const firms=firmResult.data||[],activity=activityResult.data||[],releases=releasesResult.data||[];
  const connectionByFirm=new Map((connectionResult.data||[]).map(x=>[x.firm_id,x]));
+ platformOwnerMonitorFirms=firms;
+ platformOwnerMonitorConnections=connectionByFirm;
  const accessKeyByFirm=new Map((accessKeysResult.data||[]).map(x=>[x.firm_id,x.access_key]));
  const connectionLabel=x=>!x?"Not linked":x.connection_status==="verified"?"Verified connection":x.connection_status==="failed"?"Connection failed":"Verification pending";
  const connectionDetail=x=>{if(!x)return "No tenant project is registered";const checks=x.connection_report?.checks||{};const failed=Object.keys(checks).filter(k=>checks[k]?.ok===false);if(x.connection_status==="failed")return "Failed checks: "+(failed.join(", ")||"Review verification report");return x.connection_checked_at?"Last checked "+new Date(x.connection_checked_at).toLocaleString():"Connection has not been verified";};
@@ -380,7 +419,7 @@ async function renderPlatformOwnerDashboard(){
  '<style>'+
  '.owner-simple{color:#e6f1ff}.owner-simple .owner-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 18px}.owner-simple h2{margin:0 0 5px;color:#f1f7ff;font-size:18px}.owner-simple .owner-muted{color:#8da8c0;font-size:13px}.owner-simple .owner-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}.owner-simple .owner-stat,.owner-simple .owner-panel{background:linear-gradient(145deg,#102a41,#0a1d2e);border:1px solid #1b4564;border-radius:12px;padding:16px}.owner-simple .owner-stat span{display:block;color:#9bb2c8;font-size:12px}.owner-simple .owner-stat strong{display:block;color:#58c8ff;font-size:26px;margin-top:5px}.owner-simple .owner-panel{margin-bottom:16px}.owner-simple .owner-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}.owner-simple input[type=search]{background:#081a2a;border:1px solid #28506c;color:#e5f3ff;border-radius:8px;padding:10px 12px;min-width:min(260px,100%)}.owner-simple table{width:100%;border-collapse:collapse}.owner-simple th,.owner-simple td{padding:11px 9px;text-align:left;border-bottom:1px solid #24435d;vertical-align:top}.owner-simple th{font-size:11px;color:#8da8c0}.owner-simple td{font-size:13px;color:#dcecff}.owner-simple .owner-name{font-weight:700;color:#f0f7ff}.owner-simple .owner-sub{display:block;color:#8da8c0;font-size:11px;margin-top:4px;overflow-wrap:anywhere}.owner-simple .owner-register-form{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px}.owner-simple .owner-register-form label{display:flex;flex-direction:column;gap:6px;color:#a9c0d5;font-size:12px}.owner-simple .owner-register-form input{width:100%;min-width:0;background:#081a2a;border:1px solid #28506c;color:#e5f3ff;border-radius:8px;padding:10px 12px}.owner-simple .owner-actions{display:flex;gap:6px;flex-wrap:wrap}.owner-simple .owner-status{display:inline-block;border-radius:20px;padding:4px 8px;background:#243a50;color:#c7def1;font-size:11px}.owner-simple .owner-status.active{background:#123f39;color:#83e3c0}.owner-simple .owner-status.suspended{background:#4a2c2c;color:#ffc0b7}.owner-simple .owner-status.blocked{background:#4a2c2c;color:#ffc0b7}.owner-simple button:disabled{opacity:.4;cursor:not-allowed}.owner-simple .owner-empty{text-align:center;color:#8da8c0;padding:22px}.owner-simple .owner-table-wrap{overflow-x:auto}.owner-simple .owner-note{padding:13px 15px;border:1px solid #28506c;border-radius:10px;color:#b8d4e8;background:#0c263a;font-size:13px;margin-bottom:16px}.owner-simple .owner-firm{min-width:170px}.owner-simple .owner-db{min-width:210px}.owner-simple .owner-actions-cell{min-width:170px}@media(max-width:650px){.owner-simple .owner-register-form{grid-template-columns:1fr}.owner-simple .owner-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.owner-simple .owner-stat{padding:12px}.owner-simple .owner-stat strong{font-size:23px}.owner-simple .owner-toolbar{align-items:stretch}.owner-simple input[type=search]{width:100%}.owner-simple table{min-width:880px}}'+
  '</style>'+
- '<div class="owner-head"><div><h2>Owners Dashboard</h2><div class="owner-muted">One control panel for independently hosted TEK.Go firms.</div></div><button class="btn small" id="platformOwnerRefresh" type="button">↻ Refresh</button></div>'+
+ '<div class="owner-head"><div><h2>Owners Dashboard</h2><div class="owner-muted">One control panel for independently hosted TEK.Go firms.</div><div class="owner-muted">Live connection checks run every 5 minutes while this dashboard is open.</div></div><button class="btn small" id="platformOwnerRefresh" type="button">↻ Refresh</button></div>'+
  '<div class="owner-stats">'+
  '<div class="owner-stat"><span>Total firms</span><strong>'+firms.length+'</strong></div>'+
  '<div class="owner-stat"><span>Active</span><strong>'+active+'</strong></div>'+
@@ -440,7 +479,7 @@ async function renderPlatformOwnerDashboard(){
     if(!/^[a-z0-9]{20}$/.test(cleanRef))throw new Error("Enter the 20-character Supabase project reference.");
     if(!/^[a-z0-9-]{3,32}$/.test(cleanRegion))throw new Error("Enter a valid Supabase region.");
     if(cleanKey.length<=10)throw new Error("Enter the project's public publishable/anon key.");
-    let templateVersion=prompt("Enter the TEK.Go template version installed in this firm's Supabase project (for example, 0.5.0):",releases[0]?.template_version||"");if(templateVersion===null)return;templateVersion=String(templateVersion).trim();if(!/^\d+\.\d+\.\d+$/.test(templateVersion))throw new Error("Enter a valid template version in major.minor.patch format.");
+    let templateVersion=releases[0]?.template_version||prompt("Enter the TEK.Go template version installed in this firm's Supabase project (for example, 0.5.0):");if(templateVersion===null)return;templateVersion=String(templateVersion).trim();if(!/^\d+\.\d+\.\d+$/.test(templateVersion))throw new Error("Enter a valid template version in major.minor.patch format.");
     if(!confirm("Link project "+cleanRef+" to "+firm.name+"? Only the public project key and connection metadata will be saved. No tenant data will be changed."))return;
     const {error}=await platformClient.rpc("owner_link_tenant_project",{p_firm_id:firmId,p_project_ref:cleanRef,p_region:cleanRegion,p_publishable_key:cleanKey,p_template_version:templateVersion});if(error)throw error;
    }else if(action==="verify"){

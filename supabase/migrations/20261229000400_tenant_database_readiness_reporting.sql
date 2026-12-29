@@ -61,7 +61,7 @@ begin
          and r.checks = new.readiness_report
      ) then
     new.readiness_status := case when new.readiness_status = 'blocked' then 'blocked' else 'pending' end;
-    new.project_status := 'provisioning';
+    new.project_status := 'creating';
   elsif new.project_status <> 'suspended' then
     new.project_status := 'ready';
   end if;

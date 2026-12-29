@@ -141,6 +141,45 @@ begin
 end;
 $$;
 
+-- Public API wrappers keep the private control schema out of the exposed API list.
+-- Each underlying control RPC performs its own platform-owner and MFA checks.
+create or replace function public.owner_is_platform_owner()
+returns boolean
+language sql stable security invoker set search_path = ''
+as $ select control.is_platform_owner(); $;
+
+create or replace function public.owner_list_platform_firms()
+returns table (
+  id uuid, name text, slug text, admin_email text, status text,
+  created_at timestamptz, project_ref text, project_url text,
+  region text, template_version text, project_status text
+)
+language sql stable security invoker set search_path = ''
+as $ select * from control.owner_list_platform_firms(); $;
+
+create or replace function public.owner_update_platform_firm(p_firm_id uuid,p_name text,p_admin_email text)
+returns void
+language sql security invoker set search_path = ''
+as $ select control.owner_update_platform_firm(p_firm_id,p_name,p_admin_email); $;
+
+create or replace function public.owner_set_platform_firm_status(p_firm_id uuid,p_status text)
+returns void
+language sql security invoker set search_path = ''
+as $ select control.owner_set_platform_firm_status(p_firm_id,p_status); $;
+
+create or replace function public.owner_delete_platform_firm(p_firm_id uuid)
+returns void
+language sql security invoker set search_path = ''
+as $ select control.owner_delete_platform_firm(p_firm_id); $;
+
+create or replace function public.owner_list_platform_activity(p_limit integer default 100)
+returns table (
+  id bigint, firm_id uuid, firm_name text, action text, outcome text,
+  metadata jsonb, created_at timestamptz
+)
+language sql stable security invoker set search_path = ''
+as $ select * from control.owner_list_platform_activity(p_limit); $;
+
 grant usage on schema control to authenticated;
 grant execute on function control.is_platform_owner() to authenticated;
 
@@ -155,5 +194,12 @@ grant execute on function control.owner_update_platform_firm(uuid,text,text) to 
 grant execute on function control.owner_set_platform_firm_status(uuid,text) to authenticated;
 grant execute on function control.owner_delete_platform_firm(uuid) to authenticated;
 grant execute on function control.owner_list_platform_activity(integer) to authenticated;
+
+grant execute on function public.owner_is_platform_owner() to authenticated;
+grant execute on function public.owner_list_platform_firms() to authenticated;
+grant execute on function public.owner_update_platform_firm(uuid,text,text) to authenticated;
+grant execute on function public.owner_set_platform_firm_status(uuid,text) to authenticated;
+grant execute on function public.owner_delete_platform_firm(uuid) to authenticated;
+grant execute on function public.owner_list_platform_activity(integer) to authenticated;
 
 commit;

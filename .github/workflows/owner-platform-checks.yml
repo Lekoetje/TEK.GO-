@@ -3,6 +3,7 @@ name: TEK.Go Owner Platform Checks
 on:
   push:
     branches:
+      - main
       - feat/owner-platform-control-plane
       - fix/owner-login-mfa-enrollment
   pull_request:
@@ -10,6 +11,8 @@ on:
       - "index.html"
       - "supabase/migrations/**"
       - "scripts/check-owner-platform.mjs"
+      - "supabase/functions/**"
+      - "supabase/templates/**"
       - ".github/workflows/owner-platform-checks.yml"
 
 permissions:
@@ -25,5 +28,11 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Edge Functions
+        run: deno check supabase/functions/verify-tenant-connection/index.ts supabase/functions/receive-tenant-usage-report/index.ts
       - name: Run Owner Platform checks
         run: node scripts/check-owner-platform.mjs

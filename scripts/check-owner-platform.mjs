@@ -129,7 +129,8 @@ for (const [name, sql] of [
   ["registry", registry],
   ["registration", registration],
   ["activation", activation],
-  ["readiness", readiness]
+  ["readiness", readiness],
+  ["linking", linking]
 ]) {
   assert.match(sql.trimEnd(), /commit;$/i, name + " migration must close its transaction");
   assert.equal((sql.match(/\$\$/g) || []).length % 2, 0, name + " migration has unbalanced $$ delimiters");

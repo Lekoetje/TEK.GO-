@@ -14,6 +14,9 @@ const activationStatus = read("supabase/migrations/20261229000800_sync_tenant_pr
 const manualLinking = read("supabase/migrations/20261229000900_manual_link_without_provisioning_release_gate.sql");
 const connectionAudit = read("supabase/migrations/20261229001000_fix_connection_audit_outcome.sql");
 const unattendedMonitoring = read("supabase/migrations/20261230000100_unattended_tenant_connection_monitor.sql");
+const usageReporting = read("supabase/migrations/20261230000200_tenant_usage_backup_reporting.sql");
+const usageReceiver = read("supabase/functions/receive-tenant-usage-report/index.ts");
+const tenantUsageTemplate = read("supabase/templates/tenant-usage-backup-reporting.sql");
 const verifier = read("supabase/functions/verify-tenant-connection/index.ts");
 
 const inlineScripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
@@ -83,7 +86,7 @@ const ownerRpcs = [...new Set(
   [...html.matchAll(/platformClient\.rpc\(["'](owner_[^"']+)["']/g)].map((m) => m[1])
 )];
 assert.ok(ownerRpcs.length > 0, "Owner dashboard must reference owner RPCs");
-const migrations = [registry, registration, activation, readiness, linking, manual, verification, activationStatus, manualLinking, connectionAudit].join("\n");
+const migrations = [registry, registration, activation, readiness, linking, manual, verification, activationStatus, manualLinking, connectionAudit, usageReporting].join("\n");
 for (const rpc of ownerRpcs) {
   assert.ok(
     migrations.includes("function public." + rpc + "("),
@@ -213,3 +216,50 @@ assert.match(unattendedMonitoring.trimEnd(), /commit;$/i);
 assert.equal((unattendedMonitoring.match(/\$job\$/g) || []).length, 2, "Scheduled SQL must have balanced $job$ delimiters");
 assert.equal((unattendedMonitoring.match(/\$function\$/g) || []).length % 2, 0, "Monitoring migration must have balanced $function$ delimiters");
 console.log("PASS: Unattended five-minute monitor uses Vault secret, service-role validation and tenant-safe probes");
+
+assert.match(usageReporting, /tenant_reporting_credentials/);
+assert.match(usageReporting, /tenant_usage_reports/);
+assert.match(usageReporting, /owner_issue_tenant_usage_token/);
+assert.match(usageReporting, /validate_tenant_usage_token/);
+assert.match(usageReporting, /owner_list_tenant_usage_reports/);
+assert.match(usageReporting, /extensions\.digest/);
+assert.match(usageReporting, /revoke all on control\.tenant_usage_reports from public, anon, authenticated/i);
+assert.match(usageReceiver, /validate_tenant_usage_token/);
+assert.match(usageReceiver, /record_tenant_usage_report/);
+assert.match(usageReceiver, /member_count/);
+assert.match(usageReceiver, /storage_bytes/);
+assert.match(tenantUsageTemplate, /firm_members/);
+assert.match(tenantUsageTemplate, /case_documents/);
+assert.match(tenantUsageTemplate, /firm_backup_runs/);
+assert.match(tenantUsageTemplate, /limit 1/i);
+assert.match(tenantUsageTemplate, /0 \*\/6 \* \* \*/);
+assert.match(tenantUsageTemplate, /receive-tenant-usage-report/);
+assert.match(tenantUsageTemplate, /__TEKGO_REPORT_TOKEN__/);
+assert.ok(!/select\s+\*\s+from\s+public\.(case_documents|firm_members|firm_backup_runs)/i.test(tenantUsageTemplate), "Tenant reporter must emit aggregate metrics only");
+assert.match(platformDashboard, /owner_list_tenant_usage_reports/);
+assert.match(platformDashboard, /data-owner-action="reporting"/);
+assert.match(platformDashboard, /member_count/);
+assert.match(platformDashboard, /storage_bytes/);
+assert.match(platformDashboard, /file names, document contents, case details or member identities/);
+console.log("PASS: Phase 3 reporting uses one-time tenant token and aggregate-only usage/backup snapshots");
+
+// Post-merge and reporting security regressions.
+for (const [name, sql] of [
+  ["unattendedMonitoring", unattendedMonitoring],
+  ["usageReporting", usageReporting]
+]) {
+  assert.match(sql.trimEnd(), /commit;$/i, name + " migration must close its transaction");
+  assert.equal((sql.match(/\$function\$/g) || []).length % 2, 0, name + " migration has balanced function delimiters");
+}
+assert.match(usageReporting, /grant execute on function control\.validate_tenant_usage_token\(text\) to service_role/i);
+assert.match(usageReporting, /grant execute on function control\.record_tenant_usage_report\(/i);
+assert.match(usageReceiver, /const allowedFields = new Set/);
+assert.match(usageReceiver, /Object\.keys\(input\)\.some\(\(key\) => !allowedFields\.has\(key\)\)/);
+assert.ok(
+  usageReceiver.indexOf("validate_tenant_usage_token") < usageReceiver.indexOf("const input = await req.json()"),
+  "Tenant reporting token must be validated before report payload is accepted"
+);
+assert.match(usageReceiver, /p_firm_id: firmId/);
+assert.ok(!/p_firm_id:\s*input/.test(usageReceiver), "Tenant cannot choose the firm ID in a report payload");
+assert.match(tenantUsageTemplate, /revoke all on function tekgo_reporting\.aggregate_snapshot\(\) from public, anon, authenticated/i);
+console.log("PASS: Phase 2/3 migrations close cleanly and reporting receiver enforces token-bound, allowlisted aggregate payloads");

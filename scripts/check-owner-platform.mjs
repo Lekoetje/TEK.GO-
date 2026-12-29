@@ -13,6 +13,13 @@ assert.ok(inlineScripts.length > 0, "index.html must contain an inline applicati
 new Function(inlineScripts.at(-1)[1]);
 console.log("PASS: Owner application JavaScript parses");
 
+assert.match(html, /id="platformOwnerMfaEnroll"/);
+assert.match(html, /auth\.mfa\.enroll\(\{factorType:"totp"/);
+assert.match(html, /auth\.mfa\.challenge\(\{factorId:platformMfaEnrollment\.id\}\)/);
+assert.match(html, /auth\.mfa\.verify\(\{factorId:platformMfaEnrollment\.id,challengeId:challenge\.id,code\}\)/);
+assert.match(html, /auth\.mfa\.challenge\(\{factorId:factor\.id\}\)/);
+console.log("PASS: Owner login supports secure first-time authenticator enrollment and subsequent MFA challenges");
+
 const ownerRpcs = [...new Set(
   [...html.matchAll(/platformClient\.rpc\(["'](owner_[^"']+)["']/g)].map((m) => m[1])
 )];

@@ -9,6 +9,8 @@ const activation = read("supabase/migrations/20261229000300_owner_firm_activatio
 const readiness = read("supabase/migrations/20261229000400_tenant_database_readiness_reporting.sql");
 const linking = read("supabase/migrations/20261229000500_owner_link_existing_tenant_project.sql");
 const manual = read("supabase/migrations/20261229000600_manual_firm_registration_and_tenant_linking.sql");
+const verification = read("supabase/migrations/20261229000700_manual_tenant_connection_verification.sql");
+const verifier = read("supabase/functions/verify-tenant-connection/index.ts");
 
 const inlineScripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
 assert.ok(inlineScripts.length > 0, "index.html must contain an inline application script");
@@ -56,7 +58,9 @@ assert.match(platformDashboard, /20-character Supabase project reference/);
 assert.match(platformDashboard, /No tenant data will be changed/);
 assert.match(platformDashboard, /data-owner-action="suspend"/);
 assert.match(platformDashboard, /data-owner-action="activate"/);
-assert.match(platformDashboard, /owner_list_platform_readiness/);
+assert.match(platformDashboard, /owner_list_platform_connection_status/);
+assert.match(platformDashboard, /data-owner-action="verify"/);
+assert.match(platformDashboard, /verify-tenant-connection/);
 assert.match(platformDashboard, /id="platformFirmRegisterForm"/);
 assert.match(platformDashboard, /owner_register_firm/);
 assert.match(platformDashboard, /owner_list_platform_access_keys/);
@@ -74,7 +78,7 @@ const ownerRpcs = [...new Set(
   [...html.matchAll(/platformClient\.rpc\(["'](owner_[^"']+)["']/g)].map((m) => m[1])
 )];
 assert.ok(ownerRpcs.length > 0, "Owner dashboard must reference owner RPCs");
-const migrations = [registry, registration, activation, readiness, linking, manual].join("\n");
+const migrations = [registry, registration, activation, readiness, linking, manual, verification].join("\n");
 for (const rpc of ownerRpcs) {
   assert.ok(
     migrations.includes("function public." + rpc + "("),
@@ -91,14 +95,13 @@ assert.match(manual, /gen_random_uuid\(\)/);
 assert.ok(!manual.includes("provisioning_jobs"), "Manual firm registration must not create provisioning jobs");
 console.log("PASS: Manual registration creates only a firm registry record and unique access key");
 
-assert.match(manual, /p_status='active' and not exists/);
-assert.match(manual, /tp\.readiness_status='ready'/);
-assert.match(manual, /tp\.readiness_checked_at is not null/);
-assert.match(manual, /control\.is_platform_owner\(\)/);
+assert.match(verification, /connection_status='verified'/);
+assert.match(verification, /connection_checked_at is not null/);
+assert.match(verification, /control\.is_platform_owner\(\)/);
 console.log("PASS: Activation is owner-only and requires successful tenant connection verification");
 
 assert.match(html, /data-owner-action="activate"/);
-assert.match(html, /owner_list_platform_readiness/);
+assert.match(html, /owner_list_platform_connection_status/);
 assert.match(html, /Database readiness/);
 assert.match(html, /disabled title="Database readiness checks must pass before activation"/);
 assert.match(html, /Needs attention/);
@@ -124,7 +127,8 @@ for (const [name, sql] of [
   ["activation", activation],
   ["readiness", readiness],
   ["linking", linking],
-  ["manual", manual]
+  ["manual", manual],
+  ["verification", verification]
 ]) {
   assert.match(sql.trimEnd(), /commit;$/i, name + " migration must close its transaction");
   assert.equal((sql.match(/\$\$/g) || []).length % 2, 0, name + " migration has unbalanced $$ delimiters");
@@ -141,3 +145,14 @@ assert.match(manual, /project_status='creating'/);
 assert.match(manual, /public\.owner_link_tenant_project/);
 assert.ok(!manual.includes("service_role"), "Project linking must not expose tenant service-role credentials");
 console.log("PASS: Manual tenant linking stores only the public project key and leaves readiness pending");
+
+assert.match(verification, /owner_get_tenant_verification_target/);
+assert.match(verification, /owner_record_tenant_connection_check/);
+assert.match(verification, /connection_status text not null default 'pending'/);
+assert.match(verifier, /\/rest\/v1\//);
+assert.match(verifier, /\/auth\/v1\/settings/);
+assert.match(verifier, /\/storage\/v1\/bucket/);
+assert.match(verifier, /firm_accounts/);
+assert.match(verifier, /matter_cases/);
+assert.match(verifier, /No tenant records, documents, or file contents were read/);
+console.log("PASS: Connection verifier checks public services/schema and stores a privacy-safe report");

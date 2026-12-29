@@ -62,7 +62,7 @@ begin
      ) then
     new.readiness_status := case when new.readiness_status = 'blocked' then 'blocked' else 'pending' end;
     new.project_status := 'provisioning';
-  else
+  elsif new.project_status <> 'suspended' then
     new.project_status := 'ready';
   end if;
   return new;

@@ -71,7 +71,7 @@ assert.match(platformDashboard, /data-owner-action="suspend"/);
 assert.match(platformDashboard, /data-owner-action="activate"/);
 assert.match(platformDashboard, /if\(action==="details"\)/);
 assert.match(platformDashboard, /Platform firm ID:/);
-assert.match(platformDashboard, /alert\(detailLines\.join\("\\\\n"\)\)/, "Firm details must render each field on a separate line");
+assert.ok(platformDashboard.includes('alert(detailLines.join("\\n"));'), "Firm details must render each field on a separate line");
 assert.match(platformDashboard, /Platform access key:/);
 assert.match(platformDashboard, /Project status:/);
 assert.match(platformDashboard, /Readiness:/);

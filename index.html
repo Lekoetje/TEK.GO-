@@ -224,6 +224,7 @@ body:has(#app:not(.hidden)) select option:disabled{
       <a class="landing-brand" href="#home"><span class="brand-mark">T</span><span>TEK<span class="blue">.Go</span></span></a>
       <div class="landing-links"><a href="#home">Home</a><a href="#about">About the Firm</a><a href="#services">Services</a><a href="#contact">Contact</a></div>
       <a class="nav-login" href="#signinpanel">Client & Staff Login <span>↗</span></a>
+      <a class="nav-login" href="#owner-signin" id="platformOwnerLink">Owner Login <span>↗</span></a>
     </nav>
     <div class="hero-content" id="home">
       <div class="hero-copy">
@@ -269,20 +270,82 @@ body:has(#app:not(.hidden)) select option:disabled{
     </div>
   </div>
 </div>
+<div id="platformOwnerOverlay" class="login-overlay" style="display:none">
+  <div class="login-card">
+    <button class="login-close" id="closePlatformOwner" aria-label="Close platform owner login">×</button>
+    <div class="login-symbol">T<span>.</span>G</div>
+    <h2>Platform owner sign in</h2>
+    <p>Separate secure access to the TEK.Go Owners Platform.</p>
+    <div id="platformOwnerCredentials">
+      <div class="auth-field"><label>OWNER EMAIL</label><input id="platformOwnerEmail" type="email" autocomplete="username" value="lekoetjeteboho@gmail.com" readonly></div>
+      <div class="auth-field"><label>PASSWORD</label><input id="platformOwnerPassword" type="password" autocomplete="current-password"></div>
+      <button class="auth-submit" id="platformOwnerSignIn">Sign in to Owners Platform <span>→</span></button>
+    </div>
+    <div id="platformOwnerMfa" class="hidden">
+      <div class="auth-field"><label>AUTHENTICATOR CODE</label><input id="platformOwnerMfaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code"></div>
+      <button class="auth-submit" id="platformOwnerVerify">Verify and continue <span>→</span></button>
+    </div>
+    <p class="auth-small" id="platformOwnerMessage">This login is separate from all firm accounts.</p>
+  </div>
+</div>
+<div id="platformOwnerApp" class="hidden" style="min-height:100vh;background:#071321;color:#e6f1ff;padding:24px">
+  <div style="max-width:1200px;margin:auto">
+    <div class="pagehead"><div><h1 style="color:#fff">TEK.Go Owners Platform</h1><div class="muted">Signed in as lekoetjeteboho@gmail.com</div></div><button class="btn" id="platformOwnerLogout">Sign out</button></div>
+    <div class="panel" style="color:#e6f1ff;background:#0b2035;border-color:#285675"><h2>Platform connection</h2><p id="platformOwnerStatus">Checking platform-owner permissions…</p></div>
+    <div id="platformOwnerContent"></div>
+  </div>
+</div>
 <div id="app" class="layout hidden"><aside><nav class="nav" id="nav"></nav></aside><main id="main"></main></div>
 <div class="modalback" id="modalback"><div class="modal" id="modal"></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="supabase-config.js"></script>
 <script>
+const PLATFORM_OWNER_EMAIL="lekoetjeteboho@gmail.com";
+const PLATFORM_URL="https://xpoyafgiwwcfmbdyaqkd.supabase.co";
+const PLATFORM_PUBLISHABLE_KEY="sb_publishable_dTcmETN7YkwWKGdSllEqRg_ORhYH9t1";
+const platformClient=window.supabase.createClient(PLATFORM_URL,PLATFORM_PUBLISHABLE_KEY,{auth:{autoRefreshToken:true,detectSessionInUrl:false,persistSession:true,storage:window.localStorage,storageKey:"tekgo-platform-owner-auth"}});
+let platformMfaChallenge=null;
+function openPlatformOwnerLogin(){ $("platformOwnerOverlay").style.display="flex";$("platformOwnerOverlay").classList.add("open");$("platformOwnerMessage").textContent="This login is separate from all firm accounts."; }
+function closePlatformOwnerLogin(){ $("platformOwnerOverlay").classList.remove("open");$("platformOwnerOverlay").style.display="none"; }
+async function platformOwnerDenied(message){await platformClient.auth.signOut();$("platformOwnerStatus").textContent=message;$("platformOwnerContent").innerHTML="";$("platformOwnerApp").classList.add("hidden");$("platformOwnerOverlay").classList.add("open");$("platformOwnerOverlay").style.display="flex";$("platformOwnerMessage").textContent=message;}
+async function finishPlatformOwnerLogin(){
+ const {data:aal,error:aalError}=await platformClient.auth.mfa.getAuthenticatorAssuranceLevel();
+ if(aalError)throw aalError;
+ if(aal.currentLevel!=="aal2"){
+  const {data:factors,error}=await platformClient.auth.mfa.listFactors();if(error)throw error;
+  const factor=(factors.totp||[]).find(x=>x.status==="verified");
+  if(!factor)throw new Error("This owner account must enrol and verify an authenticator before access can be granted. The platform requires MFA.");
+  const {data:challenge,error:challengeError}=await platformClient.auth.mfa.challenge({factorId:factor.id});if(challengeError)throw challengeError;
+  platformMfaChallenge={factorId:factor.id,challengeId:challenge.id};
+  $("platformOwnerCredentials").classList.add("hidden");$("platformOwnerMfa").classList.remove("hidden");$("platformOwnerMessage").textContent="Enter the current six-digit code from your authenticator app.";return;
+ }
+ const {data:owner,error:ownerError}=await platformClient.schema("control").rpc("is_platform_owner");
+ if(ownerError)throw ownerError;
+ if(owner!==true)throw new Error("This account is not registered as an authorised TEK.Go platform owner.");
+ const {data:firms,error:firmsError}=await platformClient.schema("control").rpc("owner_list_platform_firms");
+ if(firmsError)throw firmsError;
+ closePlatformOwnerLogin();$("loginview").classList.add("hidden");$("app").classList.add("hidden");$("platformOwnerApp").classList.remove("hidden");
+ $("platformOwnerStatus").textContent="Owner identity verified. Control-plane firm registry connected.";
+ $("platformOwnerContent").innerHTML='<div class="panel" style="background:#0b2035;color:#e6f1ff;border-color:#285675"><h2>Registered firms</h2><p class="muted">The platform registry is connected. Full firm-management controls are being added in the next dashboard phase.</p><div class="tablewrap"><table><thead><tr><th>Firm</th><th>Admin email</th><th>Status</th><th>Created</th></tr></thead><tbody>'+((firms||[]).map(f=>'<tr><td>'+esc(f.name)+'</td><td>'+esc(f.admin_email||"—")+'</td><td>'+esc(f.status)+'</td><td>'+esc(f.created_at?new Date(f.created_at).toLocaleDateString():"—")+'</td></tr>').join("")||'<tr><td colspan="4">No firms registered yet.</td></tr>')+'</tbody></table></div></div>';
+}
+
 let sb=window.tekGoSupabaseClients?.restore()?.remembered||null;
 let authListenerClient=null;
 function bindTenantAuthEvents(){if(!sb||authListenerClient===sb)return;sb.auth.onAuthStateChange((event)=>{if(event==="PASSWORD_RECOVERY"){showPasswordRecovery();}});authListenerClient=sb;}
 async function activateTenantFromCode(code){const clients=await window.tekGoSupabaseClients?.selectByAccessCode(code);if(!clients)return false;sb=clients.remembered;bindTenantAuthEvents();return !!sb;}
 
+$("closePlatformOwner").onclick=closePlatformOwnerLogin;
+$("platformOwnerOverlay").addEventListener("click",e=>{if(e.target===$("platformOwnerOverlay"))closePlatformOwnerLogin()});
+$("platformOwnerSignIn").onclick=async()=>{const password=$("platformOwnerPassword").value;if(!password)return toast("Enter the platform-owner password.");$("platformOwnerSignIn").disabled=true;try{const {error}=await platformClient.auth.signInWithPassword({email:PLATFORM_OWNER_EMAIL,password});if(error)throw error;await finishPlatformOwnerLogin();}catch(e){await platformClient.auth.signOut();$("platformOwnerMessage").textContent=e.message||"Platform-owner sign-in failed.";toast(e.message||"Platform-owner sign-in failed.");}finally{$("platformOwnerSignIn").disabled=false;}};
+$("platformOwnerVerify").onclick=async()=>{const code=$("platformOwnerMfaCode").value.trim();if(!/^\\d{6}$/.test(code)||!platformMfaChallenge)return toast("Enter the six-digit authenticator code.");$("platformOwnerVerify").disabled=true;try{const {error}=await platformClient.auth.mfa.verify({...platformMfaChallenge,code});if(error)throw error;platformMfaChallenge=null;await finishPlatformOwnerLogin();}catch(e){$("platformOwnerMessage").textContent=e.message||"Authenticator verification failed.";toast(e.message||"Authenticator verification failed.");}finally{$("platformOwnerVerify").disabled=false;}};
+$("platformOwnerLogout").onclick=async()=>{await platformClient.auth.signOut();$("platformOwnerApp").classList.add("hidden");$("platformOwnerPassword").value="";$("platformOwnerMfaCode").value="";$("platformOwnerCredentials").classList.remove("hidden");$("platformOwnerMfa").classList.add("hidden");openPlatformOwnerLogin();};
+if(new URLSearchParams(location.search).get("platform")==="owner"){openPlatformOwnerLogin();}
+
 const loginOverlay=document.getElementById("loginOverlay");
 function openLogin(){loginOverlay?.classList.add("open");document.getElementById("loginuser")?.focus();}
 function closeLogin(){loginOverlay?.classList.remove("open");}
 document.querySelectorAll('a[href="#signinpanel"]').forEach(a=>a.addEventListener("click",e=>{e.preventDefault();openLogin()}));
+document.getElementById("platformOwnerLink")?.addEventListener("click",e=>{e.preventDefault();openPlatformOwnerLogin()});
 document.getElementById("closeLogin")?.addEventListener("click",closeLogin);
 loginOverlay?.addEventListener("click",e=>{if(e.target===loginOverlay)closeLogin()});
 

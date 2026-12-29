@@ -26,6 +26,9 @@ console.log("PASS: Owner application JavaScript parses");
 const landingStart = html.indexOf('<section class="landing-hero">');
 const landingEnd = html.indexOf('<div class="login-overlay"', landingStart);
 assert.ok(landingStart >= 0 && landingEnd > landingStart, "Public TEK.Go landing page boundaries must exist");
+assert.match(html, /<title>TEK.Go — Private Digital Filing System for Businesses<\\/title>/);
+assert.ok(html.includes('name="description" content="TEK.Go is a private, cloud-based digital filing system for businesses.'), "Search description must identify TEK.Go as a business filing system");
+assert.ok(!html.includes("Legal Case Management System"), "Page title must not describe TEK.Go as a law-firm-only system");
 const landing = html.slice(landingStart, landingEnd);
 for (const text of [
   "PRIVATE DIGITAL FILING. REIMAGINED.",

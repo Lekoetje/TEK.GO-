@@ -329,15 +329,29 @@ async function finishPlatformOwnerLogin(){
 }
 
 async function renderPlatformOwnerDashboard(){
- const [firmResult,activityResult]=await Promise.all([
+ const [firmResult,activityResult,releaseResult]=await Promise.all([
   platformClient.rpc("owner_list_platform_registry_firms"),
-  platformClient.rpc("owner_list_platform_activity",{p_limit:50})
+  platformClient.rpc("owner_list_platform_activity",{p_limit:50}),
+  platformClient.rpc("owner_list_approved_template_releases")
  ]);
  if(firmResult.error)throw firmResult.error;
  if(activityResult.error)throw activityResult.error;
- const firms=firmResult.data||[],activity=activityResult.data||[];
+ if(releaseResult.error)throw releaseResult.error;
+ const firms=firmResult.data||[],activity=activityResult.data||[],releases=releaseResult.data||[];
  $("platformOwnerContent").innerHTML=
- '<section class="panel" style="background:#0b2035;color:#e6f1ff;border-color:#285675"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2>Registered firms</h2><button class="btn small" id="platformOwnerRefresh">Refresh</button></div><p class="muted">Tenant projects and firm files remain in each firm’s own Supabase account.</p><div class="tablewrap"><table><thead><tr><th>Firm</th><th>Administrator</th><th>Setup</th><th>Project</th><th>Actions</th></tr></thead><tbody>'+
+ '<section class="panel" style="background:#0b2035;color:#e6f1ff;border-color:#285675"><h2>Register a new firm</h2><p class="muted">New firms start as Pending Setup. Activation stays locked until their separate Supabase project and first administrator are verified.</p>'+
+ '<form id="platformOwnerCreateFirm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">'+
+ '<label>Firm name<input id="platformNewFirmName" required minlength="2" maxlength="120" placeholder="Registered business name"></label>'+
+ '<label>Firm slug<input id="platformNewFirmSlug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="firm-name"></label>'+
+ '<label>First administrator email<input id="platformNewFirmEmail" type="email" required placeholder="admin@example.com"></label>'+
+ '<label>Supabase region<input id="platformNewFirmRegion" required placeholder="Region used for the client project"></label>'+
+ '<label>Approved template release<select id="platformNewFirmTemplate" required '+(releases.length?"":"disabled")+'><option value="">'+(releases.length?"Select approved release":"No approved template releases available")+'</option>'+
+ releases.map(r=>'<option value="'+esc(r.template_version)+'">'+esc(r.template_version)+'</option>').join("")+'</select></label>'+
+ '<label>Canonical app origin<input id="platformNewFirmOrigin" type="url" required value="'+esc(window.location.origin)+'" placeholder="https://your-app.example"></label>'+
+ '<div style="display:flex;align-items:end"><button class="btn primary" id="platformNewFirmSubmit" type="submit" '+(releases.length?"":"disabled")+'>Create firm · Pending Setup</button></div></form>'+
+ (releases.length?"":'<p class="muted" style="color:#ffc978">Firm creation is safely unavailable until an approved template release is published in the control-plane. No template version has been approved yet.</p>')+
+ '<div id="platformNewFirmResult" class="muted" style="margin-top:12px"></div></section>'+
+ '<section class="panel" style="margin-top:18px;background:#0b2035;color:#e6f1ff;border-color:#285675"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2>Registered firms</h2><button class="btn small" id="platformOwnerRefresh">Refresh</button></div><p class="muted">Tenant projects and firm files remain in each firm’s own Supabase account.</p><div class="tablewrap"><table><thead><tr><th>Firm</th><th>Administrator</th><th>Setup</th><th>Project</th><th>Actions</th></tr></thead><tbody>'+
  (firms.map(f=>'<tr data-firm-id="'+esc(f.id)+'"><td><strong>'+esc(f.name)+'</strong><div class="muted">'+esc(f.slug||"")+'</div></td><td>'+esc(f.admin_email||"—")+'</td><td>'+esc(f.status==="provisioning"?"Pending Setup":f.status)+'</td><td>'+esc(f.project_status||"Not connected")+'</td><td><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn small" data-owner-action="edit">Edit</button>'+
  (f.status==="active"?'<button class="btn small" data-owner-action="suspend">Suspend</button>':f.status==="suspended"?'<button class="btn small" data-owner-action="activate">Activate</button>':'<button class="btn small" disabled title="Complete tenant setup before activation">Activate after setup</button>')+
  '<button class="btn small" data-owner-action="delete">Delete</button></div></td></tr>').join("")||'<tr><td colspan="5">No firms registered yet.</td></tr>')+
@@ -345,6 +359,24 @@ async function renderPlatformOwnerDashboard(){
  '<section class="panel" style="margin-top:18px;background:#0b2035;color:#e6f1ff;border-color:#285675"><h2>Recent platform activity</h2><div class="tablewrap"><table><thead><tr><th>Time</th><th>Firm</th><th>Activity</th><th>Result</th></tr></thead><tbody>'+
  (activity.map(a=>'<tr><td>'+esc(a.created_at?new Date(a.created_at).toLocaleString():"—")+'</td><td>'+esc(a.firm_name||"Platform")+'</td><td>'+esc(a.action)+'</td><td>'+esc(a.outcome)+'</td></tr>').join("")||'<tr><td colspan="4">No activity recorded yet.</td></tr>')+
  '</tbody></table></div></section>';
+ $("platformNewFirmName").addEventListener("input",()=>{const slug=$("platformNewFirmSlug");if(!slug.dataset.touched)slug.value=$("platformNewFirmName").value.toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");});
+ $("platformNewFirmSlug").addEventListener("input",e=>{e.target.dataset.touched="1";});
+ $("platformOwnerCreateFirm").onsubmit=async e=>{
+  e.preventDefault();const button=$("platformNewFirmSubmit"),result=$("platformNewFirmResult");
+  const name=$("platformNewFirmName").value.trim(),slug=$("platformNewFirmSlug").value.trim().toLowerCase(),email=$("platformNewFirmEmail").value.trim().toLowerCase(),region=$("platformNewFirmRegion").value.trim(),template=$("platformNewFirmTemplate").value,origin=$("platformNewFirmOrigin").value.trim().replace(/\\/$/,"");
+  if(!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)){result.textContent="Use a lowercase URL-safe slug.";return;}
+  if(!window.crypto||!crypto.randomUUID){result.textContent="Secure request ID generation is unavailable in this browser.";return;}
+  button.disabled=true;result.textContent="Creating pending firm…";
+  try{
+   const {data,error}=await platformClient.rpc("owner_create_firm_request",{p_name:name,p_slug:slug,p_admin_email:email,p_region:region,p_template_version:template,p_canonical_origin:origin,p_idempotency_key:crypto.randomUUID()});
+   if(error)throw error;const created=data?.[0];if(!created)throw new Error("The platform did not return the new firm setup request.");
+   result.innerHTML='<strong>Firm registered as Pending Setup.</strong><br>Verify this app origin by adding a DNS TXT record with value <code>'+esc(created.verification_token)+'</code>. Keep this token private until verification is complete.';
+   $("platformNewFirmName").value="";$("platformNewFirmSlug").value="";$("platformNewFirmSlug").dataset.touched="";
+   $("platformNewFirmEmail").value="";$("platformNewFirmRegion").value="";
+   await renderPlatformOwnerDashboard();
+  }catch(err){result.textContent=err.message||"Could not create firm.";}
+  finally{button.disabled=!releases.length;}
+ };
  $("platformOwnerRefresh").onclick=async()=>{try{await renderPlatformOwnerDashboard();}catch(e){toast(e.message||"Could not refresh dashboard.");}};
  $("platformOwnerContent").querySelectorAll("[data-owner-action]").forEach(btn=>btn.onclick=async()=>{
   const row=btn.closest("[data-firm-id]"),firmId=row?.dataset.firmId,action=btn.dataset.ownerAction,firm=firms.find(x=>x.id===firmId);

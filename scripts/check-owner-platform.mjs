@@ -75,6 +75,8 @@ assert.match(platformDashboard, /openModal\("Firm details"/);
 assert.match(platformDashboard, /owner-detail-row/);
 assert.match(platformDashboard, /openModal\("Edit firm"/);
 assert.match(platformDashboard, /openModal\("Connect Supabase project"/);
+assert.match(platformDashboard, /functions\.invoke\("verify-tenant-connection",\{body:\{firm_id:firmId\}\}\)/);
+
 for (const field of ["project_ref", "region", "template_version", "publishable_key"]) {
   assert.ok(platformDashboard.includes('name="' + field + '"'), "Supabase connection form is missing " + field);
 }

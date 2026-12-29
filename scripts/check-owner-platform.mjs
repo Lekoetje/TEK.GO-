@@ -200,7 +200,7 @@ assert.ok(!/from\s+(public\.)?(case_documents|matter_cases|firm_members)/i.test(
 assert.match(verifier, /x-tekgo-monitor-secret/);
 assert.match(verifier, /owner_validate_monitor_secret/);
 assert.match(verifier, /scheduledCall/);
-assert.match(verifier, /if\(!scheduledCall\)/);
+assert.match(verifier, /if\s*\(!scheduledCall\)/);
 assert.match(verifier, /owner_is_platform_owner/);
 assert.match(unattendedMonitoring.trimEnd(), /commit;$/i);
 assert.equal((unattendedMonitoring.match(/\$job\$/g) || []).length, 2, "Scheduled SQL must have balanced $job$ delimiters");

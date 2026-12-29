@@ -153,7 +153,8 @@ assert.ok(manual.includes("v_template !~"), "Manual linking must validate the in
 assert.ok(!manual.includes("release_state='approved'"), "Manual linking must not depend on provisioning-release approval");
 assert.ok(manualLinking.includes("v_template !~"), "Live manual-link override must validate the installed template version");
 assert.ok(!manualLinking.includes("release_state='approved'"), "Live manual-link override must not require a provisioning release approval");
-assert.ok(html.includes("Enter the TEK.Go template version installed"), "Dashboard must allow manual template version entry when no approved release exists");
+assert.ok(html.includes("Enter the TEK.Go template version installed"), "Dashboard must ask for the installed template version");
+assert.ok(html.includes('releases[0]?.template_version||""'), "Latest approved version may prefill the prompt but must not silently override the installed tenant version");
 assert.ok(verifier.includes("target.template_version.trim()"), "Connection verifier must validate the recorded template version");
 assert.ok(connectionAudit.includes("case when p_connection_status='verified' then 'success' else 'failed' end"), "Connection audit must use an allowed audit outcome");
 console.log("PASS: Manual tenant linking stores only the public project key and verifies the entered template version");

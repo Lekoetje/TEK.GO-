@@ -128,6 +128,15 @@ Deno.serve(async (req: Request) => {
       }
     }));
     const missingTables = tableChecks.filter((item) => !item.ok).map((item) => item.table);
+    // Some projects deny the OpenAPI root to publishable-key requests while
+    // allowing the required zero-row relation probes. Those successful probes
+    // are sufficient evidence that PostgREST and the tenant database respond.
+    databaseReachable = databaseReachable || tableChecks.every((item) => item.ok);
+    checks.database = {
+      ok: databaseReachable,
+      http_status: databaseReachable ? 200 : (checks.database as any)?.http_status,
+      detail: "Database reachability is confirmed by the API root or all required zero-row table probes.",
+    };
     checks.schema = {
       ok: databaseReachable && missingTables.length === 0,
       required_tables: requiredTables,

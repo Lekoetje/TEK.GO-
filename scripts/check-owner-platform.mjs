@@ -197,7 +197,7 @@ assert.match(unattendedMonitoring, /net\.http_post\(/);
 assert.match(unattendedMonitoring, /functions\/v1\/verify-tenant-connection/);
 assert.match(unattendedMonitoring, /from control\.tenant_projects tp\s+where tp\.project_ref is not null/i);
 assert.ok(!/from\s+(public\.)?(case_documents|matter_cases|firm_members)/i.test(unattendedMonitoring), "Scheduled monitoring must not query tenant content or membership tables");
-assert.match(verifier, /x-tekgo-monitor-secret/);
+assert.match(verifier, /x-tekgo-monitor-secret/);\nassert.match(verifier, /x-tekgo-monitor-secret.*Allow-Headers|Allow-Headers.*x-tekgo-monitor-secret/s);
 assert.match(verifier, /owner_validate_monitor_secret/);
 assert.match(verifier, /scheduledCall/);
 assert.match(verifier, /if\s*\(!scheduledCall\)/);

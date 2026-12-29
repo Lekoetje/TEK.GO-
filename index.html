@@ -330,7 +330,7 @@ async function finishPlatformOwnerLogin(){
 
 async function renderPlatformOwnerDashboard(){
  const [firmResult,activityResult]=await Promise.all([
-  platformClient.rpc("owner_list_platform_firms"),
+  platformClient.rpc("owner_list_platform_registry_firms"),
   platformClient.rpc("owner_list_platform_activity",{p_limit:50})
  ]);
  if(firmResult.error)throw firmResult.error;

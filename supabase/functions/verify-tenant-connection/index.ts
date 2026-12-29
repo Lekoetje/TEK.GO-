@@ -102,7 +102,7 @@ Deno.serve(async (req: Request) => {
       detail: "Each table was probed with limit=0; no tenant rows were returned.",
     };
     checks.template = {
-      ok: typeof target.template_version === "string" && /^\\d+\\.\\d+\\.\\d+$/.test(target.template_version.trim()),
+      ok: typeof target.template_version === "string" && /^\d+\.\d+\.\d+$/.test(target.template_version.trim()),
       template_version: target.template_version || null,
     };
 

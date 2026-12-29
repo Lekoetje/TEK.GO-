@@ -60,6 +60,8 @@ begin
          and i.bootstrap_completed_at is not null
        where tp.firm_id = p_firm_id
          and tp.project_status in ('ready','suspended')
+         and tp.readiness_status = 'ready'
+         and tp.readiness_checked_at is not null
     ) then
       raise exception 'Firm is not ready: verify its project, app origin, active license and first administrator setup before activation';
     end if;

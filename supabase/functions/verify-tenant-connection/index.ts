@@ -65,7 +65,6 @@ Deno.serve(async (req: Request) => {
 
     const tenantHeaders = {
       apikey: target.publishable_key,
-      Authorization: "Bearer " + target.publishable_key,
     };
     const checks: Record<string, unknown> = {};
     let schema: Record<string, unknown> = {};

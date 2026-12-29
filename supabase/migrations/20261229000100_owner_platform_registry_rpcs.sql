@@ -176,7 +176,7 @@ returns boolean
 language sql stable security invoker set search_path = ''
 as $$ select control.is_platform_owner(); $$;
 
-create or replace function public.owner_list_platform_firms()
+create or replace function public.owner_list_platform_registry_firms()
 returns table (
   id uuid, name text, slug text, admin_email text, status text,
   created_at timestamptz, project_ref text, project_url text,
@@ -189,11 +189,6 @@ create or replace function public.owner_update_platform_firm(p_firm_id uuid,p_na
 returns void
 language sql security invoker set search_path = ''
 as $$ select control.owner_update_platform_firm(p_firm_id,p_name,p_admin_email); $$;
-
-create or replace function public.owner_set_platform_firm_status(p_firm_id uuid,p_status text)
-returns void
-language sql security invoker set search_path = ''
-as $$ select control.owner_set_platform_firm_status(p_firm_id,p_status); $$;
 
 create or replace function public.owner_delete_platform_firm(p_firm_id uuid)
 returns void
@@ -224,16 +219,14 @@ grant execute on function control.owner_delete_platform_firm(uuid) to authentica
 grant execute on function control.owner_list_platform_activity(integer) to authenticated;
 
 revoke all on function public.owner_is_platform_owner() from public, anon;
-revoke all on function public.owner_list_platform_firms() from public, anon;
+revoke all on function public.owner_list_platform_registry_firms() from public, anon;
 revoke all on function public.owner_update_platform_firm(uuid,text,text) from public, anon;
-revoke all on function public.owner_set_platform_firm_status(uuid,text) from public, anon;
 revoke all on function public.owner_delete_platform_firm(uuid) from public, anon;
 revoke all on function public.owner_list_platform_activity(integer) from public, anon;
 
 grant execute on function public.owner_is_platform_owner() to authenticated;
-grant execute on function public.owner_list_platform_firms() to authenticated;
+grant execute on function public.owner_list_platform_registry_firms() to authenticated;
 grant execute on function public.owner_update_platform_firm(uuid,text,text) to authenticated;
-grant execute on function public.owner_set_platform_firm_status(uuid,text) to authenticated;
 grant execute on function public.owner_delete_platform_firm(uuid) to authenticated;
 grant execute on function public.owner_list_platform_activity(integer) to authenticated;
 

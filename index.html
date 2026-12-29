@@ -443,7 +443,12 @@ async function renderPlatformOwnerDashboard(){
     const templateVersion=releases[0]?.template_version;if(!templateVersion)throw new Error("The approved TEK.Go multi-firm template release is unavailable.");
     if(!confirm("Link project "+cleanRef+" to "+firm.name+"? Only the public project key and connection metadata will be saved. No tenant data will be changed."))return;
     const {error}=await platformClient.rpc("owner_link_tenant_project",{p_firm_id:firmId,p_project_ref:cleanRef,p_region:cleanRegion,p_publishable_key:cleanKey,p_template_version:templateVersion});if(error)throw error;
-   }else if(action==="verify"){\n    const {data,error}=await platformClient.functions.invoke("verify-tenant-connection",{body:{firm_id:firmId}});\n    if(error)throw error;\n    if(data?.status==="verified")toast("Supabase connection verified. No tenant records were read.");\n    else toast("Connection check failed. Review the reported checks and project setup.");\n   }else if(action==="suspend"||action==="activate"){
+   }else if(action==="verify"){
+    const {data,error}=await platformClient.functions.invoke("verify-tenant-connection",{body:{firm_id:firmId}});
+    if(error)throw error;
+    if(data?.status==="verified")toast("Supabase connection verified. No tenant records were read.");
+    else toast("Connection check failed. Review the reported checks and project setup.");
+   }else if(action==="suspend"||action==="activate"){
     if(action==="activate"&&!confirm("Activate this firm only after its separate Supabase connection has been verified. Continue?"))return;
     if(action==="suspend"&&!confirm("Suspend this firm's platform access? Its separate tenant database and files will not be deleted."))return;
     const {error}=await platformClient.rpc("owner_set_platform_firm_status",{p_firm_id:firmId,p_status:action==="suspend"?"suspended":"active"});if(error)throw error;

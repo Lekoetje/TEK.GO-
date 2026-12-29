@@ -438,11 +438,13 @@ async function renderPlatformOwnerDashboard(){
  '<section class="owner-panel"><div class="owner-toolbar"><div><h2>All firms</h2><div class="owner-muted">Firm identity, administrator, database connection and platform status.</div></div><input id="platformFirmSearch" type="search" placeholder="Search firms..." aria-label="Search firms"></div>'+
  '<div class="owner-table-wrap"><table><thead><tr><th>Firm</th><th>Platform access key</th><th>Administrator</th><th>Firm status</th><th>Supabase project</th><th>Connection health</th><th>Actions</th></tr></thead><tbody id="platformFirmRows">'+
  (firms.map(f=>{const connection=connectionByFirm.get(f.id);const ready=connection?.connection_status==="verified";const status=f.status==="provisioning"?"Pending setup":f.status;const project=f.project_ref||"Not registered";const search=[f.name,f.admin_email,status,project,f.project_status,f.region].filter(Boolean).join(" ").toLowerCase();return '<tr data-firm-id="'+escAttr(f.id)+'" data-search="'+escAttr(search)+'"><td class="owner-firm"><span class="owner-name">'+esc(f.name)+'</span><span class="owner-sub">Registered '+esc(f.created_at?new Date(f.created_at).toLocaleDateString():"—")+'</span></td><td><code>'+esc(accessKeyByFirm.get(f.id)||"Unavailable")+'</code></td><td>'+esc(f.admin_email||"Shown after tenant setup")+'</td><td><span class="owner-status '+escAttr(f.status)+'">'+esc(status)+'</span><span class="owner-sub">Project: '+(f.project_ref?"Linked":"Not registered")+'</span></td><td class="owner-db"><strong>'+esc(project)+'</strong><span class="owner-sub">'+esc(f.project_url||"Supabase URL not registered")+'</span><span class="owner-sub">'+esc(f.region||"Region not set")+' · Template '+esc(f.template_version||"not set")+'</span></td><td><span class="owner-status '+(connection?.connection_status==="failed"?"blocked":ready?"active":"")+'">'+esc(connectionLabel(connection))+'</span><span class="owner-sub">'+esc(connectionDetail(connection))+'</span></td><td class="owner-actions-cell"><div class="owner-actions">'+
+ '<button class="btn small" data-owner-action="details" type="button">Details</button>'+
+ '<button class="btn small" data-owner-action="edit" type="button">Edit</button>'+
  '<button class="btn small" data-owner-action="link" type="button">Link Supabase project</button>'+
  (f.project_ref?'<button class="btn small" data-owner-action="verify" type="button">Verify connection</button>':'')+
  (ready?'<button class="btn small" data-owner-action="reporting" type="button">'+(usageByFirm.get(f.id)?.reporting_enabled?"Rotate report token":"Enable usage reporting")+'</button>':'')+
  (f.status==="active"?'<button class="btn small" data-owner-action="suspend" type="button">Suspend</button>':'<button class="btn small" data-owner-action="activate" type="button" '+(ready?"":'disabled title="Verify the Supabase connection before activation"')+'>Activate</button>')+
- '<button class="btn small" data-owner-action="delete" type="button">Remove record</button></div></td></tr>';}).join("")||'<tr><td colspan="7" class="owner-empty">No firms registered yet.</td></tr>')+
+ '<button class="btn small danger" data-owner-action="delete" type="button">Delete firm</button></div></td></tr>';}).join("")||'<tr><td colspan="7" class="owner-empty">No firms registered yet.</td></tr>')+
  '</tbody></table></div><div id="platformFirmNoResults" class="owner-empty" hidden>No firms match your search.</div></section>'+
  '<section class="owner-panel"><div class="owner-toolbar"><div><h2>Usage and backups</h2><div class="owner-muted">Privacy-safe aggregate reports supplied by each independent tenant.</div></div></div>'+
  '<div class="owner-note">Only aggregate member counts, file counts, recorded file-size totals and backup status are reported. Storage figures are based on file metadata and may not include orphaned storage objects. The Owners Platform never receives file names, document contents, case details or member identities. Each firm must enable reporting from its own Supabase project.</div>'+
@@ -478,7 +480,28 @@ async function renderPlatformOwnerDashboard(){
   if(!firm)return;
   btn.disabled=true;
   try{
-   if(action==="edit"){
+   if(action==="details"){
+    const connection=connectionByFirm.get(firmId),usage=usageByFirm.get(firmId);
+    const detailLines=[
+     "Firm: "+firm.name,
+     "Platform firm ID: "+firmId,
+     "Platform access key: "+(accessKeyByFirm.get(firmId)||"Unavailable"),
+     "Platform status: "+firm.status,
+     "Registered: "+(firm.created_at?new Date(firm.created_at).toLocaleString():"—"),
+     "Administrator email: "+(firm.admin_email||"Not provided"),
+     "Supabase project: "+(firm.project_ref||"Not linked"),
+     "Project URL: "+(firm.project_url||"Not registered"),
+     "Region: "+(firm.region||"Not set"),
+     "Template version: "+(firm.template_version||"Not set"),
+     "Project status: "+(firm.project_status||"—"),
+     "Readiness: "+(firm.readiness_status||"—"),
+     "Connection: "+(connection?.connection_status||"Not linked"),
+     "Last connection check: "+(connection?.connection_checked_at?new Date(connection.connection_checked_at).toLocaleString():"Never"),
+     "Usage reporting: "+(usage?.reporting_enabled?"Enabled":"Not enabled"),
+     "Last usage report: "+(usage?.reported_at?new Date(usage.reported_at).toLocaleString():"Not received")
+    ];
+    alert(detailLines.join("\\n"));
+   }else if(action==="edit"){
     const name=prompt("Firm name:",firm.name);if(name===null)return;
     const email=prompt("Firm administrator email:",firm.admin_email||"");if(email===null)return;
     if(!name.trim()||!email.trim())throw new Error("Firm name and administrator email are required.");

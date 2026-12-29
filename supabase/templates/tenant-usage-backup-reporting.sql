@@ -8,15 +8,23 @@ create extension if not exists pg_cron;
 create extension if not exists pg_net with schema extensions;
 
 do $report_secret$
+declare v_secret_id uuid;
 begin
-  if exists (select 1 from vault.decrypted_secrets where name='tekgo-usage-report-token') then
-    raise exception 'A TEK.Go reporting token is already installed. Rotate it in the Owners Dashboard and replace the existing Vault secret before rerunning.';
+  select id into v_secret_id from vault.secrets where name='tekgo-usage-report-token';
+  if v_secret_id is null then
+    perform vault.create_secret(
+      '__TEKGO_REPORT_TOKEN__',
+      'tekgo-usage-report-token',
+      'TEK.Go aggregate usage and backup reporting credential'
+    );
+  else
+    perform vault.update_secret(
+      v_secret_id,
+      '__TEKGO_REPORT_TOKEN__',
+      'tekgo-usage-report-token',
+      'TEK.Go aggregate usage and backup reporting credential'
+    );
   end if;
-  perform vault.create_secret(
-    '__TEKGO_REPORT_TOKEN__',
-    'tekgo-usage-report-token',
-    'TEK.Go aggregate usage and backup reporting credential'
-  );
 end;
 $report_secret$;
 

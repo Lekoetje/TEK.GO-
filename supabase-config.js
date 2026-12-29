@@ -1,4 +1,6 @@
-// Public browser configuration. Never put a Supabase secret/service_role key here.
+// Public browser configuration. Supabase publishable keys are public by design.
+// Firm access codes select a tenant; they do not grant data access. Authentication,
+// active membership and each project's RLS/storage policies remain authoritative.
 window.$$$ = (selector) => document.querySelectorAll(selector);
 (() => {
   const { createClient } = window.supabase || {};
@@ -7,45 +9,87 @@ window.$$$ = (selector) => document.querySelectorAll(selector);
     return;
   }
 
-  // Each deployment hostname is pinned to exactly one firm's Supabase project.
-  // Unknown hosts fail closed; they must never silently fall back to another firm's data.
-  const host = window.location.hostname.toLowerCase();
+  // One application URL. The user's firm access key selects the isolated backend.
+  // Keep each project's auth storage key stable so existing sessions can be restored.
   const tenants = {
-    "go.lekoetjeteboho.workers.dev": {
-      url: "https://crbqhkiwfxpnhlciwuah.supabase.co",
-      key: "sb_publishable_LtXDwMPulLQ88NswUVi8xg_BKnhIUl7",
-      storagePrefix: "lefikeng",
-    },
-    "tek-go.lekoetjeteboho.workers.dev": {
+    tekgo: {
+      id: "tekgo",
+      name: "TEK Legal Chambers",
+      accessKeyHash: "5bafb3673b198786df9e0f52d18da749d26150f4e6e2ca8d870e4f91b260abbd",
       url: "https://uqmvyivngvmmdafwiyuy.supabase.co",
       key: "sb_publishable_HSasnq2x2t456fKAbMDIxQ_NS8ywcFT",
       storagePrefix: "tekgo",
     },
+    lefikeng: {
+      id: "lefikeng",
+      name: "Lefikeng Group Pty Ltd",
+      accessKeyHash: "7f774c53d6bd66a7c54f9dd28799cbe2bdbe630553f00b0b4750a54190de7d32",
+      url: "https://crbqhkiwfxpnhlciwuah.supabase.co",
+      key: "sb_publishable_LtXDwMPulLQ88NswUVi8xg_BKnhIUl7",
+      storagePrefix: "lefikeng",
+    },
   };
-  const selected = tenants[host];
-  if (!selected) {
-    window.tekGoSupabaseError = "This TEK.Go address is not assigned to a firm backend.";
-    return;
+
+  const selectionKey = "tekgo_selected_tenant";
+  let activeTenant = null;
+  let activeClients = null;
+  const normalizeCode = (value) => String(value || "").trim().toLowerCase().replace(/\s+/g, "");
+
+  function activate(tenant) {
+    if (!tenant) return null;
+    activeTenant = tenant;
+    activeClients = {
+      remembered: createClient(tenant.url, tenant.key, {
+        auth: {
+          autoRefreshToken: true,
+          detectSessionInUrl: true,
+          persistSession: true,
+          storage: window.localStorage,
+          storageKey: tenant.storagePrefix + "-auth",
+        },
+      }),
+      temporary: createClient(tenant.url, tenant.key, {
+        auth: {
+          autoRefreshToken: true,
+          detectSessionInUrl: true,
+          persistSession: true,
+          storage: window.sessionStorage,
+          storageKey: tenant.storagePrefix + "-temporary-auth",
+        },
+      }),
+    };
+    window.localStorage.setItem(selectionKey, tenant.id);
+    return activeClients;
+  }
+
+  async function selectByAccessCode(code) {
+    const normalized = normalizeCode(code);
+    if (!normalized || !window.crypto?.subtle || !window.TextEncoder) return null;
+    const bytes = new window.TextEncoder().encode(normalized);
+    const digest = await window.crypto.subtle.digest("SHA-256", bytes);
+    const hash = Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
+    const tenant = Object.values(tenants).find((item) => item.accessKeyHash === hash);
+    return activate(tenant);
+  }
+
+  function restore() {
+    const queryTenant = new URLSearchParams(window.location.search).get("tenant");
+    const tenantId = queryTenant || window.localStorage.getItem(selectionKey);
+    return activate(tenantId ? tenants[tenantId] : null);
+  }
+
+  function clearSelection() {
+    window.localStorage.removeItem(selectionKey);
+    activeTenant = null;
+    activeClients = null;
   }
 
   window.tekGoSupabaseClients = {
-    remembered: createClient(selected.url, selected.key, {
-      auth: {
-        autoRefreshToken: true,
-        detectSessionInUrl: true,
-        persistSession: true,
-        storage: window.localStorage,
-        storageKey: selected.storagePrefix + "-auth",
-      },
-    }),
-    temporary: createClient(selected.url, selected.key, {
-      auth: {
-        autoRefreshToken: true,
-        detectSessionInUrl: true,
-        persistSession: true,
-        storage: window.sessionStorage,
-        storageKey: selected.storagePrefix + "-temporary-auth",
-      },
-    }),
+    selectByAccessCode,
+    restore,
+    clearSelection,
+    getActiveTenant: () => activeTenant ? { id: activeTenant.id, name: activeTenant.name } : null,
+    get remembered() { return activeClients?.remembered || null; },
+    get temporary() { return activeClients?.temporary || null; },
   };
 })();

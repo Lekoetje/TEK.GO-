@@ -201,7 +201,7 @@ assert.match(verifier, /x-tekgo-monitor-secret/);
 assert.match(verifier, /x-tekgo-monitor-secret.*Allow-Headers|Allow-Headers.*x-tekgo-monitor-secret/s);
 assert.match(verifier, /owner_validate_monitor_secret/);
 assert.match(verifier, /scheduledCall/);
-assert.match(verifier, /if\s*\(!scheduledCall\)/);
+assert.match(verifier, /if\s*\(scheduledCall\)/);
 assert.match(verifier, /owner_is_platform_owner/);
 assert.match(html, /const failedConnections=firms\.filter/);
 assert.match(html, /Connection alert:/);

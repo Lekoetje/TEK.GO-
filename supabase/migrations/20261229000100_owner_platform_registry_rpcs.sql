@@ -114,7 +114,7 @@ $$;
 create or replace function control.owner_list_approved_template_releases()
 returns table (template_version text, minimum_platform_version text, published_at timestamptz)
 language plpgsql stable security definer set search_path = ''
-as $
+as $$
 begin
   if not control.is_platform_owner() then
     raise exception 'Platform owner access required' using errcode = '42501';
@@ -125,7 +125,7 @@ begin
     where r.release_state = 'approved'
     order by r.published_at desc nulls last, r.template_version desc;
 end;
-$;
+$$;
 
 -- Public API wrappers keep the private control schema out of the exposed API list.
 -- Each underlying control RPC performs its own platform-owner and MFA checks.

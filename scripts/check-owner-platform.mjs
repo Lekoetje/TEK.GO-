@@ -81,6 +81,11 @@ for (const field of ["project_ref", "region", "template_version", "publishable_k
   assert.ok(platformDashboard.includes('name="' + field + '"'), "Supabase connection form is missing " + field);
 }
 assert.ok(!/prompt\(/.test(platformDashboard), "Owner firm actions must use themed forms, not browser prompts");
+assert.ok(!/confirm\(/.test(platformDashboard), "Owner firm confirmations must use the shared themed dialog");
+assert.ok(platformDashboard.includes("Secret and service-role keys are not accepted."), "Supabase linking must reject secret and service-role keys");
+assert.ok(platformDashboard.includes('payload.role==="anon"'), "Legacy Supabase keys must be verified as anon-role JWTs");
+assert.ok(platformDashboard.includes("Enter a valid administrator email address."), "Firm edits must validate administrator email format");
+assert.ok(platformDashboard.includes("if(linked){closeModal();await renderPlatformOwnerDashboard();"), "A verification failure after saving a project must not be reported as a failed link");
 assert.match(html, /\.modal \.field input/);
 assert.match(html, /\.owner-detail-row/);
 assert.ok(platformDashboard.includes('["Platform access key",'), "Firm details must show the platform access key");

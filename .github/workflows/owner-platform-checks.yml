@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/owner-platform-control-plane
+      - feat/simple-tenant-supabase-status
   pull_request:
     paths:
       - "index.html"

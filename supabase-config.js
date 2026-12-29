@@ -69,7 +69,8 @@ window.$$$ = (selector) => document.querySelectorAll(selector);
   }
 
   function restore() {
-    const tenantId = window.localStorage.getItem(selectionKey);
+    const queryTenant = new URLSearchParams(window.location.search).get("tenant");
+    const tenantId = queryTenant || window.localStorage.getItem(selectionKey);
     return activate(tenantId ? tenants[tenantId] : null);
   }
 

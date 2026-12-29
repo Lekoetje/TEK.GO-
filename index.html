@@ -349,9 +349,16 @@ async function renderPlatformOwnerDashboard(){
  if(readinessResult.error)throw readinessResult.error;
  const firms=firmResult.data||[],activity=activityResult.data||[],releases=releaseResult.data||[];
  const readinessByFirm=new Map((readinessResult.data||[]).map(x=>[x.firm_id,x]));
- const readinessLabel=x=>!x?"Not connected":x.readiness_status==="ready"?"Ready":x.readiness_status==="blocked"?"Needs attention":"Pending checks";
- const readinessCount=x=>{const checks=x?.readiness_report||{};return Object.values(checks).filter(v=>v===true).length+"/6 checks passed";};
- const readinessDetail=x=>{if(!x)return "Waiting for project registration";const failed=Object.entries(x.readiness_report||{}).filter(([,v])=>v!==true).map(([k])=>k.replace(/_/g," "));return failed.length?"Needs attention: "+failed.join(", "):"All required database checks passed";};
+ const connectionByFirm=new Map(await Promise.all(firms.map(async f=>{
+  if(!f.project_url)return [f.id,{active:false,checkedAt:new Date().toISOString()}];
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),6000);
+  try{
+   const response=await fetch(f.project_url.replace(/\\/+$/,"")+"/auth/v1/health",{method:"GET",cache:"no-store",signal:controller.signal});
+   return [f.id,{active:response.ok,checkedAt:new Date().toISOString()}];
+  }catch(_){return [f.id,{active:false,checkedAt:new Date().toISOString()}];}
+  finally{clearTimeout(timeout);}
+ })));
+ const connectionLabel=x=>x?.active?"Active":"Not connected";
  $("platformOwnerContent").innerHTML=
  '<section class="panel" style="background:#0b2035;color:#e6f1ff;border-color:#285675"><h2>Register a new firm</h2><p class="muted">New firms start as Pending Setup. Activation stays locked until their separate Supabase project and first administrator are verified.</p>'+
  '<form id="platformOwnerCreateFirm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">'+
@@ -365,8 +372,8 @@ async function renderPlatformOwnerDashboard(){
  '<div style="display:flex;align-items:end"><button class="btn primary" id="platformNewFirmSubmit" type="submit" '+(releases.length?"":"disabled")+'>Create firm · Pending Setup</button></div></form>'+
  (releases.length?"":'<p class="muted" style="color:#ffc978">Firm creation is safely unavailable until an approved template release is published in the control-plane. No template version has been approved yet.</p>')+
  '<div id="platformNewFirmResult" class="muted" style="margin-top:12px"></div></section>'+
- '<section class="panel" style="margin-top:18px;background:#0b2035;color:#e6f1ff;border-color:#285675"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2>Registered firms</h2><button class="btn small" id="platformOwnerRefresh">Refresh</button></div><p class="muted">Tenant projects and firm files remain in each firm’s own Supabase account. Database readiness is reported by the provisioning worker after the tenant checks pass.</p><div class="tablewrap"><table><thead><tr><th>Firm</th><th>Administrator</th><th>Setup</th><th>Project</th><th>Database readiness</th><th>Actions</th></tr></thead><tbody>'+
- (firms.map(f=>{const readiness=readinessByFirm.get(f.id);const ready=readiness?.readiness_status==="ready";return '<tr data-firm-id="'+esc(f.id)+'"><td><strong>'+esc(f.name)+'</strong><div class="muted">'+esc(f.slug||"")+'</div></td><td>'+esc(f.admin_email||"—")+'</td><td>'+esc(f.status==="provisioning"?"Pending Setup":f.status)+'</td><td>'+esc(f.project_status||"Not connected")+'</td><td><strong>'+esc(readinessLabel(readiness))+'</strong><div class="muted">'+esc(readinessDetail(readiness))+(readiness?.readiness_checked_at?" · "+esc(new Date(readiness.readiness_checked_at).toLocaleString()):"")+'</div></td><td><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn small" data-owner-action="edit">Edit</button>'+
+ '<section class="panel" style="margin-top:18px;background:#0b2035;color:#e6f1ff;border-color:#285675"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2>Registered firms</h2><button class="btn small" id="platformOwnerRefresh">Refresh</button></div><p class="muted">Each firm is checked directly against its own Supabase project. Active means the project health endpoint responds; it does not certify the firm setup.</p><div class="tablewrap"><table><thead><tr><th>Firm</th><th>Administrator</th><th>Setup</th><th>Project</th><th>Supabase connection</th><th>Actions</th></tr></thead><tbody>'+
+ (firms.map(f=>{const readiness=readinessByFirm.get(f.id);const ready=readiness?.readiness_status==="ready";return '<tr data-firm-id="'+esc(f.id)+'"><td><strong>'+esc(f.name)+'</strong><div class="muted">'+esc(f.slug||"")+'</div></td><td>'+esc(f.admin_email||"—")+'</td><td>'+esc(f.status==="provisioning"?"Pending Setup":f.status)+'</td><td>'+esc(f.project_status||"Not connected")+'</td><td><strong>'+esc(connectionLabel(connectionByFirm.get(f.id)))+'</strong><div class="muted">'+esc(connectionByFirm.get(f.id)?.checkedAt?new Date(connectionByFirm.get(f.id).checkedAt).toLocaleString():"Not checked")+'</div></td><td><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn small" data-owner-action="edit">Edit</button>'+
  (f.status==="active"?'<button class="btn small" data-owner-action="suspend">Suspend</button>':'<button class="btn small" data-owner-action="activate" '+(ready?"":'disabled title="Database readiness checks must pass before activation"')+'>Activate</button>')+
  '<button class="btn small" data-owner-action="delete">Delete</button></div></td></tr>';}).join("")||'<tr><td colspan="6">No firms registered yet.</td></tr>')+
  '</tbody></table></div></section>'+

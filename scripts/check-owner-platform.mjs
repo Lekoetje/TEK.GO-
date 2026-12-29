@@ -10,6 +10,8 @@ const readiness = read("supabase/migrations/20261229000400_tenant_database_readi
 const linking = read("supabase/migrations/20261229000500_owner_link_existing_tenant_project.sql");
 const manual = read("supabase/migrations/20261229000600_manual_firm_registration_and_tenant_linking.sql");
 const verification = read("supabase/migrations/20261229000700_manual_tenant_connection_verification.sql");
+const activationStatus = read("supabase/migrations/20261229000800_sync_tenant_project_status_on_activation.sql");
+const manualLinking = read("supabase/migrations/20261229000900_manual_link_without_provisioning_release_gate.sql");
 const verifier = read("supabase/functions/verify-tenant-connection/index.ts");
 
 const inlineScripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
@@ -79,7 +81,7 @@ const ownerRpcs = [...new Set(
   [...html.matchAll(/platformClient\.rpc\(["'](owner_[^"']+)["']/g)].map((m) => m[1])
 )];
 assert.ok(ownerRpcs.length > 0, "Owner dashboard must reference owner RPCs");
-const migrations = [registry, registration, activation, readiness, linking, manual, verification].join("\n");
+const migrations = [registry, registration, activation, readiness, linking, manual, verification, activationStatus, manualLinking].join("\n");
 for (const rpc of ownerRpcs) {
   assert.ok(
     migrations.includes("function public." + rpc + "("),
@@ -127,7 +129,9 @@ for (const [name, sql] of [
   ["readiness", readiness],
   ["linking", linking],
   ["manual", manual],
-  ["verification", verification]
+  ["verification", verification],
+  ["activationStatus", activationStatus],
+  ["manualLinking", manualLinking]
 ]) {
   assert.match(sql.trimEnd(), /commit;$/i, name + " migration must close its transaction");
   assert.equal((sql.match(/\$\$/g) || []).length % 2, 0, name + " migration has unbalanced $$ delimiters");
@@ -143,7 +147,13 @@ assert.match(manual, /readiness_status='pending'/);
 assert.match(manual, /project_status='creating'/);
 assert.match(manual, /public\.owner_link_tenant_project/);
 assert.ok(!manual.includes("service_role"), "Project linking must not expose tenant service-role credentials");
-console.log("PASS: Manual tenant linking stores only the public project key and leaves readiness pending");
+assert.ok(manual.includes("v_template !~"), "Manual linking must validate the installed template version");
+assert.ok(!manual.includes("release_state='approved'"), "Manual linking must not depend on provisioning-release approval");
+assert.ok(manualLinking.includes("v_template !~"), "Live manual-link override must validate the installed template version");
+assert.ok(!manualLinking.includes("release_state='approved'"), "Live manual-link override must not require a provisioning release approval");
+assert.ok(html.includes("Enter the TEK.Go template version installed"), "Dashboard must allow manual template version entry when no approved release exists");
+assert.ok(verifier.includes("target.template_version.trim()"), "Connection verifier must validate the recorded template version");
+console.log("PASS: Manual tenant linking stores only the public project key and verifies the entered template version");
 
 assert.match(verification, /owner_get_tenant_verification_target/);
 assert.match(verification, /owner_record_tenant_connection_check/);

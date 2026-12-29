@@ -35,6 +35,11 @@ Deno.serve(async (req: Request) => {
     }
 
     const input = await req.json();
+    const allowedFields = new Set(["member_count", "file_count", "storage_bytes", "last_backup_status", "last_backup_at", "successful_backups_30d", "failed_backups_30d"]);
+    if (!input || typeof input !== "object" || Array.isArray(input) ||
+        Object.keys(input).some((key) => !allowedFields.has(key))) {
+      return json(400, { error: "Only the documented aggregate usage fields are accepted." });
+    }
     const integer = (value: unknown, max: number) =>
       Number.isSafeInteger(value) && Number(value) >= 0 && Number(value) <= max;
     const memberCount = input?.member_count;

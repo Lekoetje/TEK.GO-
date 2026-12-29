@@ -117,7 +117,9 @@ assert.match(html, /Date\.now\(\)-platformOwnerConnectionSweepAt<300000/);
 assert.match(html, /functions\.invoke\("verify-tenant-connection"/);
 assert.match(html, /every 5 minutes while this dashboard is open/);
 assert.match(html, /if\(checkedAt&&now-checkedAt<300000\)continue/);
-console.log("PASS: Dashboard performs guarded five-minute tenant connection sweeps while open");
+assert.match(html, /runPlatformOwnerConnectionSweep\(\);\s*\}/);
+assert.match(html, /Connection check failed for firm/);
+console.log("PASS: Dashboard performs guarded five-minute tenant connection sweeps while open and isolates per-tenant failures");
 
 for (const check of ["database","schema","security","storage","auth","functions"]) {
   assert.ok(readiness.includes("'" + check + "'"), "Missing tenant readiness check: " + check);

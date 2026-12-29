@@ -53,6 +53,7 @@ assert.match(html, /data-owner-action="activate"/);
 assert.match(html, /owner_list_platform_readiness/);
 assert.match(html, /Database readiness/);
 assert.match(html, /disabled title="Database readiness checks must pass before activation"/);
+assert.match(html, /Needs attention:/);
 console.log("PASS: Dashboard displays tenant readiness and disables activation until checks pass");
 
 for (const check of ["database","schema","security","storage","auth","functions"]) {
@@ -62,6 +63,7 @@ assert.match(readiness, /p_worker_id/);
 assert.match(readiness, /p_lease_token/);
 assert.match(readiness, /j\.state = 'VERIFYING'/);
 assert.match(readiness, /new\.project_status := 'ready'/);
+assert.match(readiness, /new\.project_status := 'creating'/);
 assert.match(readiness, /new\.project_status <> 'suspended'/);
 console.log("PASS: Readiness reports are tied to the active provisioning worker lease and exact project/template");
 

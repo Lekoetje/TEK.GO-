@@ -40,14 +40,18 @@ assert.match(html, /id="platformOwnerEmail" type="email"[^>]*required/);
 assert.match(html, /signInWithPassword\(\{email,password\}\)/);
 console.log("PASS: Owner startup, numeric MFA validation and multi-owner email sign-in regressions");
 
-assert.match(html, /id="ownerDashboard"/);
-assert.match(html, /id="ownerFirmSearch"/);
-assert.match(html, /id="ownerCreateForm"/);
-assert.match(html, /Total firms/);
-assert.match(html, /All firms/);
-assert.match(html, /Regenerate key/);
-assert.ok(!html.includes('${esc(f.slug)}'), "Owners Dashboard must not expose or request a firm slug");
-console.log("PASS: Simple Owners Dashboard layout, manual firm entry, firm search and no slug display");
+assert.match(html, /id="platformOwnerApp"/);
+assert.match(html, /id="platformOwnerLink"/);
+assert.match(html, /id="platformFirmRegisterForm"/);
+assert.match(html, /id="platformFirmRegisterName"/);
+assert.match(html, /owner_list_platform_registry_firms/);
+assert.match(html, /owner_register_firm/);
+assert.match(html, /if\(b\.dataset\.page==="owner"\)\{openPlatformOwnerLogin\(\);return;\}/);
+assert.match(html, /async function loadOwnerDashboard\(\)\{\s*openPlatformOwnerLogin\(\);/);
+assert.ok(!html.includes('owner_list_firms'), "Legacy tenant-database firm listing RPC must not be used");
+assert.ok(!html.includes('owner_create_firm'), "Legacy tenant-database firm registration RPC must not be used");
+assert.ok(!html.includes('legacyLefikengId'), "No firm may be hidden by a hard-coded legacy exclusion");
+console.log("PASS: All Owners Dashboard entry points use the central control-plane and retain every firm");
 
 const platformStart = html.indexOf("async function renderPlatformOwnerDashboard(){");
 const platformEnd = html.indexOf("\nfunction ", platformStart + 20);

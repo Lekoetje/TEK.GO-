@@ -319,10 +319,10 @@ async function finishPlatformOwnerLogin(){
   platformMfaChallenge={factorId:factor.id,challengeId:challenge.id};
   $("platformOwnerCredentials").classList.add("hidden");$("platformOwnerMfa").classList.remove("hidden");$("platformOwnerMessage").textContent="Enter the current six-digit code from your authenticator app.";return;
  }
- const {data:owner,error:ownerError}=await platformClient.schema("control").rpc("is_platform_owner");
+ const {data:owner,error:ownerError}=await platformClient.rpc("owner_is_platform_owner");
  if(ownerError)throw ownerError;
  if(owner!==true)throw new Error("This account is not registered as an authorised TEK.Go platform owner.");
- const {data:firms,error:firmsError}=await platformClient.schema("control").rpc("owner_list_platform_firms");
+ const {data:firms,error:firmsError}=await platformClient.rpc("owner_list_platform_firms");
  if(firmsError)throw firmsError;
  closePlatformOwnerLogin();$("loginview").classList.add("hidden");$("app").classList.add("hidden");$("platformOwnerApp").classList.remove("hidden");
  $("platformOwnerStatus").textContent="Owner identity verified. Control-plane firm registry connected.";

@@ -178,7 +178,7 @@ assert.match(verifier, /\/storage\/v1\/bucket/);
 assert.match(verifier, /firm_accounts/);
 assert.match(verifier, /\?select=\*&limit=0/);
 assert.match(verifier, /checks\.template/);
-assert.match(verifier, /table_checks/);
+assert.match(verifier, /table_checks/);\nassert.match(verifier, /tableChecks\.every\(\(item\) => item\.ok\)/);
 assert.match(verifier, /matter_cases/);
 assert.match(verifier, /No tenant records, documents, or file contents were read/);
 console.log("PASS: Connection verifier checks public services/schema and stores a privacy-safe report");

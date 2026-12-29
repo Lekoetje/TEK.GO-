@@ -2,7 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-tekgo-monitor-secret",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Content-Type": "application/json",
 };
@@ -18,7 +18,8 @@ Deno.serve(async (req: Request) => {
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const authorization = req.headers.get("Authorization");
-  if (!controlUrl || !anonKey || !serviceKey || !authorization) {
+  const monitorSecret = req.headers.get("x-tekgo-monitor-secret");
+  if (!controlUrl || !anonKey || !serviceKey) {
     return response(500, { error: "Verification service is not configured." });
   }
 
@@ -29,28 +30,61 @@ Deno.serve(async (req: Request) => {
       return response(400, { error: "A valid firm reference is required." });
     }
 
-    const ownerHeaders = {
-      apikey: anonKey,
-      Authorization: authorization,
-      "Content-Type": "application/json",
-    };
-    const userCheck = await fetch(controlUrl + "/auth/v1/user", {
-      headers: { apikey: anonKey, Authorization: authorization },
-    });
-    if (!userCheck.ok) return response(401, { error: "Owner sign-in has expired. Sign in again." });
-
-    const ownerCheck = await fetch(controlUrl + "/rest/v1/rpc/owner_is_platform_owner", {
-      method: "POST",
-      headers: ownerHeaders,
-      body: "{}",
-    });
-    if (!ownerCheck.ok || await ownerCheck.json() !== true) {
-      return response(403, { error: "Platform owner access is required." });
+    // Scheduled checks use a Vault-backed service secret. The secret is
+    // validated through a service-role-only RPC; browser requests still
+    // require a signed-in platform owner.
+    let scheduledCall = false;
+    if (monitorSecret) {
+      const scheduledCheck = await fetch(controlUrl + "/rest/v1/rpc/owner_validate_monitor_secret", {
+        method: "POST",
+        headers: {
+          apikey: serviceKey,
+          Authorization: "Bearer " + serviceKey,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ p_secret: monitorSecret }),
+      });
+      if (!scheduledCheck.ok || await scheduledCheck.json() !== true) {
+        return response(401, { error: "Scheduled monitoring authentication failed." });
+      }
+      scheduledCall = true;
     }
 
-    const targetResponse = await fetch(controlUrl + "/rest/v1/rpc/owner_get_tenant_verification_target", {
+    let targetHeaders: Record<string, string>;
+    if (scheduledCall) {
+      targetHeaders = {
+        apikey: serviceKey,
+        Authorization: "Bearer " + serviceKey,
+        "Content-Type": "application/json",
+      };
+    } else {
+      if (!authorization) return response(401, { error: "Owner sign-in is required." });
+      targetHeaders = {
+        apikey: anonKey,
+        Authorization: authorization,
+        "Content-Type": "application/json",
+      };
+      const userCheck = await fetch(controlUrl + "/auth/v1/user", {
+        headers: { apikey: anonKey, Authorization: authorization },
+      });
+      if (!userCheck.ok) return response(401, { error: "Owner sign-in has expired. Sign in again." });
+
+      const ownerCheck = await fetch(controlUrl + "/rest/v1/rpc/owner_is_platform_owner", {
+        method: "POST",
+        headers: targetHeaders,
+        body: "{}",
+      });
+      if (!ownerCheck.ok || await ownerCheck.json() !== true) {
+        return response(403, { error: "Platform owner access is required." });
+      }
+    }
+
+    const targetRpc = scheduledCall
+      ? "owner_get_tenant_verification_target_for_monitor"
+      : "owner_get_tenant_verification_target";
+    const targetResponse = await fetch(controlUrl + "/rest/v1/rpc/" + targetRpc, {
       method: "POST",
-      headers: ownerHeaders,
+      headers: targetHeaders,
       body: JSON.stringify({ p_firm_id: firmId }),
     });
     if (!targetResponse.ok) return response(400, { error: "The firm has no registered Supabase connection." });
@@ -94,6 +128,15 @@ Deno.serve(async (req: Request) => {
       }
     }));
     const missingTables = tableChecks.filter((item) => !item.ok).map((item) => item.table);
+    // Some projects deny the OpenAPI root to publishable-key requests while
+    // allowing the required zero-row relation probes. Those successful probes
+    // are sufficient evidence that PostgREST and the tenant database respond.
+    databaseReachable = databaseReachable || tableChecks.every((item) => item.ok);
+    checks.database = {
+      ok: databaseReachable,
+      http_status: databaseReachable ? 200 : (checks.database as any)?.http_status,
+      detail: "Database reachability is confirmed by the API root or all required zero-row table probes.",
+    };
     checks.schema = {
       ok: databaseReachable && missingTables.length === 0,
       required_tables: requiredTables,

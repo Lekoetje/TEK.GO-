@@ -35,7 +35,7 @@ window.$$$ = (selector) => document.querySelectorAll(selector);
   let activeClients = null;
   const normalizeCode = (value) => String(value || "").trim().toLowerCase().replace(/\s+/g, "");
 
-  function activate(tenant) {
+  function activate(tenant, persistSelection = true) {
     if (!tenant) return null;
     activeTenant = tenant;
     activeClients = {
@@ -58,7 +58,7 @@ window.$$$ = (selector) => document.querySelectorAll(selector);
         },
       }),
     };
-    window.localStorage.setItem(selectionKey, tenant.id);
+    if (persistSelection) window.localStorage.setItem(selectionKey, tenant.id);
     return activeClients;
   }
 
@@ -75,7 +75,7 @@ window.$$$ = (selector) => document.querySelectorAll(selector);
   function restore() {
     const queryTenant = new URLSearchParams(window.location.search).get("tenant");
     const tenantId = queryTenant || window.localStorage.getItem(selectionKey);
-    return activate(tenantId ? tenants[tenantId] : null);
+    return activate(tenantId ? tenants[tenantId] : null, !queryTenant);
   }
 
   function clearSelection() {

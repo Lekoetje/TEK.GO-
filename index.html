@@ -255,7 +255,7 @@ body:has(#app:not(.hidden)) select option:disabled{
       <div id="signinpanel-inner">
         <h2 id="authheading">Welcome back.</h2><p id="authintro">Sign in to access your secure legal workspace.</p>
         <div id="signinpanel">
-          <div class="auth-field"><label>WORK EMAIL</label><input id="loginuser" type="email" autocomplete="username" placeholder="name@yourfirm.com" required></div>
+          <div class="auth-field"><label>FIRM ACCESS KEY</label><input id="loginfirmcode" autocomplete="off" placeholder="Enter the access key provided by your firm" required></div><div class="auth-field"><label>WORK EMAIL</label><input id="loginuser" type="email" autocomplete="username" placeholder="name@yourfirm.com" required></div>
           <div class="auth-field"><label>PASSWORD</label><input id="loginpass" type="password" autocomplete="current-password" placeholder="Enter your password" required></div>
           <button class="auth-submit" id="loginbtn">Sign in to TEK.Go <span>→</span></button>
           <div class="auth-links"><a href="#" id="forgotlink">Forgot password?</a><a href="#" id="signuplink">Create account</a></div>
@@ -274,7 +274,10 @@ body:has(#app:not(.hidden)) select option:disabled{
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="supabase-config.js"></script>
 <script>
-const sb=window.tekGoSupabaseClients?.remembered;
+let sb=window.tekGoSupabaseClients?.restore()?.remembered||null;
+let authListenerClient=null;
+function bindTenantAuthEvents(){if(!sb||authListenerClient===sb)return;sb.auth.onAuthStateChange((event)=>{if(event==="PASSWORD_RECOVERY"){showPasswordRecovery();}});authListenerClient=sb;}
+function activateTenantFromCode(code){const clients=window.tekGoSupabaseClients?.selectByAccessCode(code);if(!clients)return false;sb=clients.remembered;bindTenantAuthEvents();return !!sb;}
 
 const loginOverlay=document.getElementById("loginOverlay");
 function openLogin(){loginOverlay?.classList.add("open");document.getElementById("loginuser")?.focus();}
@@ -314,11 +317,11 @@ $("forgotlink").onclick=e=>{e.preventDefault();authPanel("resetrequestpanel");$(
 $("signuplink").onclick=e=>{e.preventDefault();authPanel("signuppanel");$("authheading").textContent="Create your account";$("authintro").textContent="Request access to the TEK.Go workspace.";};
 $("backfromreset").onclick=e=>{e.preventDefault();authPanel("signinpanel");$("authheading").textContent="Welcome to TEK.Go";$("authintro").textContent="Legal file workspace";};
 $("backfromsignup").onclick=e=>{e.preventDefault();authPanel("signinpanel");$("authheading").textContent="Welcome to TEK.Go";$("authintro").textContent="Legal file workspace";};
-$("loginbtn").onclick=async()=>{const email=$("loginuser").value.trim(),password=$("loginpass").value;if(!email||!password)return toast("Enter your work email and password.");$("loginbtn").disabled=true;try{const {error}=await sb.auth.signInWithPassword({email,password});if(error)throw error;await showApp()}catch(e){toast(e.message||"Sign-in failed.")}finally{$("loginbtn").disabled=false}};
-$("sendreset").onclick=async()=>{const email=$("resetemail").value.trim();if(!email)return toast("Enter your work email.");$("sendreset").disabled=true;try{const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:passwordRecoveryRedirect()});if(error)throw error;toast("If the account exists, a password-reset email has been sent.");}catch(e){toast(e.message||"Could not send reset email.")}finally{$("sendreset").disabled=false}};
+$("loginbtn").onclick=async()=>{const email=$("loginuser").value.trim(),password=$("loginpass").value,firmCode=$("loginfirmcode").value.trim();if(!firmCode)return toast("Enter your firm access key.");if(!activateTenantFromCode(firmCode))return toast("That firm access key is not recognised.");if(!email||!password)return toast("Enter your work email and password.");$("loginbtn").disabled=true;try{const {error}=await sb.auth.signInWithPassword({email,password});if(error)throw error;await showApp()}catch(e){toast(e.message||"Sign-in failed.")}finally{$("loginbtn").disabled=false}};
+$("sendreset").onclick=async()=>{const email=$("resetemail").value.trim();if(!activateTenantFromCode($("loginfirmcode").value.trim()))return toast("Enter your firm access key on the sign-in screen first.");if(!email)return toast("Enter your work email.");$("sendreset").disabled=true;try{const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:passwordRecoveryRedirect()});if(error)throw error;toast("If the account exists, a password-reset email has been sent.");}catch(e){toast(e.message||"Could not send reset email.")}finally{$("sendreset").disabled=false}};
 $("savepassword").onclick=async()=>{const p=$("newpassword").value,confirm=$("confirmpassword").value;if(p.length<8)return toast("Use at least 8 characters.");if(p!==confirm)return toast("The passwords do not match.");$("savepassword").disabled=true;try{const {error}=await sb.auth.updateUser({password:p});if(error)throw error;await sb.auth.signOut();$("newpassword").value=$("confirmpassword").value="";history.replaceState(null,"",authRedirect());passwordRecoveryMode=false;authPanel("signinpanel");$("authheading").textContent="Password updated";$("authintro").textContent="You can now sign in with your new password.";toast("Password changed successfully. Please sign in.");}catch(e){toast(e.message||"Could not update password.")}finally{$("savepassword").disabled=false}};
-$("signupbtn").onclick=async()=>{const name=$("signupname").value.trim(),email=$("signupemail").value.trim(),firmCode=$("signupfirmcode").value.trim(),password=$("signuppassword").value;if(!name||!email||!firmCode||password.length<8)return toast("Enter your name, work email, firm access code and a password of at least 8 characters.");$("signupbtn").disabled=true;try{const {data:result,error}=await sb.auth.signUp({email,password,options:{data:{full_name:name,firm_code:firmCode},emailRedirectTo:authRedirect()}});if(error)throw error;if(result.user&&Array.isArray(result.user.identities)&&result.user.identities.length===0)throw new Error("This email already has a TEK.Go account. Sign in, or ask the administrator to restore its workspace access. Do not register it again.");if(result.session)await sb.auth.signOut();authPanel("signinpanel");$("authheading").textContent="Registration received";$("authintro").textContent="Check your email if verification is requested. Your account will need admin approval before accessing case files.";toast("Account request submitted. Admin approval is still required.");}catch(e){toast(e.message||"Registration failed.")}finally{$("signupbtn").disabled=false}};
-$("logout").onclick=async()=>{await log("Signed out","User signed out");if(calendarChannel){await sb.removeChannel(calendarChannel);calendarChannel=null}await sb.auth.signOut();currentIsPlatformOwner=false;platformOwnerVerified=false;ownerFirmRows=[];sessionStorage.removeItem(AUTHKEY);showLogin()}
+$("signupbtn").onclick=async()=>{const name=$("signupname").value.trim(),email=$("signupemail").value.trim(),firmCode=$("signupfirmcode").value.trim(),password=$("signuppassword").value;if(!name||!email||!firmCode||password.length<8)return toast("Enter your name, work email, firm access code and a password of at least 8 characters.");if(!activateTenantFromCode(firmCode))return toast("That firm access key is not recognised.");$("signupbtn").disabled=true;try{const {data:result,error}=await sb.auth.signUp({email,password,options:{data:{full_name:name,firm_code:firmCode},emailRedirectTo:authRedirect()}});if(error)throw error;if(result.user&&Array.isArray(result.user.identities)&&result.user.identities.length===0)throw new Error("This email already has a TEK.Go account. Sign in, or ask the administrator to restore its workspace access. Do not register it again.");if(result.session)await sb.auth.signOut();authPanel("signinpanel");$("authheading").textContent="Registration received";$("authintro").textContent="Check your email if verification is requested. Your account will need admin approval before accessing case files.";toast("Account request submitted. Admin approval is still required.");}catch(e){toast(e.message||"Registration failed.")}finally{$("signupbtn").disabled=false}};
+$("logout").onclick=async()=>{await log("Signed out","User signed out");if(calendarChannel){await sb.removeChannel(calendarChannel);calendarChannel=null}await sb.auth.signOut();window.tekGoSupabaseClients?.clearSelection();sb=null;authListenerClient=null;currentIsPlatformOwner=false;platformOwnerVerified=false;ownerFirmRows=[];sessionStorage.removeItem(AUTHKEY);showLogin()}
 function renderNav(){const visibleNavs=navs.filter(n=>n[0]!=="security"||currentUserRole==="admin");if(current==="security"&&currentUserRole!=="admin")current="dashboard";$("nav").innerHTML=localizeHtml(visibleNavs.map(n=>`<button class="${current===n[0]?"active":""}" data-page="${n[0]}">${n[1]}</button>`).join("")+(platformOwnerVerified?`<button class="${current==="owner"?"active":""}" data-page="owner">Platform Owner</button>`:""));$("nav").querySelectorAll("button").forEach(b=>b.onclick=()=>{if(b.dataset.page==="owner"){current="owner";loadOwnerDashboard();return;}current=b.dataset.page;render()})}
 function head(title,sub,action=""){return `<div class="pagehead"><div><h1>${title}</h1><div class="muted">${sub||""}</div></div>${action}</div>`}
 function caseForm(c={}){return `<div class="formgrid">
@@ -432,10 +435,12 @@ async function renderOwnerDashboard(rows){
  currentIsPlatformOwner=true;ownerFirmRows=rows||[];
  $("who").textContent=(currentUserEmail||"Owner")+" · Platform Owner";
  $("nav").innerHTML='<button class="active" type="button">Owner Dashboard</button>';
- const active=ownerFirmRows.filter(f=>f.status==="active").length;
- const suspended=ownerFirmRows.length-active;
- const members=ownerFirmRows.reduce((n,f)=>n+Number(f.member_count||0),0);
- const cases=ownerFirmRows.reduce((n,f)=>n+Number(f.case_count||0),0);
+ const legacyLefikengId="b0ce34e4-9369-40d8-81a9-def7a2e8bf14";
+ const managedFirmRows=ownerFirmRows.filter(f=>f.id!==legacyLefikengId);
+ const active=managedFirmRows.filter(f=>f.status==="active").length;
+ const suspended=managedFirmRows.length-active;
+ const members=managedFirmRows.reduce((n,f)=>n+Number(f.member_count||0),0);
+ const cases=managedFirmRows.reduce((n,f)=>n+Number(f.case_count||0),0);
  $("main").innerHTML=`
  ${head("TEK.Go Owner Dashboard","Central management for all subscribed law firms",`<button class="btn primary" id="ownerOpenMyFirm">Open My Firm</button>`)}
  <div class="cards">
@@ -451,10 +456,10 @@ async function renderOwnerDashboard(rows){
  <div class="panel">
   <div class="toolbar" style="justify-content:space-between;align-items:center"><h2>All firms</h2><button class="btn small" id="ownerRefresh">Refresh</button></div>
   ${ownerFirmRows.length?`<div class="tablewrap"><table><thead><tr><th>Firm</th><th>Status</th><th>Members</th><th>Cases</th><th>Documents</th><th>Access code</th><th>Management</th></tr></thead><tbody>
-  ${ownerFirmRows.map(f=>`<tr><td><strong>${esc(f.name)}</strong><div class="muted">${esc(f.slug)}</div></td><td><span class="pill ${f.status==="active"?"green":"orange"}">${esc(f.status)}</span></td><td>${Number(f.member_count||0)}</td><td>${Number(f.case_count||0)}</td><td>${Number(f.document_count||0)}</td><td><code>${esc(f.join_code)}</code></td><td><button class="btn small" data-owner-status="${esc(f.id)}" data-next-status="${f.status==="active"?"suspended":"active"}">${f.status==="active"?"Suspend":"Activate"}</button> <button class="btn small" data-owner-rotate="${esc(f.id)}">Reset code</button></td></tr>`).join("")}
+  ${ownerFirmRows.map(f=>f.id===legacyLefikengId?`<tr><td><strong>${esc(f.name)}</strong><div class="muted">Dedicated Lefikeng Supabase project</div></td><td><span class="pill">Separate project</span></td><td>—</td><td>—</td><td>—</td><td>Use Lefikeng access key</td><td>Managed in its own project</td></tr>`:`<tr><td><strong>${esc(f.name)}</strong><div class="muted">${esc(f.slug)}</div></td><td><span class="pill ${f.status==="active"?"green":"orange"}">${esc(f.status)}</span></td><td>${Number(f.member_count||0)}</td><td>${Number(f.case_count||0)}</td><td>${Number(f.document_count||0)}</td><td><code>${esc(f.join_code)}</code></td><td><button class="btn small" data-owner-status="${esc(f.id)}" data-next-status="${f.status==="active"?"suspended":"active"}">${f.status==="active"?"Suspend":"Activate"}</button> <button class="btn small" data-owner-rotate="${esc(f.id)}">Reset code</button></td></tr>`).join("")}
   </tbody></table></div>`:'<div class="empty">No firms registered yet.</div>'}
  </div>
- <div class="panel"><h2>Platform overview</h2><p class="muted">Across all firms: ${cases} case files and ${ownerFirmRows.reduce((n,f)=>n+Number(f.document_count||0),0)} documents. Firm records remain separated from one another.</p></div>`;
+ <div class="panel"><h2>Platform overview</h2><p class="muted">Across TEK.Go-managed firms: ${cases} case files and ${managedFirmRows.reduce((n,f)=>n+Number(f.document_count||0),0)} documents. Lefikeng is managed in its own Supabase project.</p></div>`;
  $("ownerCreateForm").onsubmit=ownerCreateFirm;
  $("ownerRefresh").onclick=loadOwnerDashboard;
  $("ownerOpenMyFirm")?.addEventListener("click",()=>{if(!platformOwnerVerified||!currentUserFirmId)return toast("Your firm workspace is not available.");const ownFirm=ownerFirmRows.find(f=>f.id===currentUserFirmId&&f.status==="active");if(!ownFirm)return toast("Your firm is not active or is not linked to this account.");currentIsPlatformOwner=false;current="dashboard";render();startCalendarRealtime();toast("Opened "+ownFirm.name+".");});
@@ -516,6 +521,5 @@ document.querySelectorAll('#loginview input[type="password"]').forEach((input)=>
 });
 
 load();
-sb.auth.onAuthStateChange((event)=>{if(event==="PASSWORD_RECOVERY"){showPasswordRecovery();}});
-sb.auth.getSession().then(({data:{session}})=>{if(session&&passwordRecoveryMode){showPasswordRecovery();}else if(session){showApp();}else{showLogin();}}).catch(()=>showLogin());
+if(sb){bindTenantAuthEvents();sb.auth.getSession().then(({data:{session}})=>{if(session&&passwordRecoveryMode){showPasswordRecovery();}else if(session){showApp();}else{showLogin();}}).catch(()=>showLogin());}else{showLogin();}
 </script></body></html>

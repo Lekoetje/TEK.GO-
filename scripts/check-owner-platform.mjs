@@ -13,6 +13,9 @@ assert.ok(inlineScripts.length > 0, "index.html must contain an inline applicati
 new Function(inlineScripts.at(-1)[1]);
 console.log("PASS: Owner application JavaScript parses");
 
+assert.match(html, /let sb=window\\.tekGoSupabaseClients\?\\.restore\(\)\?\\.remembered\|\|null,authListenerClient=null/);
+console.log("PASS: Firm tenant client and auth listener are initialized before session restoration");
+
 assert.match(html, /id="platformOwnerMfaEnroll"/);
 assert.match(html, /auth\.mfa\.enroll\(\{factorType:"totp"/);
 assert.match(html, /auth\.mfa\.challenge\(\{factorId:platformMfaEnrollment\.id\}\)/);

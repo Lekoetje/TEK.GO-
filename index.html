@@ -391,23 +391,28 @@ async function finishPlatformOwnerLogin(){
 }
 
 async function renderPlatformOwnerDashboard(){
- const [firmResult,activityResult,connectionResult,releasesResult,accessKeysResult]=await Promise.all([
+ const [firmResult,activityResult,connectionResult,releasesResult,accessKeysResult,usageResult]=await Promise.all([
   platformClient.rpc("owner_list_platform_registry_firms"),
   platformClient.rpc("owner_list_platform_activity",{p_limit:50}),
   platformClient.rpc("owner_list_platform_connection_status"),
   platformClient.rpc("owner_list_approved_template_releases"),
-  platformClient.rpc("owner_list_platform_access_keys")
+  platformClient.rpc("owner_list_platform_access_keys"),
+  platformClient.rpc("owner_list_tenant_usage_reports")
  ]);
  if(firmResult.error)throw firmResult.error;
  if(activityResult.error)throw activityResult.error;
  if(connectionResult.error)throw connectionResult.error;
  if(releasesResult.error)throw releasesResult.error;
  if(accessKeysResult.error)throw accessKeysResult.error;
- const firms=firmResult.data||[],activity=activityResult.data||[],releases=releasesResult.data||[];
+ if(usageResult.error)throw usageResult.error;
+ const firms=firmResult.data||[],activity=activityResult.data||[],releases=releasesResult.data||[],usageReports=usageResult.data||[];
  const connectionByFirm=new Map((connectionResult.data||[]).map(x=>[x.firm_id,x]));
  platformOwnerMonitorFirms=firms;
  platformOwnerMonitorConnections=connectionByFirm;
  const accessKeyByFirm=new Map((accessKeysResult.data||[]).map(x=>[x.firm_id,x.access_key]));
+ const usageByFirm=new Map(usageReports.map(x=>[x.firm_id,x]));
+ const usageBytes=x=>{const n=Number(x||0);return n<1024*1024*1024?(n/1024/1024).toFixed(1)+" MB":(n/1024/1024/1024).toFixed(2)+" GB";};
+ const usageState=x=>!x?.reporting_enabled?"Not enabled":!x?.reported_at?"Waiting for first report":Date.now()-new Date(x.reported_at).getTime()>24*60*60*1000?"Report overdue":"Reporting";
  const connectionLabel=x=>!x?"Not linked":x.connection_status==="verified"?"Verified connection":x.connection_status==="failed"?"Connection failed":"Verification pending";
  const connectionDetail=x=>{if(!x)return "No tenant project is registered";const checks=x.connection_report?.checks||{};const failed=Object.keys(checks).filter(k=>checks[k]?.ok===false);if(x.connection_status==="failed")return "Failed checks: "+(failed.join(", ")||"Review verification report");return x.connection_checked_at?"Last checked "+new Date(x.connection_checked_at).toLocaleString():"Connection has not been verified";};
  const active=firms.filter(f=>f.status==="active").length;
@@ -435,10 +440,15 @@ async function renderPlatformOwnerDashboard(){
  (firms.map(f=>{const connection=connectionByFirm.get(f.id);const ready=connection?.connection_status==="verified";const status=f.status==="provisioning"?"Pending setup":f.status;const project=f.project_ref||"Not registered";const search=[f.name,f.admin_email,status,project,f.project_status,f.region].filter(Boolean).join(" ").toLowerCase();return '<tr data-firm-id="'+escAttr(f.id)+'" data-search="'+escAttr(search)+'"><td class="owner-firm"><span class="owner-name">'+esc(f.name)+'</span><span class="owner-sub">Registered '+esc(f.created_at?new Date(f.created_at).toLocaleDateString():"—")+'</span></td><td><code>'+esc(accessKeyByFirm.get(f.id)||"Unavailable")+'</code></td><td>'+esc(f.admin_email||"Shown after tenant setup")+'</td><td><span class="owner-status '+escAttr(f.status)+'">'+esc(status)+'</span><span class="owner-sub">Project: '+(f.project_ref?"Linked":"Not registered")+'</span></td><td class="owner-db"><strong>'+esc(project)+'</strong><span class="owner-sub">'+esc(f.project_url||"Supabase URL not registered")+'</span><span class="owner-sub">'+esc(f.region||"Region not set")+' · Template '+esc(f.template_version||"not set")+'</span></td><td><span class="owner-status '+(connection?.connection_status==="failed"?"blocked":ready?"active":"")+'">'+esc(connectionLabel(connection))+'</span><span class="owner-sub">'+esc(connectionDetail(connection))+'</span></td><td class="owner-actions-cell"><div class="owner-actions">'+
  '<button class="btn small" data-owner-action="link" type="button">Link Supabase project</button>'+
  (f.project_ref?'<button class="btn small" data-owner-action="verify" type="button">Verify connection</button>':'')+
+ (ready?'<button class="btn small" data-owner-action="reporting" type="button">'+(usageByFirm.get(f.id)?.reporting_enabled?"Rotate report token":"Enable usage reporting")+'</button>':'')+
  (f.status==="active"?'<button class="btn small" data-owner-action="suspend" type="button">Suspend</button>':'<button class="btn small" data-owner-action="activate" type="button" '+(ready?"":'disabled title="Verify the Supabase connection before activation"')+'>Activate</button>')+
  '<button class="btn small" data-owner-action="delete" type="button">Remove record</button></div></td></tr>';}).join("")||'<tr><td colspan="7" class="owner-empty">No firms registered yet.</td></tr>')+
  '</tbody></table></div><div id="platformFirmNoResults" class="owner-empty" hidden>No firms match your search.</div></section>'+
- '<section class="owner-panel"><div class="owner-toolbar"><div><h2>Usage and backups</h2><div class="owner-muted">Tenant-owned operational data is intentionally not queried by the Owners Platform.</div></div></div><div class="owner-muted">Member totals, file counts, storage consumption and backup results are not currently supplied as privacy-safe usage reports by the tenant projects. They are therefore shown as unavailable rather than guessed or read directly from firm databases.</div></section>'+
+ '<section class="owner-panel"><div class="owner-toolbar"><div><h2>Usage and backups</h2><div class="owner-muted">Privacy-safe aggregate reports supplied by each independent tenant.</div></div></div>'+
+ '<div class="owner-note">Only aggregate member counts, file counts, recorded file-size totals and backup status are reported. Storage figures are based on file metadata and may not include orphaned storage objects. The Owners Platform never receives file names, document contents, case details or member identities. Each firm must enable reporting from its own Supabase project.</div>'+
+ '<div class="owner-table-wrap"><table><thead><tr><th>Firm</th><th>Reporting</th><th>Members</th><th>Files</th><th>Storage</th><th>Latest backup</th><th>Backups (30 days)</th><th>Last report</th></tr></thead><tbody>'+
+ (firms.map(f=>{const u=usageByFirm.get(f.id);const state=usageState(u);const recent=u?.reported_at&&Date.now()-new Date(u.reported_at).getTime()<=24*60*60*1000;return '<tr><td>'+esc(f.name)+'</td><td><span class="owner-status '+(recent?'active':'')+'">'+esc(state)+'</span></td><td>'+esc(u?.member_count??'—')+'</td><td>'+esc(u?.file_count??'—')+'</td><td>'+esc(u?.storage_bytes==null?'—':usageBytes(u.storage_bytes))+'</td><td>'+esc(u?.last_backup_status||'—')+(u?.last_backup_at?'<span class="owner-sub">'+esc(new Date(u.last_backup_at).toLocaleString())+'</span>':'')+'</td><td>'+esc(u?((u.successful_backups_30d||0)+' successful · '+(u.failed_backups_30d||0)+' failed'):'—')+'</td><td>'+esc(u?.reported_at?new Date(u.reported_at).toLocaleString():'No report received')+'</td></tr>';}).join('')||'<tr><td colspan="8" class="owner-empty">No firms registered.</td></tr>')+
+ '</tbody></table></div><div id="platformUsageSetup" class="owner-note" hidden style="margin-top:14px"></div></section>'+
  '<section class="owner-panel"><h2>Recent activity</h2><div class="owner-muted" style="margin-bottom:10px">Recent platform activity, including tenant connection checks and recovery attempts.</div><div class="owner-table-wrap"><table><thead><tr><th>Time</th><th>Firm</th><th>Activity</th><th>Result</th></tr></thead><tbody>'+
  (activity.map(a=>'<tr><td>'+esc(a.created_at?new Date(a.created_at).toLocaleString():"—")+'</td><td>'+esc(a.firm_name||"Platform")+'</td><td>'+esc(a.action)+'</td><td>'+esc(a.outcome)+'</td></tr>').join("")||'<tr><td colspan="4" class="owner-empty">No activity recorded yet.</td></tr>')+
  '</tbody></table></div></section></div>';
@@ -489,6 +499,18 @@ async function renderPlatformOwnerDashboard(){
     if(error)throw error;
     if(data?.status==="verified")toast("Supabase connection verified. No tenant records were read.");
     else toast("Connection check failed. Review the reported checks and project setup.");
+   }else if(action==="reporting"){
+    const existing=usageByFirm.get(firmId);
+    if(existing?.reporting_enabled&&!confirm("Rotate this firm's reporting token? Its currently installed token will stop working until the new token is installed in the firm's own Supabase project."))return;
+    if(!existing?.reporting_enabled&&!confirm("Enable aggregate usage and backup reporting for "+firm.name+"? A one-time token will be generated for installation in the firm's own Supabase project. No tenant records will be accessed by the Owners Platform."))return;
+    const {data,error}=await platformClient.rpc("owner_issue_tenant_usage_token",{p_firm_id:firmId});
+    if(error)throw error;
+    const token=typeof data==="string"?data:(Array.isArray(data)?data[0]:data);
+    if(typeof token!=="string"||token.length<40)throw new Error("The platform did not return a reporting token.");
+    await renderPlatformOwnerDashboard();
+    const setup=$("platformUsageSetup");
+    if(setup){setup.hidden=false;setup.innerHTML='<strong>Reporting token generated for '+esc(firm.name)+'.</strong><div style="margin-top:7px">Copy this token now. It is shown only once. Install the tenant-side reporting SQL in the firm\'s own Supabase SQL Editor.</div><p><code style="overflow-wrap:anywhere">'+esc(token)+'</code></p><div><a href="https://github.com/Lekoetje/TEK.GO-/blob/feat/owners-dashboard-usage-backup-reporting/supabase/templates/tenant-usage-backup-reporting.sql" target="_blank" rel="noopener">Open tenant reporting SQL template</a></div><div class="owner-muted" style="margin-top:8px">Replace __TEKGO_REPORT_TOKEN__ in that SQL file with the token above, then run it in the tenant project. Reports are sent every six hours. Rotating a token requires reinstalling the SQL with the new token.</div>';}
+    toast("Reporting token created. Install it in the firm's Supabase project.");
    }else if(action==="suspend"||action==="activate"){
     if(action==="activate"&&!confirm("Activate this firm only after its separate Supabase connection has been verified. Continue?"))return;
     if(action==="suspend"&&!confirm("Suspend this firm's platform access? Its separate tenant database and files will not be deleted."))return;

@@ -23,6 +23,36 @@ const inlineScripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
 assert.ok(inlineScripts.length > 0, "index.html must contain an inline application script");
 new Function(inlineScripts.at(-1)[1]);
 console.log("PASS: Owner application JavaScript parses");
+const landingStart = html.indexOf('<section class="landing-hero">');
+const landingEnd = html.indexOf('<div class="login-overlay"', landingStart);
+assert.ok(landingStart >= 0 && landingEnd > landingStart, "Public TEK.Go landing page boundaries must exist");
+assert.ok(html.includes("<title>TEK.Go — Private Digital Filing System for Businesses</title>"), "Page title must identify TEK.Go as a business filing system");
+assert.ok(html.includes('name="description" content="TEK.Go is a private, cloud-based digital filing system for businesses.'), "Search description must identify TEK.Go as a business filing system");
+assert.ok(!html.includes("Legal Case Management System"), "Page title must not describe TEK.Go as a law-firm-only system");
+const landing = html.slice(landingStart, landingEnd);
+for (const text of [
+  "PRIVATE DIGITAL FILING. REIMAGINED.",
+  "Every file.",
+  "private digital filing system",
+  "Find files faster",
+  "Protect business information",
+  "Transport & Logistics",
+  "Finance & Accounting",
+  "Property & Construction",
+  "HR & Administration",
+  "Trade, Retail & Manufacturing",
+  "Lekoetjeteboho@gmail.com",
+  "Lekoetjerethabile@gmail.com",
+  "+266 6362 1898",
+  "+266 6335 0141",
+  "Licensed under Lekoetje Technologies (Pty) Ltd",
+  "wa.me/26663621898",
+  "wa.me/26663350141"
+]) assert.ok(landing.includes(text), `Public landing page must include: ${text}`);
+assert.ok(!landing.includes("TEK Legal Chambers") && !landing.includes("Dolphin House") && !landing.includes("kalake@kp.co.ls"), "Public landing page must not show old law-firm identity or contact details");
+assert.ok(landing.includes('id="benefits"') && landing.includes('id="industries"'), "Landing page must include benefits and industry sections");
+console.log("PASS: TEK.Go public landing page presents the private business filing system and correct contact details");
+
 
 assert.ok(html.includes("let sb=window.tekGoSupabaseClients?.restore()?.remembered||null,authListenerClient=null;"), "Firm Supabase client and auth listener must be initialized from the saved tenant before startup");
 console.log("PASS: Firm tenant client and auth listener are initialized before session restoration");

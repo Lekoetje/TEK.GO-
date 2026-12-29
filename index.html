@@ -413,7 +413,7 @@ async function renderPlatformOwnerDashboard(){
    const {data,error}=await platformClient.rpc("owner_register_firm",{p_name:name});
    if(error)throw error;
    const created=data?.[0];if(!created)throw new Error("The platform did not return the firm access key.");
-   const verificationMarkup='<strong>Firm registered.</strong><div style="margin-top:7px">Status: Pending setup</div><div>Access key: <code style="overflow-wrap:anywhere">'+esc(created.access_key)+'</code></div><div class="owner-muted" style="margin-top:7px">Keep this key safe. No Supabase project was created or changed. Link the firm's independently configured project when it is ready.</div>';
+   const verificationMarkup='<strong>Firm registered.</strong><div style="margin-top:7px">Status: Pending setup</div><div>Access key: <code style="overflow-wrap:anywhere">'+esc(created.access_key)+'</code></div><div class="owner-muted" style="margin-top:7px">Keep this key safe. No Supabase project was created or changed. Link its independently configured project when it is ready.</div>';
    await renderPlatformOwnerDashboard();
    const latestOutput=$("platformFirmVerification"),latestMessage=$("platformFirmRegisterMessage");
    if(latestOutput){latestOutput.hidden=false;latestOutput.innerHTML=verificationMarkup;}

@@ -79,7 +79,10 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    const targetResponse = await fetch(controlUrl + "/rest/v1/rpc/owner_get_tenant_verification_target", {
+    const targetRpc = scheduledCall
+      ? "owner_get_tenant_verification_target_for_monitor"
+      : "owner_get_tenant_verification_target";
+    const targetResponse = await fetch(controlUrl + "/rest/v1/rpc/" + targetRpc, {
       method: "POST",
       headers: targetHeaders,
       body: JSON.stringify({ p_firm_id: firmId }),

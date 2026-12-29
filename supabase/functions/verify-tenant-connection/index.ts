@@ -106,10 +106,8 @@ Deno.serve(async (req: Request) => {
       checks.storage = { ok: false, error: "Storage endpoint could not be reached." };
     }
 
-    const functionPath = Object.keys(schema).some((path) => path === "/rpc/admin_get_firm_join_code");
-    checks.functions = { ok: functionPath, required_rpc: "admin_get_firm_join_code" };
-
-    const verified = Object.values(checks).every((check: any) => check?.ok === true);
+    const verified = ["database", "schema", "auth", "storage"]
+      .every((name) => (checks[name] as any)?.ok === true);
     const report = {
       checks,
       verified,

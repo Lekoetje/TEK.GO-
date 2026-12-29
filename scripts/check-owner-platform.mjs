@@ -54,7 +54,10 @@ assert.match(html, /owner_list_platform_readiness/);
 assert.match(html, /Database readiness/);
 assert.match(html, /disabled title="Database readiness checks must pass before activation"/);
 assert.match(html, /Needs attention:/);
-console.log("PASS: Dashboard displays tenant readiness and disables activation until checks pass");
+assert.match(html, /setInterval\(\(\)=>/);
+assert.match(html, /},30000\)/);
+assert.match(html, /clearInterval\(platformOwnerReadinessTimer\)/);
+console.log("PASS: Dashboard displays readiness, disables premature activation and refreshes status automatically");
 
 for (const check of ["database","schema","security","storage","auth","functions"]) {
   assert.ok(readiness.includes("'" + check + "'"), "Missing tenant readiness check: " + check);

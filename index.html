@@ -370,10 +370,10 @@ async function renderPlatformOwnerDashboard(){
   try{
    const {data,error}=await platformClient.rpc("owner_create_firm_request",{p_name:name,p_slug:slug,p_admin_email:email,p_region:region,p_template_version:template,p_canonical_origin:origin,p_idempotency_key:crypto.randomUUID()});
    if(error)throw error;const created=data?.[0];if(!created)throw new Error("The platform did not return the new firm setup request.");
-   result.innerHTML='<strong>Firm registered as Pending Setup.</strong><br>Verify this app origin by adding a DNS TXT record with value <code>'+esc(created.verification_token)+'</code>. Keep this token private until verification is complete.';
    $("platformNewFirmName").value="";$("platformNewFirmSlug").value="";$("platformNewFirmSlug").dataset.touched="";
    $("platformNewFirmEmail").value="";$("platformNewFirmRegion").value="";
    await renderPlatformOwnerDashboard();
+   $("platformNewFirmResult").innerHTML='<strong>Firm registered as Pending Setup.</strong><br>Verify this app origin by adding a DNS TXT record with value <code>'+esc(created.verification_token)+'</code>. Keep this token private until verification is complete.';
   }catch(err){result.textContent=err.message||"Could not create firm.";}
   finally{button.disabled=!releases.length;}
  };

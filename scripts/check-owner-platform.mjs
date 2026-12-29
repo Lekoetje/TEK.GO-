@@ -242,3 +242,24 @@ assert.match(platformDashboard, /member_count/);
 assert.match(platformDashboard, /storage_bytes/);
 assert.match(platformDashboard, /file names, document contents, case details or member identities/);
 console.log("PASS: Phase 3 reporting uses one-time tenant token and aggregate-only usage/backup snapshots");
+
+// Post-merge and reporting security regressions.
+for (const [name, sql] of [
+  ["unattendedMonitoring", unattendedMonitoring],
+  ["usageReporting", usageReporting]
+]) {
+  assert.match(sql.trimEnd(), /commit;$/i, name + " migration must close its transaction");
+  assert.equal((sql.match(/\$function\$/g) || []).length % 2, 0, name + " migration has balanced function delimiters");
+}
+assert.match(usageReporting, /grant execute on function control\.validate_tenant_usage_token\(text\) to service_role/i);
+assert.match(usageReporting, /grant execute on function control\.record_tenant_usage_report\(/i);
+assert.match(usageReceiver, /const allowedFields = new Set/);
+assert.match(usageReceiver, /Object\.keys\(input\)\.some\(\(key\) => !allowedFields\.has\(key\)\)/);
+assert.ok(
+  usageReceiver.indexOf("validate_tenant_usage_token") < usageReceiver.indexOf("const input = await req.json()"),
+  "Tenant reporting token must be validated before report payload is accepted"
+);
+assert.match(usageReceiver, /p_firm_id: firmId/);
+assert.ok(!/p_firm_id:\s*input/.test(usageReceiver), "Tenant cannot choose the firm ID in a report payload");
+assert.match(tenantUsageTemplate, /revoke all on function tekgo_reporting\.aggregate_snapshot\(\) from public, anon, authenticated/i);
+console.log("PASS: Phase 2/3 migrations close cleanly and reporting receiver enforces token-bound, allowlisted aggregate payloads");

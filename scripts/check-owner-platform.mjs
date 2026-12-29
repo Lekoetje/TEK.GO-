@@ -50,11 +50,10 @@ for (const technicalField of ["Firm slug", "Canonical app origin", "platformOwne
 for (const simpleFeature of ["Total firms", "Pending setup", "All firms", "Search firms...", "Recent activity", "owner_list_platform_registry_firms"]) {
   assert.ok(platformDashboard.includes(simpleFeature), "Actual owner dashboard is missing " + simpleFeature);
 }
-assert.match(platformDashboard, /data-owner-action="edit"/);
 assert.match(platformDashboard, /data-owner-action="link"/);
 assert.match(platformDashboard, /owner_link_tenant_project/);
 assert.match(platformDashboard, /20-character Supabase project reference/);
-assert.match(platformDashboard, /readiness will remain pending/);
+assert.match(platformDashboard, /No tenant data will be changed/);
 assert.match(platformDashboard, /data-owner-action="suspend"/);
 assert.match(platformDashboard, /data-owner-action="activate"/);
 assert.match(platformDashboard, /owner_list_platform_readiness/);

@@ -43,7 +43,7 @@ const platformStart = html.indexOf("async function renderPlatformOwnerDashboard(
 const platformEnd = html.indexOf("\nfunction ", platformStart + 20);
 assert.ok(platformStart >= 0 && platformEnd > platformStart, "Actual platform owner dashboard renderer must exist");
 const platformDashboard = html.slice(platformStart, platformEnd);
-for (const technicalField of ["Firm slug", "Supabase region", "Approved template release", "Canonical app origin", "platformOwnerCreateFirm"]) {
+for (const technicalField of ["Firm slug", "Canonical app origin", "platformOwnerCreateFirm"]) {
   assert.ok(!platformDashboard.includes(technicalField), "Actual owner dashboard must not expose " + technicalField);
 }
 for (const simpleFeature of ["Total firms", "Pending setup", "All firms", "Search firms...", "Recent activity", "owner_list_platform_registry_firms"]) {

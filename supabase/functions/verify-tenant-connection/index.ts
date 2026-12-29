@@ -71,7 +71,7 @@ Deno.serve(async (req: Request) => {
 
       const ownerCheck = await fetch(controlUrl + "/rest/v1/rpc/owner_is_platform_owner", {
         method: "POST",
-        headers: ownerHeaders,
+        headers: targetHeaders,
         body: "{}",
       });
       if (!ownerCheck.ok || await ownerCheck.json() !== true) {

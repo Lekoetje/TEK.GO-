@@ -3,6 +3,7 @@ name: TEK.Go Owner Platform Checks
 on:
   push:
     branches:
+      - main
       - feat/owner-platform-control-plane
       - fix/owner-login-mfa-enrollment
   pull_request:

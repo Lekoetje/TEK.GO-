@@ -96,7 +96,7 @@ assert.match(html, /data-owner-action="activate"/);
 assert.match(html, /owner_list_platform_readiness/);
 assert.match(html, /Database readiness/);
 assert.match(html, /disabled title="Database readiness checks must pass before activation"/);
-assert.match(html, /Needs attention:/);
+assert.match(html, /Needs attention/);
 assert.match(html, /setInterval\(\(\)=>/);
 assert.match(html, /},30000\)/);
 assert.match(html, /clearInterval\(platformOwnerReadinessTimer\)/);

@@ -77,6 +77,34 @@ begin
     raise exception 'Status must be active or suspended' using errcode = '22023';
   end if;
 
+  -- A firm stays in provisioning (Pending Setup) until its own tenant
+  -- project and first administrator bootstrap are fully verified.
+  if p_status = 'active' and not exists (
+    select 1
+      from control.tenant_projects tp
+     where tp.firm_id = p_firm_id
+       and tp.project_status = 'ready'
+       and exists (
+         select 1
+           from control.tenant_admin_invitations tai
+          where tai.firm_id = p_firm_id
+            and tai.consumed_at is not null
+            and tai.admin_user_id is not null
+            and tai.admin_email_confirmed_at is not null
+            and tai.bootstrap_completed_at is not null
+            and tai.revoked_at is null
+       )
+       and (
+         not exists (select 1 from control.provisioning_jobs pj where pj.firm_id = p_firm_id)
+         or exists (
+           select 1 from control.provisioning_jobs pj
+            where pj.firm_id = p_firm_id and pj.state = 'ACTIVE'
+         )
+       )
+  ) then
+    raise exception 'Firm setup is incomplete. A ready tenant project and confirmed, completed first-admin bootstrap are required before activation.' using errcode = '23514';
+  end if;
+
   update control.platform_firms
      set status = p_status, updated_at = now()
    where id = p_firm_id;

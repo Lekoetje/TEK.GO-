@@ -60,64 +60,6 @@ begin
 end;
 $$;
 
-create or replace function control.owner_set_platform_firm_status(
-  p_firm_id uuid, p_status text
-)
-returns void
-language plpgsql security definer set search_path = ''
-as $$
-begin
-  if not control.is_platform_owner() then
-    raise exception 'Platform owner access required' using errcode = '42501';
-  end if;
-  if p_firm_id is null then
-    raise exception 'Firm ID is required' using errcode = '22023';
-  end if;
-  if p_status is null or p_status not in ('active', 'suspended') then
-    raise exception 'Status must be active or suspended' using errcode = '22023';
-  end if;
-
-  -- A firm stays in provisioning (Pending Setup) until its own tenant
-  -- project and first administrator bootstrap are fully verified.
-  if p_status = 'active' and not exists (
-    select 1
-      from control.tenant_projects tp
-     where tp.firm_id = p_firm_id
-       and tp.project_status = 'ready'
-       and exists (
-         select 1
-           from control.tenant_admin_invitations tai
-          where tai.firm_id = p_firm_id
-            and tai.consumed_at is not null
-            and tai.admin_user_id is not null
-            and tai.admin_email_confirmed_at is not null
-            and tai.bootstrap_completed_at is not null
-            and tai.revoked_at is null
-       )
-       and (
-         not exists (select 1 from control.provisioning_jobs pj where pj.firm_id = p_firm_id)
-         or exists (
-           select 1 from control.provisioning_jobs pj
-            where pj.firm_id = p_firm_id and pj.state = 'ACTIVE'
-         )
-       )
-  ) then
-    raise exception 'Firm setup is incomplete. A ready tenant project and confirmed, completed first-admin bootstrap are required before activation.' using errcode = '23514';
-  end if;
-
-  update control.platform_firms
-     set status = p_status, updated_at = now()
-   where id = p_firm_id;
-  if not found then
-    raise exception 'Firm not found' using errcode = 'P0002';
-  end if;
-
-  insert into control.platform_audit_events(actor_user_id, firm_id, action, outcome, metadata)
-  values ((select auth.uid()), p_firm_id, 'firm.status_changed', 'success',
-          jsonb_build_object('status', p_status));
-end;
-$$;
-
 create or replace function control.owner_delete_platform_firm(p_firm_id uuid)
 returns void
 language plpgsql security definer set search_path = ''
@@ -208,13 +150,11 @@ grant execute on function control.is_platform_owner() to authenticated;
 
 revoke all on function control.owner_list_platform_firms() from public, anon;
 revoke all on function control.owner_update_platform_firm(uuid,text,text) from public, anon;
-revoke all on function control.owner_set_platform_firm_status(uuid,text) from public, anon;
 revoke all on function control.owner_delete_platform_firm(uuid) from public, anon;
 revoke all on function control.owner_list_platform_activity(integer) from public, anon;
 
 grant execute on function control.owner_list_platform_firms() to authenticated;
 grant execute on function control.owner_update_platform_firm(uuid,text,text) to authenticated;
-grant execute on function control.owner_set_platform_firm_status(uuid,text) to authenticated;
 grant execute on function control.owner_delete_platform_firm(uuid) to authenticated;
 grant execute on function control.owner_list_platform_activity(integer) to authenticated;
 

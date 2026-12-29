@@ -48,6 +48,21 @@ $function$;
 revoke all on function control.owner_validate_monitor_secret(text) from public, anon, authenticated;
 grant execute on function control.owner_validate_monitor_secret(text) to service_role;
 
+-- PostgREST exposes public RPCs; keep the implementation and secret lookup
+-- private in the control schema.
+create or replace function public.owner_validate_monitor_secret(p_secret text)
+returns boolean
+language sql
+stable
+security invoker
+set search_path = ''
+as $function$
+  select control.owner_validate_monitor_secret(p_secret);
+$function$;
+
+revoke all on function public.owner_validate_monitor_secret(text) from public, anon, authenticated;
+grant execute on function public.owner_validate_monitor_secret(text) to service_role;
+
 create or replace function control.schedule_tenant_connection_monitor()
 returns bigint
 language plpgsql

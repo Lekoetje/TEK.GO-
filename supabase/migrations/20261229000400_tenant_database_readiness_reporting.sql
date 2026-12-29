@@ -71,7 +71,7 @@ $function$;
 
 drop trigger if exists tenant_projects_enforce_readiness on control.tenant_projects;
 create trigger tenant_projects_enforce_readiness
-before insert or update of project_status, readiness_status, readiness_report
+before insert or update of project_status, readiness_status, readiness_report, project_ref, template_version
 on control.tenant_projects
 for each row execute function control.enforce_tenant_project_readiness();
 
@@ -100,8 +100,10 @@ begin
      or p_worker_id is null or btrim(p_worker_id) = '' then
     raise exception 'A valid provisioning worker lease is required' using errcode = '22023';
   end if;
-  if jsonb_typeof(coalesce(p_checks, 'null'::jsonb)) <> 'object'
-     or (select count(*) from jsonb_object_keys(p_checks)) <> 6 then
+  if jsonb_typeof(p_checks) <> 'object' then
+    raise exception 'Readiness report must be a JSON object' using errcode = '22023';
+  end if;
+  if (select count(*) from jsonb_object_keys(p_checks)) <> 6 then
     raise exception 'Readiness report must contain exactly six checks' using errcode = '22023';
   end if;
 

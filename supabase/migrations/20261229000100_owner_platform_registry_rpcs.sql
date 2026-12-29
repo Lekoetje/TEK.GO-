@@ -153,6 +153,9 @@ begin
 end;
 $$;
 
+grant usage on schema control to authenticated;
+grant execute on function control.is_platform_owner() to authenticated;
+
 revoke all on function control.owner_list_platform_firms() from public, anon;
 revoke all on function control.owner_update_platform_firm(uuid,text,text) from public, anon;
 revoke all on function control.owner_set_platform_firm_status(uuid,text) from public, anon;

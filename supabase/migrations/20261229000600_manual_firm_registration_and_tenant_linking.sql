@@ -115,7 +115,9 @@ begin
   if v_ref !~ '^[a-z0-9]{20}$' then raise exception 'Invalid Supabase project reference' using errcode = '22023'; end if;
   if v_region !~ '^[a-z0-9-]{3,32}$' then raise exception 'Invalid Supabase project region' using errcode = '22023'; end if;
   if length(v_key) <= 10 or length(v_key) > 4096 then raise exception 'Enter the public publishable or anon key for this project' using errcode = '22023'; end if;
-  if v_template !~ '^[0-9]+\\.[0-9]+\\.[0-9]+
+  if v_template !~ '^[0-9]+\.[0-9]+\.[0-9]+$' then
+    raise exception 'Enter a valid TEK.Go template version (major.minor.patch)' using errcode = '22023';
+  end if;
   if not exists (select 1 from control.platform_firms f where f.id=p_firm_id) then
     raise exception 'Firm not found' using errcode = 'P0002';
   end if;

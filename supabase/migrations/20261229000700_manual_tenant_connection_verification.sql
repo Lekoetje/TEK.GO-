@@ -23,6 +23,31 @@ begin
 end;
 $$;
 
+create or replace function control.reset_tenant_connection_on_change()
+returns trigger
+language plpgsql
+set search_path = ''
+as $function$
+begin
+  if new.project_ref is distinct from old.project_ref
+     or new.project_url is distinct from old.project_url
+     or new.publishable_key is distinct from old.publishable_key
+     or new.region is distinct from old.region
+     or new.template_version is distinct from old.template_version then
+    new.connection_status := 'pending';
+    new.connection_checked_at := null;
+    new.connection_report := '{}'::jsonb;
+  end if;
+  return new;
+end;
+$function$;
+
+drop trigger if exists tenant_projects_reset_connection_on_change on control.tenant_projects;
+create trigger tenant_projects_reset_connection_on_change
+before update of project_ref,project_url,publishable_key,region,template_version
+on control.tenant_projects
+for each row execute function control.reset_tenant_connection_on_change();
+
 create or replace function control.owner_get_tenant_verification_target(p_firm_id uuid)
 returns table(project_ref text,project_url text,publishable_key text,template_version text)
 language plpgsql
@@ -88,7 +113,7 @@ security definer
 set search_path = ''
 as $function$
 begin
-  if auth.role() <> 'service_role' then
+  if coalesce((select auth.jwt())->>'role','') <> 'service_role' then
     raise exception 'Service role required' using errcode='42501';
   end if;
   if p_connection_status not in ('verified','failed') then
@@ -173,7 +198,7 @@ as $function$
   select control.owner_set_platform_firm_status(p_firm_id,p_status);
 $function$;
 
-revoke all on function control.owner_get_tenant_verification_target(uuid) from public,anon;
+revoke all on function control.reset_tenant_connection_on_change() from public,anon,authenticated;\nrevoke all on function control.owner_get_tenant_verification_target(uuid) from public,anon;
 grant execute on function control.owner_get_tenant_verification_target(uuid) to authenticated;
 revoke all on function public.owner_get_tenant_verification_target(uuid) from public,anon;
 grant execute on function public.owner_get_tenant_verification_target(uuid) to authenticated;

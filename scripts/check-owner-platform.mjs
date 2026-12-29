@@ -35,6 +35,23 @@ assert.match(html, /Regenerate key/);
 assert.ok(!html.includes('${esc(f.slug)}'), "Owners Dashboard must not expose or request a firm slug");
 console.log("PASS: Simple Owners Dashboard layout, manual firm entry, firm search and no slug display");
 
+const platformStart = html.indexOf("async function renderPlatformOwnerDashboard(){");
+const platformEnd = html.indexOf("\\nfunction ", platformStart + 20);
+assert.ok(platformStart >= 0 && platformEnd > platformStart, "Actual platform owner dashboard renderer must exist");
+const platformDashboard = html.slice(platformStart, platformEnd);
+for (const technicalField of ["Firm slug", "Supabase region", "Approved template release", "Canonical app origin", "platformOwnerCreateFirm"]) {
+  assert.ok(!platformDashboard.includes(technicalField), "Actual owner dashboard must not expose " + technicalField);
+}
+for (const simpleFeature of ["Total firms", "Pending setup", "All firms", "Search firms...", "Recent activity", "owner_list_platform_registry_firms"]) {
+  assert.ok(platformDashboard.includes(simpleFeature), "Actual owner dashboard is missing " + simpleFeature);
+}
+assert.match(platformDashboard, /data-owner-action="edit"/);
+assert.match(platformDashboard, /data-owner-action="suspend"/);
+assert.match(platformDashboard, /data-owner-action="activate"/);
+assert.match(platformDashboard, /owner_list_platform_readiness/);
+console.log("PASS: Actual signed-in platform owner dashboard is simplified and retains safe firm management/readiness controls");
+
+
 
 const ownerRpcs = [...new Set(
   [...html.matchAll(/platformClient\.rpc\(["'](owner_[^"']+)["']/g)].map((m) => m[1])

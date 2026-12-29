@@ -176,12 +176,6 @@ begin
   end if;
   update control.platform_firms set status=p_status,updated_at=clock_timestamp()
    where id=p_firm_id;
-  update control.tenant_projects
-     set project_status=case when p_status='suspended' then 'suspended'
-       when p_status='active' and project_status='suspended' then 'ready'
-       else project_status end,
-       updated_at=clock_timestamp()
-   where firm_id=p_firm_id;
   insert into control.platform_audit_events(actor_user_id,firm_id,action,outcome,metadata)
   values((select auth.uid()),p_firm_id,'firm.status.changed','success',
          jsonb_build_object('from',v_old_status,'to',p_status));

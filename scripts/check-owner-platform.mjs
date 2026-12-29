@@ -110,7 +110,14 @@ assert.match(html, /disabled title="Verify the Supabase connection before activa
 assert.match(html, /setInterval\(\(\)=>/);
 assert.match(html, /},30000\)/);
 assert.match(html, /clearInterval\(platformOwnerReadinessTimer\)/);
-console.log("PASS: Dashboard displays connection status, gates activation and refreshes status automatically");
+assert.match(html, /platformOwnerConnectionSweepAt/);
+assert.match(html, /platformOwnerConnectionSweepRunning/);
+assert.match(html, /async function runPlatformOwnerConnectionSweep\(\)/);
+assert.match(html, /Date\.now\(\)-platformOwnerConnectionSweepAt<300000/);
+assert.match(html, /functions\.invoke\("verify-tenant-connection"/);
+assert.match(html, /every 5 minutes while this dashboard is open/);
+assert.match(html, /if\(checkedAt&&now-checkedAt<300000\)continue/);
+console.log("PASS: Dashboard performs guarded five-minute tenant connection sweeps while open");
 
 for (const check of ["database","schema","security","storage","auth","functions"]) {
   assert.ok(readiness.includes("'" + check + "'"), "Missing tenant readiness check: " + check);

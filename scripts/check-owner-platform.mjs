@@ -88,6 +88,11 @@ assert.ok(platformDashboard.includes("Enter a valid administrator email address.
 assert.ok(platformDashboard.includes("if(linked){closeModal();await renderPlatformOwnerDashboard();"), "A verification failure after saving a project must not be reported as a failed link");
 assert.match(html, /\.modal \.field input/);
 assert.match(html, /\.owner-detail-row/);
+assert.match(html, /\.owner-simple \.owner-actions\{display:grid;grid-template-columns:minmax\(0,1fr\);gap:8px/);
+assert.match(html, /\.owner-simple \.owner-actions \.btn\{display:block;width:100%/);
+assert.match(html, /border-radius:2px!important/);
+assert.match(html, /\.owner-simple \.owner-actions \.btn\.danger\{color:#ffc0bd;background:#351f29/);
+
 assert.ok(platformDashboard.includes('["Platform access key",'), "Firm details must show the platform access key");
 assert.ok(platformDashboard.includes('["Project status",'), "Firm details must show project status");
 assert.ok(platformDashboard.includes('["Database readiness",'), "Firm details must show database readiness");

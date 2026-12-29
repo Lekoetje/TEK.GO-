@@ -174,7 +174,7 @@ $$;
 create or replace function public.owner_is_platform_owner()
 returns boolean
 language sql stable security invoker set search_path = ''
-as $ select control.is_platform_owner(); $;
+as $$ select control.is_platform_owner(); $$;
 
 create or replace function public.owner_list_platform_firms()
 returns table (
@@ -183,22 +183,22 @@ returns table (
   region text, template_version text, project_status text
 )
 language sql stable security invoker set search_path = ''
-as $ select * from control.owner_list_platform_firms(); $;
+as $$ select * from control.owner_list_platform_firms(); $$;
 
 create or replace function public.owner_update_platform_firm(p_firm_id uuid,p_name text,p_admin_email text)
 returns void
 language sql security invoker set search_path = ''
-as $ select control.owner_update_platform_firm(p_firm_id,p_name,p_admin_email); $;
+as $$ select control.owner_update_platform_firm(p_firm_id,p_name,p_admin_email); $$;
 
 create or replace function public.owner_set_platform_firm_status(p_firm_id uuid,p_status text)
 returns void
 language sql security invoker set search_path = ''
-as $ select control.owner_set_platform_firm_status(p_firm_id,p_status); $;
+as $$ select control.owner_set_platform_firm_status(p_firm_id,p_status); $$;
 
 create or replace function public.owner_delete_platform_firm(p_firm_id uuid)
 returns void
 language sql security invoker set search_path = ''
-as $ select control.owner_delete_platform_firm(p_firm_id); $;
+as $$ select control.owner_delete_platform_firm(p_firm_id); $$;
 
 create or replace function public.owner_list_platform_activity(p_limit integer default 100)
 returns table (
@@ -206,7 +206,7 @@ returns table (
   metadata jsonb, created_at timestamptz
 )
 language sql stable security invoker set search_path = ''
-as $ select * from control.owner_list_platform_activity(p_limit); $;
+as $$ select * from control.owner_list_platform_activity(p_limit); $$;
 
 grant usage on schema control to authenticated;
 grant execute on function control.is_platform_owner() to authenticated;

@@ -61,7 +61,8 @@ for (const check of ["database","schema","security","storage","auth","functions"
 assert.match(readiness, /p_worker_id/);
 assert.match(readiness, /p_lease_token/);
 assert.match(readiness, /j\.state = 'VERIFYING'/);
-assert.match(readiness, /project_status = 'ready'/);
+assert.match(readiness, /new\\.project_status := 'ready'/);
+assert.match(readiness, /new\\.project_status <> 'suspended'/);
 console.log("PASS: Readiness reports are tied to the active provisioning worker lease and exact project/template");
 
 for (const [name, sql] of [

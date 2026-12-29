@@ -111,8 +111,29 @@ begin
 end;
 $$;
 
+create or replace function control.owner_list_approved_template_releases()
+returns table (template_version text, minimum_platform_version text, published_at timestamptz)
+language plpgsql stable security definer set search_path = ''
+as $
+begin
+  if not control.is_platform_owner() then
+    raise exception 'Platform owner access required' using errcode = '42501';
+  end if;
+  return query
+    select r.template_version, r.minimum_platform_version, r.published_at
+    from control.release_versions r
+    where r.release_state = 'approved'
+    order by r.published_at desc nulls last, r.template_version desc;
+end;
+$;
+
 -- Public API wrappers keep the private control schema out of the exposed API list.
 -- Each underlying control RPC performs its own platform-owner and MFA checks.
+create or replace function public.owner_list_approved_template_releases()
+returns table (template_version text, minimum_platform_version text, published_at timestamptz)
+language sql stable security invoker set search_path = ''
+as $ select * from control.owner_list_approved_template_releases(); $;
+
 create or replace function public.owner_is_platform_owner()
 returns boolean
 language sql stable security invoker set search_path = ''
@@ -148,22 +169,26 @@ as $$ select * from control.owner_list_platform_activity(p_limit); $$;
 grant usage on schema control to authenticated;
 grant execute on function control.is_platform_owner() to authenticated;
 
+revoke all on function control.owner_list_approved_template_releases() from public, anon;
 revoke all on function control.owner_list_platform_firms() from public, anon;
 revoke all on function control.owner_update_platform_firm(uuid,text,text) from public, anon;
 revoke all on function control.owner_delete_platform_firm(uuid) from public, anon;
 revoke all on function control.owner_list_platform_activity(integer) from public, anon;
 
+grant execute on function control.owner_list_approved_template_releases() to authenticated;
 grant execute on function control.owner_list_platform_firms() to authenticated;
 grant execute on function control.owner_update_platform_firm(uuid,text,text) to authenticated;
 grant execute on function control.owner_delete_platform_firm(uuid) to authenticated;
 grant execute on function control.owner_list_platform_activity(integer) to authenticated;
 
+revoke all on function public.owner_list_approved_template_releases() from public, anon;
 revoke all on function public.owner_is_platform_owner() from public, anon;
 revoke all on function public.owner_list_platform_registry_firms() from public, anon;
 revoke all on function public.owner_update_platform_firm(uuid,text,text) from public, anon;
 revoke all on function public.owner_delete_platform_firm(uuid) from public, anon;
 revoke all on function public.owner_list_platform_activity(integer) from public, anon;
 
+grant execute on function public.owner_list_approved_template_releases() to authenticated;
 grant execute on function public.owner_is_platform_owner() to authenticated;
 grant execute on function public.owner_list_platform_registry_firms() to authenticated;
 grant execute on function public.owner_update_platform_firm(uuid,text,text) to authenticated;

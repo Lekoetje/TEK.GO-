@@ -67,25 +67,44 @@ Deno.serve(async (req: Request) => {
       apikey: target.publishable_key,
     };
     const checks: Record<string, unknown> = {};
-    let schema: Record<string, unknown> = {};
-    let openApi: any = null;
-
+    let databaseReachable = false;
     try {
-      const api = await fetch(target.project_url + "/rest/v1/", { headers: tenantHeaders });
-      checks.database = { ok: api.ok, http_status: api.status };
-      if (api.ok) {
-        openApi = await api.json();
-        schema = openApi?.paths || {};
-      }
+      const api = await fetch(target.project_url + "/rest/v1/", {
+        headers: { ...tenantHeaders, Accept: "application/openapi+json" },
+      });
+      databaseReachable = api.ok;
+      checks.database = { ok: databaseReachable, http_status: api.status };
     } catch {
       checks.database = { ok: false, error: "REST API could not be reached." };
     }
 
+    // Probe each expected relation directly with limit=0. This confirms that
+    // PostgREST exposes the required table without reading tenant rows or
+    // depending on whether the OpenAPI document is enabled for anonymous users.
     const requiredTables = ["firm_accounts", "firm_members", "matter_cases", "case_documents"];
-    const missingTables = requiredTables.filter((name) =>
-      !Object.keys(schema).some((path) => path === "/" + name || path.endsWith("/" + name))
-    );
-    checks.schema = { ok: missingTables.length === 0, required_tables: requiredTables, missing_tables: missingTables };
+    const tableChecks = await Promise.all(requiredTables.map(async (name) => {
+      try {
+        const table = await fetch(
+          target.project_url + "/rest/v1/" + name + "?select=*&limit=0",
+          { headers: tenantHeaders },
+        );
+        return { table: name, ok: table.ok, http_status: table.status };
+      } catch {
+        return { table: name, ok: false, error: "Table endpoint could not be reached." };
+      }
+    }));
+    const missingTables = tableChecks.filter((item) => !item.ok).map((item) => item.table);
+    checks.schema = {
+      ok: databaseReachable && missingTables.length === 0,
+      required_tables: requiredTables,
+      table_checks: tableChecks,
+      missing_tables: missingTables,
+      detail: "Each table was probed with limit=0; no tenant rows were returned.",
+    };
+    checks.template = {
+      ok: typeof target.template_version === "string" && target.template_version.trim().length > 0,
+      template_version: target.template_version || null,
+    };
 
     try {
       const auth = await fetch(target.project_url + "/auth/v1/settings", { headers: tenantHeaders });
@@ -105,7 +124,7 @@ Deno.serve(async (req: Request) => {
       checks.storage = { ok: false, error: "Storage endpoint could not be reached." };
     }
 
-    const verified = ["database", "schema", "auth", "storage"]
+    const verified = ["database", "schema", "template", "auth", "storage"]
       .every((name) => (checks[name] as any)?.ok === true);
     const report = {
       checks,

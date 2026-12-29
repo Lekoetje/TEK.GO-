@@ -1,0 +1,28 @@
+name: TEK.Go Owner Platform Checks
+
+on:
+  push:
+    branches:
+      - feat/owner-platform-control-plane
+  pull_request:
+    paths:
+      - "index.html"
+      - "supabase/migrations/**"
+      - "scripts/check-owner-platform.mjs"
+      - ".github/workflows/owner-platform-checks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  owner-platform:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run Owner Platform checks
+        run: node scripts/check-owner-platform.mjs

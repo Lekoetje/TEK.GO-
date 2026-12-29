@@ -1,0 +1,83 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = (path) => readFileSync(path, "utf8");
+const html = read("index.html");
+const registry = read("supabase/migrations/20261229000100_owner_platform_registry_rpcs.sql");
+const registration = read("supabase/migrations/20261229000200_owner_firm_request_registration.sql");
+const activation = read("supabase/migrations/20261229000300_owner_firm_activation_lifecycle.sql");
+const readiness = read("supabase/migrations/20261229000400_tenant_database_readiness_reporting.sql");
+
+const inlineScripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
+assert.ok(inlineScripts.length > 0, "index.html must contain an inline application script");
+new Function(inlineScripts.at(-1)[1]);
+console.log("PASS: Owner application JavaScript parses");
+
+const ownerRpcs = [...new Set(
+  [...html.matchAll(/platformClient\.rpc\(["'](owner_[^"']+)["']/g)].map((m) => m[1])
+)];
+assert.ok(ownerRpcs.length > 0, "Owner dashboard must reference owner RPCs");
+const migrations = [registry, registration, activation, readiness].join("\n");
+for (const rpc of ownerRpcs) {
+  assert.ok(
+    migrations.includes("function public." + rpc + "("),
+    "Missing public migration wrapper for " + rpc
+  );
+}
+console.log("PASS: Every Owner dashboard RPC has a migration wrapper");
+
+assert.match(registration, /values\(v_firm_id,v_name,v_slug,v_email,'provisioning'/);
+assert.match(registration, /rv\.release_state\s*=\s*'approved'/);
+assert.match(registration, /idempotency_key\s*=\s*p_idempotency_key/);
+console.log("PASS: Firm registration starts Pending Setup and requires an approved release");
+
+for (const condition of [
+  "o.status = 'verified'",
+  "o.verified_at is not null",
+  "tp.project_status in ('ready','suspended')",
+  "tp.readiness_status = 'ready'",
+  "tp.readiness_checked_at is not null",
+  "l.status in ('trial','active')",
+  "i.revoked_at is null",
+  "i.consumed_at is not null",
+  "i.admin_user_id is not null",
+  "i.admin_email_confirmed_at is not null",
+  "i.bootstrap_completed_at is not null"
+]) {
+  assert.ok(activation.includes(condition), "Activation readiness guard missing: " + condition);
+}
+assert.match(activation, /control\.is_platform_owner\(\)/);
+console.log("PASS: Activation is owner-only and checks project, database readiness, origin, license and administrator readiness");
+
+assert.match(html, /data-owner-action="activate"/);
+assert.match(html, /owner_list_platform_readiness/);
+assert.match(html, /Database readiness/);
+assert.match(html, /disabled title="Database readiness checks must pass before activation"/);
+assert.match(html, /Needs attention:/);
+assert.match(html, /setInterval\(\(\)=>/);
+assert.match(html, /},30000\)/);
+assert.match(html, /clearInterval\(platformOwnerReadinessTimer\)/);
+console.log("PASS: Dashboard displays readiness, disables premature activation and refreshes status automatically");
+
+for (const check of ["database","schema","security","storage","auth","functions"]) {
+  assert.ok(readiness.includes("'" + check + "'"), "Missing tenant readiness check: " + check);
+}
+assert.match(readiness, /p_worker_id/);
+assert.match(readiness, /p_lease_token/);
+assert.match(readiness, /j\.state = 'VERIFYING'/);
+assert.match(readiness, /new\.project_status := 'ready'/);
+assert.match(readiness, /new\.project_status := 'creating'/);
+assert.match(readiness, /new\.project_status <> 'suspended'/);
+console.log("PASS: Readiness reports are tied to the active provisioning worker lease and exact project/template");
+
+for (const [name, sql] of [
+  ["registry", registry],
+  ["registration", registration],
+  ["activation", activation],
+  ["readiness", readiness]
+]) {
+  assert.match(sql.trimEnd(), /commit;$/i, name + " migration must close its transaction");
+  assert.equal((sql.match(/\$\$/g) || []).length % 2, 0, name + " migration has unbalanced $$ delimiters");
+  assert.equal((sql.match(/\$function\$/g) || []).length % 2, 0, name + " migration has unbalanced $function$ delimiters");
+}
+console.log("PASS: Migration transaction and dollar-quote structure checks");

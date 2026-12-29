@@ -336,9 +336,11 @@ async function runPlatformOwnerConnectionSweep(){
    const previous=platformOwnerMonitorConnections.get(firm.id);
    const checkedAt=previous?.connection_checked_at?Date.parse(previous.connection_checked_at):0;
    if(checkedAt&&now-checkedAt<300000)continue;
-   const {data,error}=await platformClient.functions.invoke("verify-tenant-connection",{body:{firm_id:firm.id}});
-   if(error)throw error;
-   if(data?.status==="verified"||data?.status==="failed")changed=true;
+   try{
+    const {data,error}=await platformClient.functions.invoke("verify-tenant-connection",{body:{firm_id:firm.id}});
+    if(error)throw error;
+    if(data?.status==="verified"||data?.status==="failed")changed=true;
+   }catch(e){console.warn("Connection check failed for firm "+firm.id+":",e);}
   }
  }catch(e){console.warn("TEK.Go connection monitoring sweep failed:",e);}
  finally{
@@ -385,6 +387,7 @@ async function finishPlatformOwnerLogin(){
    }
   }
  },30000);
+ runPlatformOwnerConnectionSweep();
 }
 
 async function renderPlatformOwnerDashboard(){

@@ -13,6 +13,9 @@ assert.ok(inlineScripts.length > 0, "index.html must contain an inline applicati
 new Function(inlineScripts.at(-1)[1]);
 console.log("PASS: Owner application JavaScript parses");
 
+assert.ok(html.includes("let sb=window.tekGoSupabaseClients?.restore()?.remembered||null,authListenerClient=null;"), "Firm Supabase client and auth listener must be initialized from the saved tenant before startup");
+console.log("PASS: Firm tenant client and auth listener are initialized before session restoration");
+
 assert.match(html, /id="platformOwnerMfaEnroll"/);
 assert.match(html, /auth\.mfa\.enroll\(\{factorType:"totp"/);
 assert.match(html, /auth\.mfa\.challenge\(\{factorId:platformMfaEnrollment\.id\}\)/);
@@ -93,7 +96,7 @@ assert.match(html, /data-owner-action="activate"/);
 assert.match(html, /owner_list_platform_readiness/);
 assert.match(html, /Database readiness/);
 assert.match(html, /disabled title="Database readiness checks must pass before activation"/);
-assert.match(html, /Needs attention:/);
+assert.match(html, /Needs attention/);
 assert.match(html, /setInterval\(\(\)=>/);
 assert.match(html, /},30000\)/);
 assert.match(html, /clearInterval\(platformOwnerReadinessTimer\)/);

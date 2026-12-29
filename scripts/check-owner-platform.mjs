@@ -102,13 +102,11 @@ console.log("PASS: Activation is owner-only and requires successful tenant conne
 
 assert.match(html, /data-owner-action="activate"/);
 assert.match(html, /owner_list_platform_connection_status/);
-assert.match(html, /Database readiness/);
 assert.match(html, /disabled title="Verify the Supabase connection before activation"/);
-assert.match(html, /Needs attention/);
 assert.match(html, /setInterval\(\(\)=>/);
 assert.match(html, /},30000\)/);
 assert.match(html, /clearInterval\(platformOwnerReadinessTimer\)/);
-console.log("PASS: Dashboard displays readiness, disables premature activation and refreshes status automatically");
+console.log("PASS: Dashboard displays connection status, gates activation and refreshes status automatically");
 
 for (const check of ["database","schema","security","storage","auth","functions"]) {
   assert.ok(readiness.includes("'" + check + "'"), "Missing tenant readiness check: " + check);

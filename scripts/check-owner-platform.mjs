@@ -13,7 +13,7 @@ assert.ok(inlineScripts.length > 0, "index.html must contain an inline applicati
 new Function(inlineScripts.at(-1)[1]);
 console.log("PASS: Owner application JavaScript parses");
 
-assert.match(html, /let sb=window\\.tekGoSupabaseClients\?\\.restore\(\)\?\\.remembered\|\|null,authListenerClient=null/);
+assert.ok(html.includes("let sb=window.tekGoSupabaseClients?.restore()?.remembered||null,authListenerClient=null;"), "Firm Supabase client and auth listener must be initialized from the saved tenant before startup");
 console.log("PASS: Firm tenant client and auth listener are initialized before session restoration");
 
 assert.match(html, /id="platformOwnerMfaEnroll"/);

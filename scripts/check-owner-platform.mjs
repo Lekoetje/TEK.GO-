@@ -12,6 +12,7 @@ const manual = read("supabase/migrations/20261229000600_manual_firm_registration
 const verification = read("supabase/migrations/20261229000700_manual_tenant_connection_verification.sql");
 const activationStatus = read("supabase/migrations/20261229000800_sync_tenant_project_status_on_activation.sql");
 const manualLinking = read("supabase/migrations/20261229000900_manual_link_without_provisioning_release_gate.sql");
+const connectionAudit = read("supabase/migrations/20261229001000_fix_connection_audit_outcome.sql");
 const verifier = read("supabase/functions/verify-tenant-connection/index.ts");
 
 const inlineScripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
@@ -81,7 +82,7 @@ const ownerRpcs = [...new Set(
   [...html.matchAll(/platformClient\.rpc\(["'](owner_[^"']+)["']/g)].map((m) => m[1])
 )];
 assert.ok(ownerRpcs.length > 0, "Owner dashboard must reference owner RPCs");
-const migrations = [registry, registration, activation, readiness, linking, manual, verification, activationStatus, manualLinking].join("\n");
+const migrations = [registry, registration, activation, readiness, linking, manual, verification, activationStatus, manualLinking, connectionAudit].join("\n");
 for (const rpc of ownerRpcs) {
   assert.ok(
     migrations.includes("function public." + rpc + "("),
@@ -131,7 +132,8 @@ for (const [name, sql] of [
   ["manual", manual],
   ["verification", verification],
   ["activationStatus", activationStatus],
-  ["manualLinking", manualLinking]
+  ["manualLinking", manualLinking],
+  ["connectionAudit", connectionAudit]
 ]) {
   assert.match(sql.trimEnd(), /commit;$/i, name + " migration must close its transaction");
   assert.equal((sql.match(/\$\$/g) || []).length % 2, 0, name + " migration has unbalanced $$ delimiters");
@@ -153,7 +155,9 @@ assert.ok(manualLinking.includes("v_template !~"), "Live manual-link override mu
 assert.ok(!manualLinking.includes("release_state='approved'"), "Live manual-link override must not require a provisioning release approval");
 assert.ok(html.includes("Enter the TEK.Go template version installed"), "Dashboard must allow manual template version entry when no approved release exists");
 assert.ok(verifier.includes("target.template_version.trim()"), "Connection verifier must validate the recorded template version");
+assert.ok(connectionAudit.includes("case when p_connection_status='verified' then 'success' else 'failed' end"), "Connection audit must use an allowed audit outcome");
 console.log("PASS: Manual tenant linking stores only the public project key and verifies the entered template version");
+console.log("PASS: Verified connection audit records a supported success outcome");
 
 assert.match(verification, /owner_get_tenant_verification_target/);
 assert.match(verification, /owner_record_tenant_connection_check/);

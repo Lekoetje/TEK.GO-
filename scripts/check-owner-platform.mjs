@@ -47,7 +47,9 @@ for (const text of [
   "+266 6335 0141",
   "Licensed under Lekoetje Technologies (Pty) Ltd",
   "wa.me/26663621898",
-  "wa.me/26663350141"
+  "wa.me/26663350141",
+  "tel:+26663621898",
+  "tel:+26663350141"
 ]) assert.ok(landing.includes(text), `Public landing page must include: ${text}`);
 assert.ok(!landing.includes("TEK Legal Chambers") && !landing.includes("Dolphin House") && !landing.includes("kalake@kp.co.ls"), "Public landing page must not show old law-firm identity or contact details");
 assert.ok(landing.includes('id="benefits"') && landing.includes('id="industries"'), "Landing page must include benefits and industry sections");

@@ -500,7 +500,7 @@ async function renderPlatformOwnerDashboard(){
      "Usage reporting: "+(usage?.reporting_enabled?"Enabled":"Not enabled"),
      "Last usage report: "+(usage?.reported_at?new Date(usage.reported_at).toLocaleString():"Not received")
     ];
-    alert(detailLines.join("\\n"));
+    alert(detailLines.join("\n"));
    }else if(action==="edit"){
     const name=prompt("Firm name:",firm.name);if(name===null)return;
     const email=prompt("Firm administrator email:",firm.admin_email||"");if(email===null)return;

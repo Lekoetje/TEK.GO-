@@ -7,6 +7,7 @@ const registry = read("supabase/migrations/20261229000100_owner_platform_registr
 const registration = read("supabase/migrations/20261229000200_owner_firm_request_registration.sql");
 const activation = read("supabase/migrations/20261229000300_owner_firm_activation_lifecycle.sql");
 const readiness = read("supabase/migrations/20261229000400_tenant_database_readiness_reporting.sql");
+const linking = read("supabase/migrations/20261229000500_owner_link_existing_tenant_project.sql");
 
 const inlineScripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
 assert.ok(inlineScripts.length > 0, "index.html must contain an inline application script");
@@ -49,6 +50,10 @@ for (const simpleFeature of ["Total firms", "Pending setup", "All firms", "Searc
   assert.ok(platformDashboard.includes(simpleFeature), "Actual owner dashboard is missing " + simpleFeature);
 }
 assert.match(platformDashboard, /data-owner-action="edit"/);
+assert.match(platformDashboard, /data-owner-action="link"/);
+assert.match(platformDashboard, /owner_link_tenant_project/);
+assert.match(platformDashboard, /20-character Supabase project reference/);
+assert.match(platformDashboard, /readiness will remain pending/);
 assert.match(platformDashboard, /data-owner-action="suspend"/);
 assert.match(platformDashboard, /data-owner-action="activate"/);
 assert.match(platformDashboard, /owner_list_platform_readiness/);
@@ -67,7 +72,7 @@ const ownerRpcs = [...new Set(
   [...html.matchAll(/platformClient\.rpc\(["'](owner_[^"']+)["']/g)].map((m) => m[1])
 )];
 assert.ok(ownerRpcs.length > 0, "Owner dashboard must reference owner RPCs");
-const migrations = [registry, registration, activation, readiness].join("\n");
+const migrations = [registry, registration, activation, readiness, linking].join("\n");
 for (const rpc of ownerRpcs) {
   assert.ok(
     migrations.includes("function public." + rpc + "("),
@@ -131,3 +136,12 @@ for (const [name, sql] of [
   assert.equal((sql.match(/\$function\$/g) || []).length % 2, 0, name + " migration has unbalanced $function$ delimiters");
 }
 console.log("PASS: Migration transaction and dollar-quote structure checks");
+
+assert.match(linking, /control\.is_platform_owner\(\)/);
+assert.match(linking, /v_ref !~ '\^\[a-z0-9\]\{20\}\$'/);
+assert.match(linking, /already linked to another firm/);
+assert.match(linking, /readiness_status='pending'/);
+assert.match(linking, /project_status='creating'/);
+assert.match(linking, /public\.owner_link_tenant_project/);
+assert.ok(!linking.includes("service_role"), "Project linking must not expose tenant service-role credentials");
+console.log("PASS: Existing tenant project linking is owner-only, duplicate-safe and never claims readiness");

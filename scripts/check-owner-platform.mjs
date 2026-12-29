@@ -13,6 +13,7 @@ const verification = read("supabase/migrations/20261229000700_manual_tenant_conn
 const activationStatus = read("supabase/migrations/20261229000800_sync_tenant_project_status_on_activation.sql");
 const manualLinking = read("supabase/migrations/20261229000900_manual_link_without_provisioning_release_gate.sql");
 const connectionAudit = read("supabase/migrations/20261229001000_fix_connection_audit_outcome.sql");
+const unattendedMonitoring = read("supabase/migrations/20261230000100_unattended_tenant_connection_monitor.sql");
 const verifier = read("supabase/functions/verify-tenant-connection/index.ts");
 
 const inlineScripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
@@ -181,3 +182,27 @@ assert.match(verifier, /table_checks/);
 assert.match(verifier, /matter_cases/);
 assert.match(verifier, /No tenant records, documents, or file contents were read/);
 console.log("PASS: Connection verifier checks public services/schema and stores a privacy-safe report");
+
+
+assert.match(unattendedMonitoring, /create extension if not exists pg_cron/i);
+assert.match(unattendedMonitoring, /create extension if not exists pg_net/i);
+assert.match(unattendedMonitoring, /vault\.create_secret\(/);
+assert.match(unattendedMonitoring, /tekgo-monitor-secret/);
+assert.match(unattendedMonitoring, /function control\.owner_validate_monitor_secret\(p_secret text\)/);
+assert.match(unattendedMonitoring, /auth\.jwt\(\).*service_role/s);
+assert.match(unattendedMonitoring, /revoke all on function control\.owner_validate_monitor_secret\(text\) from public, anon, authenticated/i);
+assert.match(unattendedMonitoring, /cron\.schedule\(/);
+assert.match(unattendedMonitoring, /'\*\/5 \* \* \* \*'/);
+assert.match(unattendedMonitoring, /net\.http_post\(/);
+assert.match(unattendedMonitoring, /functions\/v1\/verify-tenant-connection/);
+assert.match(unattendedMonitoring, /from control\.tenant_projects tp\s+where tp\.project_ref is not null/i);
+assert.ok(!/from\s+(public\.)?(case_documents|matter_cases|firm_members)/i.test(unattendedMonitoring), "Scheduled monitoring must not query tenant content or membership tables");
+assert.match(verifier, /x-tekgo-monitor-secret/);
+assert.match(verifier, /owner_validate_monitor_secret/);
+assert.match(verifier, /scheduledCall/);
+assert.match(verifier, /if\(!scheduledCall\)/);
+assert.match(verifier, /owner_is_platform_owner/);
+assert.match(unattendedMonitoring.trimEnd(), /commit;$/i);
+assert.equal((unattendedMonitoring.match(/\$job\$/g) || []).length, 2, "Scheduled SQL must have balanced $job$ delimiters");
+assert.equal((unattendedMonitoring.match(/\$function\$/g) || []).length % 2, 0, "Monitoring migration must have balanced $function$ delimiters");
+console.log("PASS: Unattended five-minute monitor uses Vault secret, service-role validation and tenant-safe probes");

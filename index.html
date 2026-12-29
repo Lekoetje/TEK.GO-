@@ -285,6 +285,13 @@ body:has(#app:not(.hidden)) select option:disabled{
       <div class="auth-field"><label>AUTHENTICATOR CODE</label><input id="platformOwnerMfaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code"></div>
       <button class="auth-submit" id="platformOwnerVerify">Verify and continue <span>→</span></button>
     </div>
+    <div id="platformOwnerMfaEnroll" class="hidden">
+      <p class="auth-small">Set up an authenticator app to secure the Owners Platform. Scan this QR code, or enter the setup key manually.</p>
+      <img id="platformOwnerMfaQr" alt="Authenticator setup QR code" style="display:block;width:190px;height:190px;max-width:100%;margin:16px auto;background:#fff;padding:8px;border-radius:8px">
+      <div class="auth-field"><label>MANUAL SETUP KEY</label><input id="platformOwnerMfaSecret" readonly></div>
+      <div class="auth-field"><label>6-DIGIT AUTHENTICATOR CODE</label><input id="platformOwnerMfaEnrollCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code"></div>
+      <button class="auth-submit" id="platformOwnerEnrollVerify">Verify authenticator and continue <span>→</span></button>
+    </div>
     <p class="auth-small" id="platformOwnerMessage">This login is separate from all firm accounts.</p>
   </div>
 </div>
@@ -305,7 +312,7 @@ const PLATFORM_OWNER_EMAIL="lekoetjeteboho@gmail.com";
 const PLATFORM_URL="https://xpoyafgiwwcfmbdyaqkd.supabase.co";
 const PLATFORM_PUBLISHABLE_KEY="sb_publishable_dTcmETN7YkwWKGdSllEqRg_ORhYH9t1";
 const platformClient=window.supabase.createClient(PLATFORM_URL,PLATFORM_PUBLISHABLE_KEY,{auth:{autoRefreshToken:true,detectSessionInUrl:false,persistSession:true,storage:window.localStorage,storageKey:"tekgo-platform-owner-auth"}});
-let platformMfaChallenge=null;
+let platformMfaChallenge=null;\nlet platformMfaEnrollment=null;
 function openPlatformOwnerLogin(){ $("platformOwnerOverlay").style.display="flex";$("platformOwnerOverlay").classList.add("open");$("platformOwnerMessage").textContent="This login is separate from all firm accounts."; }
 function closePlatformOwnerLogin(){ $("platformOwnerOverlay").classList.remove("open");$("platformOwnerOverlay").style.display="none"; }
 async function platformOwnerDenied(message){await platformClient.auth.signOut();$("platformOwnerStatus").textContent=message;$("platformOwnerContent").innerHTML="";$("platformOwnerApp").classList.add("hidden");$("platformOwnerOverlay").classList.add("open");$("platformOwnerOverlay").style.display="flex";$("platformOwnerMessage").textContent=message;}
@@ -316,10 +323,20 @@ async function finishPlatformOwnerLogin(){
  if(aal.currentLevel!=="aal2"){
   const {data:factors,error}=await platformClient.auth.mfa.listFactors();if(error)throw error;
   const factor=(factors.totp||[]).find(x=>x.status==="verified");
-  if(!factor)throw new Error("This owner account must enrol and verify an authenticator before access can be granted. The platform requires MFA.");
+  $("platformOwnerCredentials").classList.add("hidden");
+  if(!factor){
+   const {data:enrollment,error:enrollError}=await platformClient.auth.mfa.enroll({factorType:"totp",friendlyName:"TEK.Go Owners Platform"});
+   if(enrollError)throw enrollError;
+   platformMfaEnrollment=enrollment;
+   $("platformOwnerMfaQr").src=enrollment.totp.qr_code;
+   $("platformOwnerMfaSecret").value=enrollment.totp.secret;
+   $("platformOwnerMfaEnroll").classList.remove("hidden");
+   $("platformOwnerMessage").textContent="Scan the QR code in your authenticator app, then enter its six-digit code.";
+   return;
+  }
   const {data:challenge,error:challengeError}=await platformClient.auth.mfa.challenge({factorId:factor.id});if(challengeError)throw challengeError;
   platformMfaChallenge={factorId:factor.id,challengeId:challenge.id};
-  $("platformOwnerCredentials").classList.add("hidden");$("platformOwnerMfa").classList.remove("hidden");$("platformOwnerMessage").textContent="Enter the current six-digit code from your authenticator app.";return;
+  $("platformOwnerMfa").classList.remove("hidden");$("platformOwnerMessage").textContent="Enter the current six-digit code from your authenticator app.";return;
  }
  const {data:owner,error:ownerError}=await platformClient.rpc("owner_is_platform_owner");
  if(ownerError)throw ownerError;
@@ -422,6 +439,7 @@ $("closePlatformOwner").onclick=closePlatformOwnerLogin;
 $("platformOwnerOverlay").addEventListener("click",e=>{if(e.target===$("platformOwnerOverlay"))closePlatformOwnerLogin()});
 $("platformOwnerSignIn").onclick=async()=>{const password=$("platformOwnerPassword").value;if(!password)return toast("Enter the platform-owner password.");$("platformOwnerSignIn").disabled=true;try{const {error}=await platformClient.auth.signInWithPassword({email:PLATFORM_OWNER_EMAIL,password});if(error)throw error;await finishPlatformOwnerLogin();}catch(e){await platformClient.auth.signOut();$("platformOwnerMessage").textContent=e.message||"Platform-owner sign-in failed.";toast(e.message||"Platform-owner sign-in failed.");}finally{$("platformOwnerSignIn").disabled=false;}};
 $("platformOwnerVerify").onclick=async()=>{const code=$("platformOwnerMfaCode").value.trim();if(!/^\\d{6}$/.test(code)||!platformMfaChallenge)return toast("Enter the six-digit authenticator code.");$("platformOwnerVerify").disabled=true;try{const {error}=await platformClient.auth.mfa.verify({...platformMfaChallenge,code});if(error)throw error;platformMfaChallenge=null;await finishPlatformOwnerLogin();}catch(e){$("platformOwnerMessage").textContent=e.message||"Authenticator verification failed.";toast(e.message||"Authenticator verification failed.");}finally{$("platformOwnerVerify").disabled=false;}};
+$("platformOwnerEnrollVerify").onclick=async()=>{const code=$("platformOwnerMfaEnrollCode").value.trim();if(!/^\\d{6}$/.test(code)||!platformMfaEnrollment)return toast("Enter the six-digit code from your authenticator app.");$("platformOwnerEnrollVerify").disabled=true;try{const {data:challenge,error:challengeError}=await platformClient.auth.mfa.challenge({factorId:platformMfaEnrollment.id});if(challengeError)throw challengeError;const {error}=await platformClient.auth.mfa.verify({factorId:platformMfaEnrollment.id,challengeId:challenge.id,code});if(error)throw error;platformMfaEnrollment=null;$("platformOwnerMfaEnroll").classList.add("hidden");await finishPlatformOwnerLogin();}catch(e){$("platformOwnerMessage").textContent=e.message||"Authenticator setup could not be verified.";toast(e.message||"Authenticator setup could not be verified.");}finally{$("platformOwnerEnrollVerify").disabled=false;}};
 $("platformOwnerLogout").onclick=async()=>{if(platformOwnerReadinessTimer){clearInterval(platformOwnerReadinessTimer);platformOwnerReadinessTimer=null;}await platformClient.auth.signOut();$("platformOwnerApp").classList.add("hidden");$("platformOwnerPassword").value="";$("platformOwnerMfaCode").value="";$("platformOwnerCredentials").classList.remove("hidden");$("platformOwnerMfa").classList.add("hidden");openPlatformOwnerLogin();};
 if(new URLSearchParams(location.search).get("platform")==="owner"){openPlatformOwnerLogin();}
 

@@ -580,7 +580,7 @@ $("sendreset").onclick=async()=>{const email=$("resetemail").value.trim();if(!aw
 $("savepassword").onclick=async()=>{const p=$("newpassword").value,confirm=$("confirmpassword").value;if(p.length<8)return toast("Use at least 8 characters.");if(p!==confirm)return toast("The passwords do not match.");$("savepassword").disabled=true;try{const {error}=await sb.auth.updateUser({password:p});if(error)throw error;await sb.auth.signOut();$("newpassword").value=$("confirmpassword").value="";history.replaceState(null,"",authRedirect());passwordRecoveryMode=false;authPanel("signinpanel");$("authheading").textContent="Password updated";$("authintro").textContent="You can now sign in with your new password.";toast("Password changed successfully. Please sign in.");}catch(e){toast(e.message||"Could not update password.")}finally{$("savepassword").disabled=false}};
 $("signupbtn").onclick=async()=>{const name=$("signupname").value.trim(),email=$("signupemail").value.trim(),firmCode=$("signupfirmcode").value.trim(),password=$("signuppassword").value;if(!name||!email||!firmCode||password.length<8)return toast("Enter your name, work email, firm access code and a password of at least 8 characters.");if(!await activateTenantFromCode(firmCode))return toast("That firm access key is not recognised.");$("signupbtn").disabled=true;try{const {data:result,error}=await sb.auth.signUp({email,password,options:{data:{full_name:name,firm_code:firmCode},emailRedirectTo:authRedirect()}});if(error)throw error;if(result.user&&Array.isArray(result.user.identities)&&result.user.identities.length===0)throw new Error("This email already has a TEK.Go account. Sign in, or ask the administrator to restore its workspace access. Do not register it again.");if(result.session)await sb.auth.signOut();authPanel("signinpanel");$("authheading").textContent="Registration received";$("authintro").textContent="Check your email if verification is requested. Your account will need admin approval before accessing case files.";toast("Account request submitted. Admin approval is still required.");}catch(e){toast(e.message||"Registration failed.")}finally{$("signupbtn").disabled=false}};
 $("logout").onclick=async()=>{await log("Signed out","User signed out");if(calendarChannel){await sb.removeChannel(calendarChannel);calendarChannel=null}await sb.auth.signOut();window.tekGoSupabaseClients?.clearSelection();sb=null;authListenerClient=null;currentIsPlatformOwner=false;platformOwnerVerified=false;ownerFirmRows=[];sessionStorage.removeItem(AUTHKEY);showLogin()}
-function renderNav(){const visibleNavs=navs.filter(n=>n[0]!=="security"||currentUserRole==="admin");if(current==="security"&&currentUserRole!=="admin")current="dashboard";$("nav").innerHTML=localizeHtml(visibleNavs.map(n=>`<button class="${current===n[0]?"active":""}" data-page="${n[0]}">${n[1]}</button>`).join("")+(platformOwnerVerified?`<button class="${current==="owner"?"active":""}" data-page="owner">Platform Owner</button>`:""));$("nav").querySelectorAll("button").forEach(b=>b.onclick=()=>{if(b.dataset.page==="owner"){current="owner";loadOwnerDashboard();return;}current=b.dataset.page;render()})}
+function renderNav(){const visibleNavs=navs.filter(n=>n[0]!=="security"||currentUserRole==="admin");if(current==="security"&&currentUserRole!=="admin")current="dashboard";$("nav").innerHTML=localizeHtml(visibleNavs.map(n=>`<button class="${current===n[0]?"active":""}" data-page="${n[0]}">${n[1]}</button>`).join("")+(platformOwnerVerified?`<button class="${current==="owner"?"active":""}" data-page="owner">Platform Owner</button>`:""));$("nav").querySelectorAll("button").forEach(b=>b.onclick=()=>{if(b.dataset.page==="owner"){openPlatformOwnerLogin();return;}current=b.dataset.page;render()})}
 function head(title,sub,action=""){return `<div class="pagehead"><div><h1>${title}</h1><div class="muted">${sub||""}</div></div>${action}</div>`}
 function caseForm(c={}){return `<div class="formgrid">
 <div class="field"><label>Case number *</label><input name="number" required value="${esc(c.number)}" placeholder="e.g. CIV/T/123/2026"></div>
@@ -689,108 +689,12 @@ async function saveMemberAccess(email,role,active){
 }
 
 
-async function renderOwnerDashboard(rows){
- currentIsPlatformOwner=true;ownerFirmRows=rows||[];
- $("who").textContent=(currentUserEmail||"Owner")+" · Platform Owner";
- $("nav").innerHTML='<button class="active" type="button">Owners Dashboard</button>';
- const legacyLefikengId="b0ce34e4-9369-40d8-81a9-def7a2e8bf14";
- const managedFirmRows=ownerFirmRows.filter(f=>f.id!==legacyLefikengId);
- const active=managedFirmRows.filter(f=>f.status==="active").length;
- const suspended=managedFirmRows.filter(f=>f.status==="suspended").length;
- const members=managedFirmRows.reduce((n,f)=>n+Number(f.member_count||0),0);
- const cases=managedFirmRows.reduce((n,f)=>n+Number(f.case_count||0),0);
- const documents=managedFirmRows.reduce((n,f)=>n+Number(f.document_count||0),0);
- $("main").innerHTML=`
- <style>
- #ownerDashboard .owner-intro{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:22px}
- #ownerDashboard .owner-intro h1{margin:0 0 6px;font-size:clamp(23px,3vw,30px)}
- #ownerDashboard .owner-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-bottom:18px}
- #ownerDashboard .owner-stat{padding:17px 18px;border:1px solid #1a4564;border-radius:13px;background:linear-gradient(145deg,#112a40,#0a1d2e)}
- #ownerDashboard .owner-stat span{display:block;color:#91a9bf;font-size:13px}
- #ownerDashboard .owner-stat strong{display:block;color:#54c8ff;font-size:27px;margin-top:5px}
- #ownerDashboard .owner-register{display:flex;gap:10px;align-items:center;max-width:640px}
- #ownerDashboard .owner-register input{flex:1;min-width:0;background:#081a2a;border:1px solid #28506c;color:#e5f3ff;border-radius:8px;padding:11px 12px}
- #ownerDashboard .owner-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:13px}
- #ownerDashboard .owner-search{width:min(300px,100%);background:#081a2a;border:1px solid #28506c;color:#e5f3ff;border-radius:8px;padding:10px 12px}
- #ownerDashboard .owner-actions{display:flex;gap:7px;flex-wrap:wrap}
- #ownerDashboard .owner-firm-name{font-weight:700;color:#edf7ff}
- #ownerDashboard .owner-firm-sub{display:block;color:#819bb3;font-size:12px;margin-top:3px}
- #ownerDashboard .owner-code{display:inline-block;max-width:180px;overflow-wrap:anywhere;color:#8bdcff;background:#081a2a;border:1px solid #234761;padding:5px 7px;border-radius:6px;font-size:12px}
- #ownerDashboard .owner-health{display:flex;align-items:center;gap:10px;padding:15px 17px;border:1px solid #1a4564;border-radius:12px;background:#0c263a;color:#b8d4e8}
- #ownerDashboard .owner-health i{width:9px;height:9px;border-radius:50%;background:#36d6a0;box-shadow:0 0 12px #36d6a0;flex:none}
- @media(max-width:850px){#ownerDashboard .owner-stats{grid-template-columns:repeat(2,minmax(0,1fr))}#ownerDashboard .owner-register{flex-wrap:wrap}#ownerDashboard .owner-register input{flex-basis:100%}}
- @media(max-width:520px){#ownerDashboard .owner-intro{display:block}#ownerDashboard .owner-intro>.btn{margin-top:12px}#ownerDashboard .owner-stats{gap:8px}#ownerDashboard .owner-stat{padding:13px}#ownerDashboard .owner-stat strong{font-size:23px}#ownerDashboard .owner-toolbar{align-items:stretch}#ownerDashboard .owner-search{width:100%}}
- </style>
- <div id="ownerDashboard">
-  <div class="owner-intro">
-   <div><h1>Owners Dashboard</h1><div class="muted">A simple overview of your TEK.Go firms.</div></div>
-   <div class="owner-actions"><button class="btn" id="ownerOpenMyFirm" type="button">Open My Firm</button><button class="btn" id="ownerRefresh" type="button">↻ Refresh</button></div>
-  </div>
-  <div class="owner-stats">
-   <div class="owner-stat"><span>Total firms</span><strong>${ownerFirmRows.length}</strong></div>
-   <div class="owner-stat"><span>Active firms</span><strong>${active}</strong></div>
-   <div class="owner-stat"><span>Suspended firms</span><strong>${suspended}</strong></div>
-   <div class="owner-stat"><span>Firm members</span><strong>${members}</strong></div>
-  </div>
-  <section class="panel">
-   <h2>Register a firm</h2>
-   <p class="muted" style="margin:0 0 13px">Enter the firm's name. TEK.Go will create its access key.</p>
-   <form id="ownerCreateForm" class="owner-register">
-    <input id="ownerFirmName" required minlength="2" maxlength="120" aria-label="Firm name" placeholder="Enter firm name">
-    <button class="btn primary" type="submit">＋ Add firm</button>
-   </form>
-  </section>
-  <section class="panel">
-   <div class="owner-toolbar">
-    <div><h2 style="margin:0 0 4px">All firms</h2><span class="muted">${ownerFirmRows.length} firm(s) on your platform</span></div>
-    <input class="owner-search" id="ownerFirmSearch" type="search" placeholder="Search firms..." aria-label="Search firms">
-   </div>
-   ${ownerFirmRows.length?`<div class="tablewrap"><table><thead><tr><th>Firm</th><th>Status</th><th>Members</th><th>Access key</th><th>Actions</th></tr></thead><tbody id="ownerFirmRows">
-   ${ownerFirmRows.map(f=>f.id===legacyLefikengId?`<tr data-owner-firm-search="${esc(f.name.toLowerCase())}"><td><span class="owner-firm-name">${esc(f.name)}</span><span class="owner-firm-sub">Independent firm database</span></td><td><span class="pill green">Separate workspace</span></td><td>—</td><td><span class="muted">Managed separately</span></td><td><button class="btn small primary" id="ownerOpenLefikeng" type="button">Open workspace</button></td></tr>`:`<tr data-owner-firm-search="${esc((f.name+" "+f.status).toLowerCase())}"><td><span class="owner-firm-name">${esc(f.name)}</span></td><td><span class="pill ${f.status==="active"?"green":"orange"}">${esc(f.status)}</span></td><td>${Number(f.member_count||0)}</td><td><code class="owner-code">${esc(f.join_code||"Not generated")}</code></td><td><div class="owner-actions"><button class="btn small" type="button" data-owner-status="${esc(f.id)}" data-next-status="${f.status==="active"?"suspended":"active"}">${f.status==="active"?"Suspend":"Activate"}</button><button class="btn small" type="button" data-owner-rotate="${esc(f.id)}">Regenerate key</button></div></td></tr>`).join("")}
-   </tbody></table></div><div class="empty hidden" id="ownerNoSearchResults">No firms match your search.</div>`:'<div class="empty">No firms have been added yet.</div>'}
-  </section>
-  <div class="owner-health"><i></i><div><strong>TEK.Go platform</strong><div class="muted">Your owner access is secure. Firm workspaces remain separate.</div></div></div>
-  <p class="muted" style="font-size:12px;margin:12px 2px 0">Platform overview: ${cases} case files · ${documents} documents across connected firms.</p>
- </div>`;
- $("ownerCreateForm").onsubmit=ownerCreateFirm;
- $("ownerRefresh").onclick=loadOwnerDashboard;
- $("ownerOpenMyFirm")?.addEventListener("click",()=>{if(!platformOwnerVerified||!currentUserFirmId)return toast("Your firm workspace is not available.");const ownFirm=ownerFirmRows.find(f=>f.id===currentUserFirmId&&f.status==="active");if(!ownFirm)return toast("Your firm is not active or is not linked to this account.");currentIsPlatformOwner=false;current="dashboard";render();startCalendarRealtime();toast("Opened "+ownFirm.name+".");});
- $("ownerFirmSearch")?.addEventListener("input",e=>{
-  const q=e.target.value.trim().toLowerCase();let shown=0;
-  $("main").querySelectorAll("#ownerFirmRows tr").forEach(row=>{const match=(row.dataset.ownerFirmSearch||"").includes(q);row.classList.toggle("hidden",!match);if(match)shown++;});
-  $("ownerNoSearchResults")?.classList.toggle("hidden",shown>0);
- });
- $("ownerOpenLefikeng")?.addEventListener("click",()=>{if(!platformOwnerVerified)return toast("Platform owner access is required.");const url=window.location.origin+window.location.pathname+"?tenant=lefikeng";window.open(url,"_blank","noopener,noreferrer");});
- $("main").querySelectorAll("[data-owner-status]").forEach(b=>b.onclick=()=>ownerSetStatus(b.dataset.ownerStatus,b.dataset.nextStatus));
- $("main").querySelectorAll("[data-owner-rotate]").forEach(b=>b.onclick=()=>ownerRotateCode(b.dataset.ownerRotate));
+function renderOwnerDashboard(){
+ openPlatformOwnerLogin();
 }
 async function loadOwnerDashboard(){
- const {data,error}=await sb.rpc("owner_list_firms");
- if(error){toast("Could not load owner dashboard: "+error.message);return}
- await renderOwnerDashboard(data);
+ openPlatformOwnerLogin();
 }
-async function ownerCreateFirm(e){
- e.preventDefault();const input=$("ownerFirmName"),name=input.value.trim();if(!name)return;
- const b=e.submitter;b.disabled=true;
- try{const {data,error}=await sb.rpc("owner_create_firm",{p_name:name});if(error)throw error;
-  const firm=data?.[0];if(!firm)throw new Error("Firm was not returned by the server.");
-  input.value="";await loadOwnerDashboard();toast("Firm created. Its unique access code is shown in the firm list.");
- }catch(err){toast(err.message||"Could not create firm.");}finally{b.disabled=false;}
-}
-async function ownerSetStatus(id,status){
- const verb=status==="suspended"?"suspend":"activate";
- if(!await showConfirm("Are you sure you want to "+verb+" this firm's TEK.Go access?","Confirm firm status",status==="suspended"?"Suspend firm":"Activate firm"))return;
- const {error}=await sb.rpc("owner_set_firm_status",{p_firm_id:id,p_status:status});
- if(error){toast(error.message||"Could not update firm.");return}
- await loadOwnerDashboard();toast("Firm "+status+".");
-}
-async function ownerRotateCode(id){
- if(!await showConfirm("The firm's current access code will stop working for new registrations. Existing members keep their accounts. Continue?","Reset firm access code","Reset code"))return;
- const {data,error}=await sb.rpc("owner_rotate_firm_code",{p_firm_id:id});
- if(error){toast(error.message||"Could not reset access code.");return}
- await loadOwnerDashboard();toast("New access code generated.");
-}
-
 function render(){renderNav();let p=current==="detail"?caseDetail(currentCaseId):({dashboard,cases:casesPage,documents:documentsPage,calendar:calendarPage,research:researchPage,backups:backupPage,security:securityPage}[current]||dashboard)();$("main").innerHTML=localizeHtml(p);$("main").onclick=e=>{const doc=e.target.closest("[data-delete-doc]"),cas=e.target.closest("[data-delete-case]"),opened=e.target.closest("[data-open-case]");if(doc)deleteDocument(doc.dataset.deleteDoc);if(cas)deleteCase(cas.dataset.deleteCase);if(opened){const c=activeCase(opened.dataset.openCase);if(c)log("Case opened",c.number+" — "+c.name)}};bindCommon()}
 
 /* Accessible show/hide controls for every password field. */

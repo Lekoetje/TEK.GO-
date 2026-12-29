@@ -4,8 +4,8 @@ import { readFileSync } from "node:fs";
 const read = (path) => readFileSync(path, "utf8");
 const html = read("index.html");
 const registry = read("supabase/migrations/20261229000100_owner_platform_registry_rpcs.sql");
-const registration = read("../supabase/migrations/20261229000200_owner_firm_request_registration.sql");
-const activation = read("../supabase/migrations/20261229000300_owner_firm_activation_lifecycle.sql");
+const registration = read("supabase/migrations/20261229000200_owner_firm_request_registration.sql");
+const activation = read("supabase/migrations/20261229000300_owner_firm_activation_lifecycle.sql");
 
 const inlineScripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
 assert.ok(inlineScripts.length > 0, "index.html must contain an inline application script");

@@ -36,7 +36,7 @@ assert.ok(!html.includes('${esc(f.slug)}'), "Owners Dashboard must not expose or
 console.log("PASS: Simple Owners Dashboard layout, manual firm entry, firm search and no slug display");
 
 const platformStart = html.indexOf("async function renderPlatformOwnerDashboard(){");
-const platformEnd = html.indexOf("\\nfunction ", platformStart + 20);
+const platformEnd = html.indexOf("\nfunction ", platformStart + 20);
 assert.ok(platformStart >= 0 && platformEnd > platformStart, "Actual platform owner dashboard renderer must exist");
 const platformDashboard = html.slice(platformStart, platformEnd);
 for (const technicalField of ["Firm slug", "Supabase region", "Approved template release", "Canonical app origin", "platformOwnerCreateFirm"]) {

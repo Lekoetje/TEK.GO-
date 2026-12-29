@@ -132,7 +132,7 @@ $$;
 create or replace function public.owner_list_approved_template_releases()
 returns table (template_version text, minimum_platform_version text, published_at timestamptz)
 language sql stable security invoker set search_path = ''
-as $ select * from control.owner_list_approved_template_releases(); $;
+as $$ select * from control.owner_list_approved_template_releases(); $$;
 
 create or replace function public.owner_is_platform_owner()
 returns boolean

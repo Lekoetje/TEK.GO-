@@ -23,7 +23,7 @@ begin
     raise exception 'Firm ID is required' using errcode = '22023';
   end if;
 
-  if p_status not in ('active','suspended') then
+  if p_status is null or p_status not in ('active','suspended') then
     raise exception 'Status must be active or suspended' using errcode = '22023';
   end if;
 

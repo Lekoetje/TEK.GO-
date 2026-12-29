@@ -329,15 +329,20 @@ async function finishPlatformOwnerLogin(){
 }
 
 async function renderPlatformOwnerDashboard(){
- const [firmResult,activityResult,releaseResult]=await Promise.all([
+ const [firmResult,activityResult,releaseResult,readinessResult]=await Promise.all([
   platformClient.rpc("owner_list_platform_registry_firms"),
   platformClient.rpc("owner_list_platform_activity",{p_limit:50}),
-  platformClient.rpc("owner_list_approved_template_releases")
+  platformClient.rpc("owner_list_approved_template_releases"),
+  platformClient.rpc("owner_list_platform_readiness")
  ]);
  if(firmResult.error)throw firmResult.error;
  if(activityResult.error)throw activityResult.error;
  if(releaseResult.error)throw releaseResult.error;
+ if(readinessResult.error)throw readinessResult.error;
  const firms=firmResult.data||[],activity=activityResult.data||[],releases=releaseResult.data||[];
+ const readinessByFirm=new Map((readinessResult.data||[]).map(x=>[x.firm_id,x]));
+ const readinessLabel=x=>!x?"Not connected":x.readiness_status==="ready"?"Ready":x.readiness_status==="blocked"?"Needs attention":"Pending checks";
+ const readinessCount=x=>{const checks=x?.readiness_report||{};return Object.values(checks).filter(v=>v===true).length+"/6 checks passed";};
  $("platformOwnerContent").innerHTML=
  '<section class="panel" style="background:#0b2035;color:#e6f1ff;border-color:#285675"><h2>Register a new firm</h2><p class="muted">New firms start as Pending Setup. Activation stays locked until their separate Supabase project and first administrator are verified.</p>'+
  '<form id="platformOwnerCreateFirm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">'+
@@ -351,10 +356,10 @@ async function renderPlatformOwnerDashboard(){
  '<div style="display:flex;align-items:end"><button class="btn primary" id="platformNewFirmSubmit" type="submit" '+(releases.length?"":"disabled")+'>Create firm · Pending Setup</button></div></form>'+
  (releases.length?"":'<p class="muted" style="color:#ffc978">Firm creation is safely unavailable until an approved template release is published in the control-plane. No template version has been approved yet.</p>')+
  '<div id="platformNewFirmResult" class="muted" style="margin-top:12px"></div></section>'+
- '<section class="panel" style="margin-top:18px;background:#0b2035;color:#e6f1ff;border-color:#285675"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2>Registered firms</h2><button class="btn small" id="platformOwnerRefresh">Refresh</button></div><p class="muted">Tenant projects and firm files remain in each firm’s own Supabase account.</p><div class="tablewrap"><table><thead><tr><th>Firm</th><th>Administrator</th><th>Setup</th><th>Project</th><th>Actions</th></tr></thead><tbody>'+
- (firms.map(f=>'<tr data-firm-id="'+esc(f.id)+'"><td><strong>'+esc(f.name)+'</strong><div class="muted">'+esc(f.slug||"")+'</div></td><td>'+esc(f.admin_email||"—")+'</td><td>'+esc(f.status==="provisioning"?"Pending Setup":f.status)+'</td><td>'+esc(f.project_status||"Not connected")+'</td><td><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn small" data-owner-action="edit">Edit</button>'+
- (f.status==="active"?'<button class="btn small" data-owner-action="suspend">Suspend</button>':'<button class="btn small" data-owner-action="activate" title="Activation is allowed only after the platform confirms tenant readiness">Activate</button>')+
- '<button class="btn small" data-owner-action="delete">Delete</button></div></td></tr>').join("")||'<tr><td colspan="5">No firms registered yet.</td></tr>')+
+ '<section class="panel" style="margin-top:18px;background:#0b2035;color:#e6f1ff;border-color:#285675"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2>Registered firms</h2><button class="btn small" id="platformOwnerRefresh">Refresh</button></div><p class="muted">Tenant projects and firm files remain in each firm’s own Supabase account. Database readiness is reported by the provisioning worker after the tenant checks pass.</p><div class="tablewrap"><table><thead><tr><th>Firm</th><th>Administrator</th><th>Setup</th><th>Project</th><th>Database readiness</th><th>Actions</th></tr></thead><tbody>'+
+ (firms.map(f=>{const readiness=readinessByFirm.get(f.id);const ready=readiness?.readiness_status==="ready";return '<tr data-firm-id="'+esc(f.id)+'"><td><strong>'+esc(f.name)+'</strong><div class="muted">'+esc(f.slug||"")+'</div></td><td>'+esc(f.admin_email||"—")+'</td><td>'+esc(f.status==="provisioning"?"Pending Setup":f.status)+'</td><td>'+esc(f.project_status||"Not connected")+'</td><td><strong>'+esc(readinessLabel(readiness))+'</strong><div class="muted">'+(readiness?esc(readinessCount(readiness)):"Waiting for project registration")+(readiness?.readiness_checked_at?" · "+esc(new Date(readiness.readiness_checked_at).toLocaleString()):"")+'</div></td><td><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn small" data-owner-action="edit">Edit</button>'+
+ (f.status==="active"?'<button class="btn small" data-owner-action="suspend">Suspend</button>':'<button class="btn small" data-owner-action="activate" '+(ready?"":'disabled title="Database readiness checks must pass before activation"')+'>Activate</button>')+
+ '<button class="btn small" data-owner-action="delete">Delete</button></div></td></tr>';}).join("")||'<tr><td colspan="6">No firms registered yet.</td></tr>')+
  '</tbody></table></div></section>'+
  '<section class="panel" style="margin-top:18px;background:#0b2035;color:#e6f1ff;border-color:#285675"><h2>Recent platform activity</h2><div class="tablewrap"><table><thead><tr><th>Time</th><th>Firm</th><th>Activity</th><th>Result</th></tr></thead><tbody>'+
  (activity.map(a=>'<tr><td>'+esc(a.created_at?new Date(a.created_at).toLocaleString():"—")+'</td><td>'+esc(a.firm_name||"Platform")+'</td><td>'+esc(a.action)+'</td><td>'+esc(a.outcome)+'</td></tr>').join("")||'<tr><td colspan="4">No activity recorded yet.</td></tr>')+

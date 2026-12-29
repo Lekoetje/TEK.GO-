@@ -354,18 +354,21 @@ async function finishPlatformOwnerLogin(){
 }
 
 async function renderPlatformOwnerDashboard(){
- const [firmResult,activityResult,readinessResult,releasesResult]=await Promise.all([
+ const [firmResult,activityResult,readinessResult,releasesResult,accessKeysResult]=await Promise.all([
   platformClient.rpc("owner_list_platform_registry_firms"),
   platformClient.rpc("owner_list_platform_activity",{p_limit:50}),
   platformClient.rpc("owner_list_platform_readiness"),
-  platformClient.rpc("owner_list_approved_template_releases")
+  platformClient.rpc("owner_list_approved_template_releases"),
+  platformClient.rpc("owner_list_platform_access_keys")
  ]);
  if(firmResult.error)throw firmResult.error;
  if(activityResult.error)throw activityResult.error;
  if(readinessResult.error)throw readinessResult.error;
  if(releasesResult.error)throw releasesResult.error;
+ if(accessKeysResult.error)throw accessKeysResult.error;
  const firms=firmResult.data||[],activity=activityResult.data||[],releases=releasesResult.data||[];
  const readinessByFirm=new Map((readinessResult.data||[]).map(x=>[x.firm_id,x]));
+ const accessKeyByFirm=new Map((accessKeysResult.data||[]).map(x=>[x.firm_id,x.access_key]));
  const readinessLabel=x=>!x?"Not connected":x.readiness_status==="ready"?"Connected · Ready":x.readiness_status==="blocked"?"Needs attention":"Setup pending";
  const readinessDetail=x=>!x?"No tenant project is registered":x.readiness_status==="ready"?"Tenant checks passed"+(x.readiness_checked_at?" · "+new Date(x.readiness_checked_at).toLocaleString():""):x.readiness_status==="blocked"?"One or more tenant checks failed":"Tenant checks have not been completed";
  const active=firms.filter(f=>f.status==="active").length;
@@ -385,10 +388,10 @@ async function renderPlatformOwnerDashboard(){
  '<div class="owner-stat"><span>Suspended</span><strong>'+suspended+'</strong></div>'+
  '</div>'+
  '<div class="owner-note">The Owners Platform manages firm registration and connection metadata only. Each firm keeps its own Supabase database, files, billing and backups. Firm documents and case contents are not read here.</div>'+
- '<section class="owner-panel"><h2>Register a firm</h2><div class="owner-muted" style="margin-bottom:12px">Add the firm name and its first administrator. The firm will appear as Pending setup until its own database is connected and verified.</div><form id="platformFirmRegisterForm" class="owner-register-form"><label>Firm name<input id="platformFirmRegisterName" name="firm_name" required minlength="2" maxlength="120" autocomplete="organization" placeholder="Enter firm or business name"></label><label>Administrator email<input id="platformFirmRegisterEmail" name="admin_email" type="email" required autocomplete="email" placeholder="admin@example.com"></label><button class="btn primary" id="platformFirmRegisterSubmit" type="submit" '+(releases.length?"":"disabled title=\"No approved TEK.Go template release is available\"")+'>'+ (releases.length?"＋ Register firm":"Registration unavailable") +'</button></form><div class="owner-muted" id="platformFirmRegisterMessage" style="margin-top:10px">'+(releases.length?"Registration creates a platform record only; it does not create or access the firm’s Supabase project.":"An approved template release is required before registration can begin.")+'</div><div id="platformFirmVerification" class="owner-note" hidden style="margin-top:12px"></div></section>'+
+ '<section class="owner-panel"><h2>Register a firm</h2><div class="owner-muted" style="margin-bottom:12px">Enter only the firm's name. TEK.Go generates its access key. You create and set up the firm's separate Supabase project independently.</div><form id="platformFirmRegisterForm" class="owner-register-form"><label>Firm name<input id="platformFirmRegisterName" name="firm_name" required minlength="2" maxlength="120" autocomplete="organization" placeholder="Enter firm or business name"></label><button class="btn primary" id="platformFirmRegisterSubmit" type="submit">＋ Register firm</button></form><div class="owner-muted" id="platformFirmRegisterMessage" style="margin-top:10px">Registration creates only the firm name and access key. The existing TEK.Go multi-firm separation template is unchanged.</div><div id="platformFirmVerification" class="owner-note" hidden style="margin-top:12px"></div></section>'+
  '<section class="owner-panel"><div class="owner-toolbar"><div><h2>All firms</h2><div class="owner-muted">Firm identity, administrator, database connection and platform status.</div></div><input id="platformFirmSearch" type="search" placeholder="Search firms..." aria-label="Search firms"></div>'+
- '<div class="owner-table-wrap"><table><thead><tr><th>Firm</th><th>Administrator</th><th>Firm status</th><th>Supabase project</th><th>Connection health</th><th>Actions</th></tr></thead><tbody id="platformFirmRows">'+
- (firms.map(f=>{const readiness=readinessByFirm.get(f.id);const ready=readiness?.readiness_status==="ready";const status=f.status==="provisioning"?"Pending setup":f.status;const project=f.project_ref||"Not registered";const search=[f.name,f.admin_email,status,project,f.project_status,f.region].filter(Boolean).join(" ").toLowerCase();return '<tr data-firm-id="'+escAttr(f.id)+'" data-search="'+escAttr(search)+'"><td class="owner-firm"><span class="owner-name">'+esc(f.name)+'</span><span class="owner-sub">Registered '+esc(f.created_at?new Date(f.created_at).toLocaleDateString():"—")+'</span></td><td>'+esc(f.admin_email||"Not provided")+'</td><td><span class="owner-status '+escAttr(f.status)+'">'+esc(status)+'</span><span class="owner-sub">Project: '+esc(f.project_status||"Not registered")+'</span></td><td class="owner-db"><strong>'+esc(project)+'</strong><span class="owner-sub">'+esc(f.project_url||"Supabase URL not registered")+'</span><span class="owner-sub">'+esc(f.region||"Region not set")+' · Template '+esc(f.template_version||"not set")+'</span></td><td><span class="owner-status '+(readiness?.readiness_status==="blocked"?"blocked":ready?"active":"")+'">'+esc(readinessLabel(readiness))+'</span><span class="owner-sub">'+esc(readinessDetail(readiness))+'</span></td><td class="owner-actions-cell"><div class="owner-actions"><button class="btn small" data-owner-action="edit" type="button">Edit details</button>'+
+ '<div class="owner-table-wrap"><table><thead><tr><th>Firm</th><th>Access key</th><th>Administrator</th><th>Firm status</th><th>Supabase project</th><th>Connection health</th><th>Actions</th></tr></thead><tbody id="platformFirmRows">'+
+ (firms.map(f=>{const readiness=readinessByFirm.get(f.id);const ready=readiness?.readiness_status==="ready";const status=f.status==="provisioning"?"Pending setup":f.status;const project=f.project_ref||"Not registered";const search=[f.name,f.admin_email,status,project,f.project_status,f.region].filter(Boolean).join(" ").toLowerCase();return '<tr data-firm-id="'+escAttr(f.id)+'" data-search="'+escAttr(search)+'"><td class="owner-firm"><span class="owner-name">'+esc(f.name)+'</span><span class="owner-sub">Registered '+esc(f.created_at?new Date(f.created_at).toLocaleDateString():"—")+'</span></td><td><code>'+esc(accessKeyByFirm.get(f.id)||"Unavailable")+'</code></td><td>'+esc(f.admin_email||"Shown after tenant setup")+'</td><td><span class="owner-status '+escAttr(f.status)+'">'+esc(status)+'</span><span class="owner-sub">Project: '+esc(f.project_status||"Not registered")+'</span></td><td class="owner-db"><strong>'+esc(project)+'</strong><span class="owner-sub">'+esc(f.project_url||"Supabase URL not registered")+'</span><span class="owner-sub">'+esc(f.region||"Region not set")+' · Template '+esc(f.template_version||"not set")+'</span></td><td><span class="owner-status '+(readiness?.readiness_status==="blocked"?"blocked":ready?"active":"")+'">'+esc(readinessLabel(readiness))+'</span><span class="owner-sub">'+esc(readinessDetail(readiness))+'</span></td><td class="owner-actions-cell"><div class="owner-actions">'+
  '<button class="btn small" data-owner-action="link" type="button">Link Supabase project</button>'+
  (f.status==="active"?'<button class="btn small" data-owner-action="suspend" type="button">Suspend</button>':'<button class="btn small" data-owner-action="activate" type="button" '+(ready?"":'disabled title="Database readiness checks must pass before activation"')+'>Activate</button>')+
  '<button class="btn small" data-owner-action="delete" type="button">Remove record</button></div></td></tr>';}).join("")||'<tr><td colspan="6" class="owner-empty">No firms registered yet.</td></tr>')+
@@ -400,27 +403,20 @@ async function renderPlatformOwnerDashboard(){
  $("platformOwnerRefresh").onclick=async()=>{const b=$("platformOwnerRefresh");b.disabled=true;try{await renderPlatformOwnerDashboard();}catch(e){toast(e.message||"Could not refresh dashboard.");}finally{const current=$("platformOwnerRefresh");if(current)current.disabled=false;}};
  $("platformFirmRegisterForm").onsubmit=async e=>{
   e.preventDefault();
-  const name=$("platformFirmRegisterName").value.trim(),email=$("platformFirmRegisterEmail").value.trim().toLowerCase();
+  const name=$("platformFirmRegisterName").value.trim();
   const button=$("platformFirmRegisterSubmit"),message=$("platformFirmRegisterMessage"),output=$("platformFirmVerification");
-  if(!name||!email)return;
-  if(!releases.length){message.textContent="Registration is unavailable because no approved template release is published.";return;}
+  if(!name)return;
   button.disabled=true;button.textContent="Registering…";output.hidden=true;
-  message.textContent="Creating a pending platform record…";
+  message.textContent="Creating the firm record and access key…";
   try{
-   const slug=name.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
-   if(!slug)throw new Error("Please enter a firm name containing letters or numbers.");
-   const {data,error}=await platformClient.rpc("owner_create_firm_request",{
-    p_name:name,p_slug:slug,p_admin_email:email,p_region:"ap-south-1",
-    p_template_version:releases[0].template_version,p_canonical_origin:window.location.origin,
-    p_idempotency_key:crypto.randomUUID()
-   });
+   const {data,error}=await platformClient.rpc("owner_register_firm",{p_name:name});
    if(error)throw error;
-   const created=data?.[0];if(!created)throw new Error("The platform did not return the registration details.");
-   const verificationMarkup='<strong>Registration request created.</strong><div style="margin-top:7px">Status: Pending setup</div><div>Firm reference: <code>'+esc(created.firm_id)+'</code></div><div>App origin: <code>'+esc(created.canonical_origin)+'</code></div><div style="margin-top:8px">DNS TXT verification token: <code style="overflow-wrap:anywhere">'+esc(created.verification_token)+'</code></div><div class="owner-muted" style="margin-top:7px">Keep this token for the app-origin verification step. The firm is not active and no tenant database has been changed.</div>';
+   const created=data?.[0];if(!created)throw new Error("The platform did not return the firm access key.");
+   const verificationMarkup='<strong>Firm registered.</strong><div style="margin-top:7px">Status: Pending setup</div><div>Access key: <code style="overflow-wrap:anywhere">'+esc(created.access_key)+'</code></div><div class="owner-muted" style="margin-top:7px">Keep this key safe. No Supabase project was created or changed. Link the firm's independently configured project when it is ready.</div>';
    await renderPlatformOwnerDashboard();
    const latestOutput=$("platformFirmVerification"),latestMessage=$("platformFirmRegisterMessage");
    if(latestOutput){latestOutput.hidden=false;latestOutput.innerHTML=verificationMarkup;}
-   if(latestMessage)latestMessage.textContent="Pending registration saved. Connect and verify the firm's separate Supabase project before activation.";
+   if(latestMessage)latestMessage.textContent="Firm registered. Its access key is also listed in the firm directory.";
   }catch(error){message.textContent=error.message||"Firm registration failed.";toast(message.textContent);}
   finally{const current=$("platformFirmRegisterSubmit");if(current){current.disabled=!releases.length;current.textContent=releases.length?"＋ Register firm":"Registration unavailable";}}
  };
@@ -436,14 +432,16 @@ async function renderPlatformOwnerDashboard(){
     if(!name.trim()||!email.trim())throw new Error("Firm name and administrator email are required.");
     const {error}=await platformClient.rpc("owner_update_platform_firm",{p_firm_id:firmId,p_name:name.trim(),p_admin_email:email.trim()});if(error)throw error;
    }else if(action==="link"){
-    const projectRef=prompt("Enter the existing firm's Supabase project reference (not its password or API key):",firm.project_ref||"");if(projectRef===null)return;
+    const projectRef=prompt("Enter the existing firm's Supabase project reference:",firm.project_ref||"");if(projectRef===null)return;
     const region=prompt("Enter the Supabase project region (for example, ap-south-1):",firm.region||"");if(region===null)return;
-    const cleanRef=projectRef.trim().toLowerCase(),cleanRegion=region.trim().toLowerCase();
+    const publishableKey=prompt("Paste the project's public publishable key (or legacy anon key). Never enter a service-role or secret key:");if(publishableKey===null)return;
+    const cleanRef=projectRef.trim().toLowerCase(),cleanRegion=region.trim().toLowerCase(),cleanKey=publishableKey.trim();
     if(!/^[a-z0-9]{20}$/.test(cleanRef))throw new Error("Enter the 20-character Supabase project reference.");
     if(!/^[a-z0-9-]{3,32}$/.test(cleanRegion))throw new Error("Enter a valid Supabase region.");
-    if(!firm.template_version)throw new Error("This firm has no approved template version. Register it with an approved release first.");
-    if(!confirm("Link project "+cleanRef+" to "+firm.name+"? This saves connection metadata only. It does not access or change the tenant database, and readiness will remain pending until secure verification succeeds."))return;
-    const {error}=await platformClient.rpc("owner_link_tenant_project",{p_firm_id:firmId,p_project_ref:cleanRef,p_region:cleanRegion,p_template_version:firm.template_version});if(error)throw error;
+    if(cleanKey.length<10)throw new Error("Enter the project's public publishable/anon key.");
+    const templateVersion=releases[0]?.template_version;if(!templateVersion)throw new Error("The approved TEK.Go multi-firm template release is unavailable.");
+    if(!confirm("Link project "+cleanRef+" to "+firm.name+"? Only the public project key and connection metadata will be saved. No tenant data will be changed."))return;
+    const {error}=await platformClient.rpc("owner_link_tenant_project",{p_firm_id:firmId,p_project_ref:cleanRef,p_region:cleanRegion,p_publishable_key:cleanKey,p_template_version:templateVersion});if(error)throw error;
    }else if(action==="suspend"||action==="activate"){
     if(action==="activate"&&!confirm("Activate this firm only after its tenant setup, verified app origin, license and first administrator are ready. Continue?"))return;
     if(action==="suspend"&&!confirm("Suspend this firm's platform access? Its separate tenant database and files will not be deleted."))return;

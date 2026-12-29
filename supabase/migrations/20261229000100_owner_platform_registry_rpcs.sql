@@ -195,6 +195,13 @@ grant execute on function control.owner_set_platform_firm_status(uuid,text) to a
 grant execute on function control.owner_delete_platform_firm(uuid) to authenticated;
 grant execute on function control.owner_list_platform_activity(integer) to authenticated;
 
+revoke all on function public.owner_is_platform_owner() from public, anon;
+revoke all on function public.owner_list_platform_firms() from public, anon;
+revoke all on function public.owner_update_platform_firm(uuid,text,text) from public, anon;
+revoke all on function public.owner_set_platform_firm_status(uuid,text) from public, anon;
+revoke all on function public.owner_delete_platform_firm(uuid) from public, anon;
+revoke all on function public.owner_list_platform_activity(integer) from public, anon;
+
 grant execute on function public.owner_is_platform_owner() to authenticated;
 grant execute on function public.owner_list_platform_firms() to authenticated;
 grant execute on function public.owner_update_platform_firm(uuid,text,text) to authenticated;

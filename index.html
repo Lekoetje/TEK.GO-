@@ -440,7 +440,7 @@ async function renderPlatformOwnerDashboard(){
     if(!/^[a-z0-9]{20}$/.test(cleanRef))throw new Error("Enter the 20-character Supabase project reference.");
     if(!/^[a-z0-9-]{3,32}$/.test(cleanRegion))throw new Error("Enter a valid Supabase region.");
     if(cleanKey.length<=10)throw new Error("Enter the project's public publishable/anon key.");
-    let templateVersion=releases[0]?.template_version||prompt("Enter the TEK.Go template version installed in this firm's Supabase project (for example, 0.5.0):");if(templateVersion===null)return;templateVersion=String(templateVersion).trim();if(!/^\\d+\\.\\d+\\.\\d+$/.test(templateVersion))throw new Error("Enter a valid template version in major.minor.patch format.");
+    let templateVersion=releases[0]?.template_version||prompt("Enter the TEK.Go template version installed in this firm's Supabase project (for example, 0.5.0):");if(templateVersion===null)return;templateVersion=String(templateVersion).trim();if(!/^\d+\.\d+\.\d+$/.test(templateVersion))throw new Error("Enter a valid template version in major.minor.patch format.");
     if(!confirm("Link project "+cleanRef+" to "+firm.name+"? Only the public project key and connection metadata will be saved. No tenant data will be changed."))return;
     const {error}=await platformClient.rpc("owner_link_tenant_project",{p_firm_id:firmId,p_project_ref:cleanRef,p_region:cleanRegion,p_publishable_key:cleanKey,p_template_version:templateVersion});if(error)throw error;
    }else if(action==="verify"){

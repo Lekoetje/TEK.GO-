@@ -50,9 +50,16 @@ Deno.serve(async (req: Request) => {
       scheduledCall = true;
     }
 
-    if (!scheduledCall) {
+    let targetHeaders: Record<string, string>;
+    if (scheduledCall) {
+      targetHeaders = {
+        apikey: serviceKey,
+        Authorization: "Bearer " + serviceKey,
+        "Content-Type": "application/json",
+      };
+    } else {
       if (!authorization) return response(401, { error: "Owner sign-in is required." });
-      const ownerHeaders = {
+      targetHeaders = {
         apikey: anonKey,
         Authorization: authorization,
         "Content-Type": "application/json",
@@ -74,7 +81,7 @@ Deno.serve(async (req: Request) => {
 
     const targetResponse = await fetch(controlUrl + "/rest/v1/rpc/owner_get_tenant_verification_target", {
       method: "POST",
-      headers: ownerHeaders,
+      headers: targetHeaders,
       body: JSON.stringify({ p_firm_id: firmId }),
     });
     if (!targetResponse.ok) return response(400, { error: "The firm has no registered Supabase connection." });

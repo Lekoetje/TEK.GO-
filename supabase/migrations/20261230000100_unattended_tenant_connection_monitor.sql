@@ -96,7 +96,6 @@ end;
 $function$;
 
 revoke all on function control.schedule_tenant_connection_monitor() from public, anon, authenticated;
-grant execute on function control.schedule_tenant_connection_monitor() to service_role;
 
 -- Keep the scheduler idempotent when this migration is reapplied manually.
 select control.schedule_tenant_connection_monitor();

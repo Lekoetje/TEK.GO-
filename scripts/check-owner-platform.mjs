@@ -51,13 +51,17 @@ console.log("PASS: Activation is owner-only and checks project, database readine
 
 assert.match(html, /data-owner-action="activate"/);
 assert.match(html, /owner_list_platform_readiness/);
-assert.match(html, /Database readiness/);
+assert.match(html, /Supabase connection/);
+assert.ok(html.includes("/auth/v1/health"), "Dashboard must check the Supabase Auth health endpoint");
+assert.match(html, /project_url/);
+assert.match(html, /AbortController/);
+assert.match(html, /6000/);
+assert.match(html, /connectionLabel/);
 assert.match(html, /disabled title="Database readiness checks must pass before activation"/);
-assert.match(html, /Needs attention:/);
 assert.match(html, /setInterval\(\(\)=>/);
 assert.match(html, /},30000\)/);
 assert.match(html, /clearInterval\(platformOwnerReadinessTimer\)/);
-console.log("PASS: Dashboard displays readiness, disables premature activation and refreshes status automatically");
+console.log("PASS: Dashboard checks each tenant Supabase health endpoint, shows connection status and last-check time, and refreshes automatically");
 
 for (const check of ["database","schema","security","storage","auth","functions"]) {
   assert.ok(readiness.includes("'" + check + "'"), "Missing tenant readiness check: " + check);

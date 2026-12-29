@@ -71,7 +71,16 @@ assert.match(platformDashboard, /data-owner-action="suspend"/);
 assert.match(platformDashboard, /data-owner-action="activate"/);
 assert.match(platformDashboard, /if\(action==="details"\)/);
 assert.match(platformDashboard, /Platform firm ID:/);
-assert.ok(platformDashboard.includes('alert(detailLines.join("\\n"));'), "Firm details must render each field on a separate line");
+assert.match(platformDashboard, /openModal\("Firm details"/);
+assert.match(platformDashboard, /owner-detail-row/);
+assert.match(platformDashboard, /openModal\("Edit firm"/);
+assert.match(platformDashboard, /openModal\("Connect Supabase project"/);
+for (const field of ["project_ref", "region", "template_version", "publishable_key"]) {
+  assert.ok(platformDashboard.includes('name="' + field + '"'), "Supabase connection form is missing " + field);
+}
+assert.ok(!/prompt\(/.test(platformDashboard), "Owner firm actions must use themed forms, not browser prompts");
+assert.match(html, /\.modal \.field input/);
+assert.match(html, /\.owner-detail-row/);
 assert.match(platformDashboard, /Platform access key:/);
 assert.match(platformDashboard, /Project status:/);
 assert.match(platformDashboard, /Readiness:/);

@@ -86,7 +86,7 @@ const ownerRpcs = [...new Set(
   [...html.matchAll(/platformClient\.rpc\(["'](owner_[^"']+)["']/g)].map((m) => m[1])
 )];
 assert.ok(ownerRpcs.length > 0, "Owner dashboard must reference owner RPCs");
-const migrations = [registry, registration, activation, readiness, linking, manual, verification, activationStatus, manualLinking, connectionAudit].join("\n");
+const migrations = [registry, registration, activation, readiness, linking, manual, verification, activationStatus, manualLinking, connectionAudit, usageReporting].join("\n");
 for (const rpc of ownerRpcs) {
   assert.ok(
     migrations.includes("function public." + rpc + "("),

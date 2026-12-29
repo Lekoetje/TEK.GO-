@@ -18,7 +18,8 @@ Deno.serve(async (req: Request) => {
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const authorization = req.headers.get("Authorization");
-  if (!controlUrl || !anonKey || !serviceKey || !authorization) {
+  const monitorSecret = req.headers.get("x-tekgo-monitor-secret");
+  if (!controlUrl || !anonKey || !serviceKey) {
     return response(500, { error: "Verification service is not configured." });
   }
 
@@ -29,23 +30,46 @@ Deno.serve(async (req: Request) => {
       return response(400, { error: "A valid firm reference is required." });
     }
 
-    const ownerHeaders = {
-      apikey: anonKey,
-      Authorization: authorization,
-      "Content-Type": "application/json",
-    };
-    const userCheck = await fetch(controlUrl + "/auth/v1/user", {
-      headers: { apikey: anonKey, Authorization: authorization },
-    });
-    if (!userCheck.ok) return response(401, { error: "Owner sign-in has expired. Sign in again." });
+    // Scheduled checks use a Vault-backed service secret. The secret is
+    // validated through a service-role-only RPC; browser requests still
+    // require a signed-in platform owner.
+    let scheduledCall = false;
+    if (monitorSecret) {
+      const scheduledCheck = await fetch(controlUrl + "/rest/v1/rpc/owner_validate_monitor_secret", {
+        method: "POST",
+        headers: {
+          apikey: serviceKey,
+          Authorization: "Bearer " + serviceKey,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ p_secret: monitorSecret }),
+      });
+      if (!scheduledCheck.ok || await scheduledCheck.json() !== true) {
+        return response(401, { error: "Scheduled monitoring authentication failed." });
+      }
+      scheduledCall = true;
+    }
 
-    const ownerCheck = await fetch(controlUrl + "/rest/v1/rpc/owner_is_platform_owner", {
-      method: "POST",
-      headers: ownerHeaders,
-      body: "{}",
-    });
-    if (!ownerCheck.ok || await ownerCheck.json() !== true) {
-      return response(403, { error: "Platform owner access is required." });
+    if (!scheduledCall) {
+      if (!authorization) return response(401, { error: "Owner sign-in is required." });
+      const ownerHeaders = {
+        apikey: anonKey,
+        Authorization: authorization,
+        "Content-Type": "application/json",
+      };
+      const userCheck = await fetch(controlUrl + "/auth/v1/user", {
+        headers: { apikey: anonKey, Authorization: authorization },
+      });
+      if (!userCheck.ok) return response(401, { error: "Owner sign-in has expired. Sign in again." });
+
+      const ownerCheck = await fetch(controlUrl + "/rest/v1/rpc/owner_is_platform_owner", {
+        method: "POST",
+        headers: ownerHeaders,
+        body: "{}",
+      });
+      if (!ownerCheck.ok || await ownerCheck.json() !== true) {
+        return response(403, { error: "Platform owner access is required." });
+      }
     }
 
     const targetResponse = await fetch(controlUrl + "/rest/v1/rpc/owner_get_tenant_verification_target", {

@@ -214,6 +214,15 @@ body:has(#app:not(.hidden)) select option:disabled{
   color:#718da7 !important;
 }
 
+
+/* Shared TEK.Go modal form language — owner and firm workflows */
+.modal .field label{color:#a8c2d9;font-size:13px;font-weight:650}
+.modal .field input,.modal .field select,.modal .field textarea{width:100%;min-height:48px;background:#081a2a;border:1px solid #285675;border-radius:7px;padding:11px 13px;color:#e5f3ff;outline:0}
+.modal .field input:focus,.modal .field select:focus,.modal .field textarea:focus{border-color:#16a5ff;box-shadow:0 0 0 3px rgba(22,165,255,.16)}
+.modal .field input::placeholder,.modal .field textarea::placeholder{color:#7895ad}
+.owner-detail-list{display:grid;gap:0}.owner-detail-row{display:grid;grid-template-columns:minmax(125px,.8fr) minmax(0,1.2fr);gap:12px;padding:10px 0;border-bottom:1px solid #20445e;font-size:13px}.owner-detail-row span{color:#8da8c0}.owner-detail-row strong{color:#e5f3ff;overflow-wrap:anywhere;font-weight:600;text-align:right}
+.owner-note{padding:12px 14px;border:1px solid #28506c;border-radius:8px;color:#b8d4e8;background:#0c263a;font-size:12px;line-height:1.55}
+@media(max-width:480px){.owner-detail-row{grid-template-columns:1fr;gap:4px}.owner-detail-row strong{text-align:left}}
 </style></head>
 <body>
 <header class="top"><div class="brand">TEK<span>.Go</span></div><div class="topright"><span id="who" class="muted" style="color:#c8d8f5"></span><button class="btn small" id="logout">Sign out</button></div></header>
@@ -482,41 +491,22 @@ async function renderPlatformOwnerDashboard(){
   try{
    if(action==="details"){
     const connection=connectionByFirm.get(firmId),usage=usageByFirm.get(firmId);
-    const detailLines=[
-     "Firm: "+firm.name,
-     "Platform firm ID: "+firmId,
-     "Platform access key: "+(accessKeyByFirm.get(firmId)||"Unavailable"),
-     "Platform status: "+firm.status,
-     "Registered: "+(firm.created_at?new Date(firm.created_at).toLocaleString():"—"),
-     "Administrator email: "+(firm.admin_email||"Not provided"),
-     "Supabase project: "+(firm.project_ref||"Not linked"),
-     "Project URL: "+(firm.project_url||"Not registered"),
-     "Region: "+(firm.region||"Not set"),
-     "Template version: "+(firm.template_version||"Not set"),
-     "Project status: "+(firm.project_status||"—"),
-     "Readiness: "+(firm.readiness_status||"—"),
-     "Connection: "+(connection?.connection_status||"Not linked"),
-     "Last connection check: "+(connection?.connection_checked_at?new Date(connection.connection_checked_at).toLocaleString():"Never"),
-     "Usage reporting: "+(usage?.reporting_enabled?"Enabled":"Not enabled"),
-     "Last usage report: "+(usage?.reported_at?new Date(usage.reported_at).toLocaleString():"Not received")
-    ];
-    alert(detailLines.join("\n"));
+    const detailRows=[["Firm name",firm.name],["Platform access key",accessKeyByFirm.get(firmId)||"Unavailable"],["Firm status",firm.status],["Registered",firm.created_at?new Date(firm.created_at).toLocaleDateString():"—"],["Administrator",firm.admin_email||"Not provided"],["Supabase project",firm.project_ref||"Not connected"],["Project URL",firm.project_url||"Not connected"],["Region",firm.region||"Not set"],["Template version",firm.template_version||"Not set"],["Project status",firm.project_status||"—"],["Database readiness",firm.readiness_status||"—"],["Connection",connection?.connection_status||"Not checked"],["Last verified",connection?.connection_checked_at?new Date(connection.connection_checked_at).toLocaleString():"Not yet verified"],["Usage reporting",usage?.reporting_enabled?"Enabled":"Not enabled"],["Last usage report",usage?.reported_at?new Date(usage.reported_at).toLocaleString():"Not received"]];
+    openModal("Firm details",'<div class="owner-detail-list">'+detailRows.map(([label,value])=>'<div class="owner-detail-row"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong></div>').join("")+'</div>',"Close",closeModal);
+    $("savemodal").classList.add("hidden");$("cancelmodal").textContent="Close";
    }else if(action==="edit"){
-    const name=prompt("Firm name:",firm.name);if(name===null)return;
-    const email=prompt("Firm administrator email:",firm.admin_email||"");if(email===null)return;
-    if(!name.trim()||!email.trim())throw new Error("Firm name and administrator email are required.");
-    const {error}=await platformClient.rpc("owner_update_platform_firm",{p_firm_id:firmId,p_name:name.trim(),p_admin_email:email.trim()});if(error)throw error;
+    openModal("Edit firm",'<div class="formgrid"><div class="field span2"><label for="ownerEditName">Firm name *</label><input id="ownerEditName" name="firm_name" required maxlength="120" value="'+escAttr(firm.name)+'"></div><div class="field span2"><label for="ownerEditEmail">Administrator email *</label><input id="ownerEditEmail" name="admin_email" type="email" required value="'+escAttr(firm.admin_email||"")+'" placeholder="admin@example.com"></div></div>',"Save changes",async()=>{
+     const values=getForm(),name=values.firm_name.trim(),email=values.admin_email.trim();if(!name||!email)return toast("Enter the firm name and administrator email.");
+     const save=$("savemodal");save.disabled=true;try{const {error}=await platformClient.rpc("owner_update_platform_firm",{p_firm_id:firmId,p_name:name,p_admin_email:email});if(error)throw error;closeModal();await renderPlatformOwnerDashboard();toast("Firm details updated.");}catch(error){toast(error.message||"Could not update firm.");save.disabled=false;}
+    });
    }else if(action==="link"){
-    const projectRef=prompt("Enter the existing firm's Supabase project reference:",firm.project_ref||"");if(projectRef===null)return;
-    const region=prompt("Enter the Supabase project region (for example, ap-south-1):",firm.region||"");if(region===null)return;
-    const publishableKey=prompt("Paste the project's public publishable key (or legacy anon key). Never enter a service-role or secret key:");if(publishableKey===null)return;
-    const cleanRef=projectRef.trim().toLowerCase(),cleanRegion=region.trim().toLowerCase(),cleanKey=publishableKey.trim();
-    if(!/^[a-z0-9]{20}$/.test(cleanRef))throw new Error("Enter the 20-character Supabase project reference.");
-    if(!/^[a-z0-9-]{3,32}$/.test(cleanRegion))throw new Error("Enter a valid Supabase region.");
-    if(cleanKey.length<=10)throw new Error("Enter the project's public publishable/anon key.");
-    let templateVersion=releases[0]?.template_version||prompt("Enter the TEK.Go template version installed in this firm's Supabase project (for example, 0.5.0):");if(templateVersion===null)return;templateVersion=String(templateVersion).trim();if(!/^\d+\.\d+\.\d+$/.test(templateVersion))throw new Error("Enter a valid template version in major.minor.patch format.");
-    if(!confirm("Link project "+cleanRef+" to "+firm.name+"? Only the public project key and connection metadata will be saved. No tenant data will be changed."))return;
-    const {error}=await platformClient.rpc("owner_link_tenant_project",{p_firm_id:firmId,p_project_ref:cleanRef,p_region:cleanRegion,p_publishable_key:cleanKey,p_template_version:templateVersion});if(error)throw error;
+    const defaultVersion=releases[0]?.template_version||firm.template_version||"";
+    openModal("Connect Supabase project",'<div class="owner-muted" style="margin:0 0 14px">Enter the connection details for this firm’s own Supabase project. Only the public key is accepted; tenant files and records are never accessed.</div><div class="formgrid"><div class="field span2"><label for="ownerProjectRef">Project reference / ID *</label><input id="ownerProjectRef" name="project_ref" required minlength="20" maxlength="20" pattern="[a-z0-9]{20}" value="'+escAttr(firm.project_ref||"")+'" placeholder="20-character project reference"></div><div class="field"><label for="ownerProjectRegion">Project region *</label><input id="ownerProjectRegion" name="region" required value="'+escAttr(firm.region||"")+'" placeholder="e.g. eu-west-1"></div><div class="field"><label for="ownerTemplateVersion">Installed TEK.Go version *</label><input id="ownerTemplateVersion" name="template_version" required pattern="[0-9]+\\.[0-9]+\\.[0-9]+" value="'+escAttr(defaultVersion)+'" placeholder="e.g. 0.5.0"></div><div class="field span2"><label for="ownerPublishableKey">Publishable / anon key *</label><input id="ownerPublishableKey" name="publishable_key" required autocomplete="off" spellcheck="false" placeholder="Paste the project’s public key"></div></div><div class="owner-note">The project URL is generated from the project reference. Never enter a service-role key, secret key or password.</div>',"Verify and connect",async()=>{
+     const values=getForm(),projectRef=values.project_ref.trim().toLowerCase(),region=values.region.trim().toLowerCase(),publishableKey=values.publishable_key.trim(),templateVersion=values.template_version.trim();
+     if(!/^[a-z0-9]{20}$/.test(projectRef))return toast("Enter the 20-character Supabase project reference.");if(!/^[a-z0-9-]{3,32}$/.test(region))return toast("Enter a valid Supabase region.");if(publishableKey.length<=10)return toast("Enter the public publishable or anon key.");if(!/^\d+\.\d+\.\d+$/.test(templateVersion))return toast("Enter the installed template version in major.minor.patch format.");
+     const save=$("savemodal");save.disabled=true;save.textContent="Connecting…";
+     try{const accepted=await showConfirm("Connect project "+projectRef+" to "+firm.name+"? Only the public key and connection metadata will be saved. No tenant data will be changed.","Confirm Supabase connection","Connect project");if(!accepted){save.disabled=false;save.textContent="Verify and connect";return;}const {error}=await platformClient.rpc("owner_link_tenant_project",{p_firm_id:firmId,p_project_ref:projectRef,p_region:region,p_publishable_key:publishableKey,p_template_version:templateVersion});if(error)throw error;const verification=await platformClient.functions.invoke("verify-tenant-connection",{body:{firm_id:firmId}});if(verification.error)throw verification.error;const verified=verification.data?.status==="verified";closeModal();await renderPlatformOwnerDashboard();toast(verified?"Supabase connected and verified.":"Supabase details saved; verification needs attention.");}catch(error){toast(error.message||"Could not connect Supabase project.");save.disabled=false;save.textContent="Verify and connect";}
+    });
    }else if(action==="verify"){
     const {data,error}=await platformClient.functions.invoke("verify-tenant-connection",{body:{firm_id:firmId}});
     if(error)throw error;

@@ -70,13 +70,24 @@ assert.match(platformDashboard, /data-owner-action="delete"/);
 assert.match(platformDashboard, /data-owner-action="suspend"/);
 assert.match(platformDashboard, /data-owner-action="activate"/);
 assert.match(platformDashboard, /if\(action==="details"\)/);
-assert.match(platformDashboard, /Platform firm ID:/);
-assert.ok(platformDashboard.includes('alert(detailLines.join("\\n"));'), "Firm details must render each field on a separate line");
-assert.match(platformDashboard, /Platform access key:/);
-assert.match(platformDashboard, /Project status:/);
-assert.match(platformDashboard, /Readiness:/);
-assert.match(platformDashboard, /Last connection check:/);
-assert.match(platformDashboard, /Usage reporting:/);
+assert.ok(!platformDashboard.includes("Platform firm ID:"), "Firm details should show relevant setup information rather than internal registry IDs");
+assert.match(platformDashboard, /openModal\("Firm details"/);
+assert.match(platformDashboard, /owner-detail-row/);
+assert.match(platformDashboard, /openModal\("Edit firm"/);
+assert.match(platformDashboard, /openModal\("Connect Supabase project"/);
+assert.match(platformDashboard, /functions\.invoke\("verify-tenant-connection",\{body:\{firm_id:firmId\}\}\)/);
+
+for (const field of ["project_ref", "region", "template_version", "publishable_key"]) {
+  assert.ok(platformDashboard.includes('name="' + field + '"'), "Supabase connection form is missing " + field);
+}
+assert.ok(!/prompt\(/.test(platformDashboard), "Owner firm actions must use themed forms, not browser prompts");
+assert.match(html, /\.modal \.field input/);
+assert.match(html, /\.owner-detail-row/);
+assert.ok(platformDashboard.includes('["Platform access key",'), "Firm details must show the platform access key");
+assert.ok(platformDashboard.includes('["Project status",'), "Firm details must show project status");
+assert.ok(platformDashboard.includes('["Database readiness",'), "Firm details must show database readiness");
+assert.ok(platformDashboard.includes('["Last verified",'), "Firm details must show the last verification time");
+assert.ok(platformDashboard.includes('["Usage reporting",'), "Firm details must show usage reporting status");
 assert.match(platformDashboard, /Delete firm/);
 
 assert.match(platformDashboard, /owner_link_tenant_project/);
@@ -185,7 +196,7 @@ assert.ok(manual.includes("v_template !~"), "Manual linking must validate the in
 assert.ok(!manual.includes("release_state='approved'"), "Manual linking must not depend on provisioning-release approval");
 assert.ok(manualLinking.includes("v_template !~"), "Live manual-link override must validate the installed template version");
 assert.ok(!manualLinking.includes("release_state='approved'"), "Live manual-link override must not require a provisioning release approval");
-assert.ok(html.includes("Enter the TEK.Go template version installed"), "Dashboard must allow manual template version entry when no approved release exists");
+assert.ok(html.includes("ownerTemplateVersion") && html.includes("Installed TEK.Go version"), "Dashboard must allow manual template version entry when no approved release exists");
 assert.ok(verifier.includes("target.template_version.trim()"), "Connection verifier must validate the recorded template version");
 assert.ok(connectionAudit.includes("case when p_connection_status='verified' then 'success' else 'failed' end"), "Connection audit must use an allowed audit outcome");
 console.log("PASS: Manual tenant linking stores only the public project key and verifies the entered template version");

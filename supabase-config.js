@@ -15,7 +15,7 @@ window.$$$ = (selector) => document.querySelectorAll(selector);
     tekgo: {
       id: "tekgo",
       name: "TEK Legal Chambers",
-      accessCode: "54dc7bb592c3e50e07cca25d",
+      accessKeyHash: "5bafb3673b198786df9e0f52d18da749d26150f4e6e2ca8d870e4f91b260abbd",
       url: "https://uqmvyivngvmmdafwiyuy.supabase.co",
       key: "sb_publishable_HSasnq2x2t456fKAbMDIxQ_NS8ywcFT",
       storagePrefix: "tekgo",
@@ -23,7 +23,7 @@ window.$$$ = (selector) => document.querySelectorAll(selector);
     lefikeng: {
       id: "lefikeng",
       name: "Lefikeng Group Pty Ltd",
-      accessCode: "5bf01123e9dcc8939e783a34",
+      accessKeyHash: "7f774c53d6bd66a7c54f9dd28799cbe2bdbe630553f00b0b4750a54190de7d32",
       url: "https://crbqhkiwfxpnhlciwuah.supabase.co",
       key: "sb_publishable_LtXDwMPulLQ88NswUVi8xg_BKnhIUl7",
       storagePrefix: "lefikeng",
@@ -62,9 +62,13 @@ window.$$$ = (selector) => document.querySelectorAll(selector);
     return activeClients;
   }
 
-  function selectByAccessCode(code) {
+  async function selectByAccessCode(code) {
     const normalized = normalizeCode(code);
-    const tenant = Object.values(tenants).find((item) => normalizeCode(item.accessCode) === normalized);
+    if (!normalized || !window.crypto?.subtle || !window.TextEncoder) return null;
+    const bytes = new window.TextEncoder().encode(normalized);
+    const digest = await window.crypto.subtle.digest("SHA-256", bytes);
+    const hash = Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
+    const tenant = Object.values(tenants).find((item) => item.accessKeyHash === hash);
     return activate(tenant);
   }
 

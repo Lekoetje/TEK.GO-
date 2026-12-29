@@ -309,6 +309,7 @@ let platformMfaChallenge=null;
 function openPlatformOwnerLogin(){ $("platformOwnerOverlay").style.display="flex";$("platformOwnerOverlay").classList.add("open");$("platformOwnerMessage").textContent="This login is separate from all firm accounts."; }
 function closePlatformOwnerLogin(){ $("platformOwnerOverlay").classList.remove("open");$("platformOwnerOverlay").style.display="none"; }
 async function platformOwnerDenied(message){await platformClient.auth.signOut();$("platformOwnerStatus").textContent=message;$("platformOwnerContent").innerHTML="";$("platformOwnerApp").classList.add("hidden");$("platformOwnerOverlay").classList.add("open");$("platformOwnerOverlay").style.display="flex";$("platformOwnerMessage").textContent=message;}
+let platformOwnerReadinessTimer=null;
 async function finishPlatformOwnerLogin(){
  const {data:aal,error:aalError}=await platformClient.auth.mfa.getAuthenticatorAssuranceLevel();
  if(aalError)throw aalError;
@@ -326,6 +327,13 @@ async function finishPlatformOwnerLogin(){
  await renderPlatformOwnerDashboard();
  closePlatformOwnerLogin();$("loginview").classList.add("hidden");$("app").classList.add("hidden");$("platformOwnerApp").classList.remove("hidden");
  $("platformOwnerStatus").textContent="Owner identity verified. Control-plane firm registry connected.";
+ if(platformOwnerReadinessTimer)clearInterval(platformOwnerReadinessTimer);
+ platformOwnerReadinessTimer=setInterval(()=>{
+  const panel=$("platformOwnerContent");
+  if(!document.hidden&&!$("platformOwnerApp").classList.contains("hidden")&&!panel?.contains(document.activeElement)){
+   renderPlatformOwnerDashboard().catch(e=>console.warn("Owner dashboard refresh failed:",e));
+  }
+ },30000);
 }
 
 async function renderPlatformOwnerDashboard(){
@@ -414,7 +422,7 @@ $("closePlatformOwner").onclick=closePlatformOwnerLogin;
 $("platformOwnerOverlay").addEventListener("click",e=>{if(e.target===$("platformOwnerOverlay"))closePlatformOwnerLogin()});
 $("platformOwnerSignIn").onclick=async()=>{const password=$("platformOwnerPassword").value;if(!password)return toast("Enter the platform-owner password.");$("platformOwnerSignIn").disabled=true;try{const {error}=await platformClient.auth.signInWithPassword({email:PLATFORM_OWNER_EMAIL,password});if(error)throw error;await finishPlatformOwnerLogin();}catch(e){await platformClient.auth.signOut();$("platformOwnerMessage").textContent=e.message||"Platform-owner sign-in failed.";toast(e.message||"Platform-owner sign-in failed.");}finally{$("platformOwnerSignIn").disabled=false;}};
 $("platformOwnerVerify").onclick=async()=>{const code=$("platformOwnerMfaCode").value.trim();if(!/^\\d{6}$/.test(code)||!platformMfaChallenge)return toast("Enter the six-digit authenticator code.");$("platformOwnerVerify").disabled=true;try{const {error}=await platformClient.auth.mfa.verify({...platformMfaChallenge,code});if(error)throw error;platformMfaChallenge=null;await finishPlatformOwnerLogin();}catch(e){$("platformOwnerMessage").textContent=e.message||"Authenticator verification failed.";toast(e.message||"Authenticator verification failed.");}finally{$("platformOwnerVerify").disabled=false;}};
-$("platformOwnerLogout").onclick=async()=>{await platformClient.auth.signOut();$("platformOwnerApp").classList.add("hidden");$("platformOwnerPassword").value="";$("platformOwnerMfaCode").value="";$("platformOwnerCredentials").classList.remove("hidden");$("platformOwnerMfa").classList.add("hidden");openPlatformOwnerLogin();};
+$("platformOwnerLogout").onclick=async()=>{if(platformOwnerReadinessTimer){clearInterval(platformOwnerReadinessTimer);platformOwnerReadinessTimer=null;}await platformClient.auth.signOut();$("platformOwnerApp").classList.add("hidden");$("platformOwnerPassword").value="";$("platformOwnerMfaCode").value="";$("platformOwnerCredentials").classList.remove("hidden");$("platformOwnerMfa").classList.add("hidden");openPlatformOwnerLogin();};
 if(new URLSearchParams(location.search).get("platform")==="owner"){openPlatformOwnerLogin();}
 
 const loginOverlay=document.getElementById("loginOverlay");

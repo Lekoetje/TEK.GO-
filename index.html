@@ -224,6 +224,77 @@ body:has(#app:not(.hidden)) select option:disabled{
 .owner-detail-list{display:grid;gap:0}.owner-detail-row{display:grid;grid-template-columns:minmax(125px,.8fr) minmax(0,1.2fr);gap:12px;padding:10px 0;border-bottom:1px solid #20445e;font-size:13px}.owner-detail-row span{color:#8da8c0}.owner-detail-row strong{color:#e5f3ff;overflow-wrap:anywhere;font-weight:600;text-align:right}
 .owner-note{padding:12px 14px;border:1px solid #28506c;border-radius:8px;color:#b8d4e8;background:#0c263a;font-size:12px;line-height:1.55}
 @media(max-width:480px){.owner-detail-row{grid-template-columns:1fr;gap:4px}.owner-detail-row strong{text-align:left}}
+
+/* TEK.Go landing page — alignment, restrained motion and refined UX polish */
+#loginview.landing{width:100%;overflow:hidden}
+#loginview .landing-hero{min-height:clamp(680px,88vh,860px);height:auto;display:flex;flex-direction:column}
+#loginview .landing-nav{width:100%;max-width:1320px;margin:0 auto;flex:0 0 auto}
+#loginview .hero-content{width:100%;max-width:1320px;margin:0 auto;flex:1;grid-template-columns:minmax(0,1.08fr) minmax(360px,.92fr);gap:clamp(28px,5vw,76px);padding:34px 0 72px;min-height:0}
+#loginview .hero-copy{width:100%;max-width:650px;padding:24px 0 30px}
+#loginview .hero-copy h1{max-width:10ch;line-height:1.02;letter-spacing:-.065em;text-wrap:balance}
+#loginview .hero-lead{max-width:48ch;text-align:justify;text-justify:inter-word;hyphens:auto;line-height:1.8}
+#loginview .hero-actions{gap:18px;flex-wrap:wrap}
+#loginview .hero-primary{box-shadow:0 5px 16px rgba(0,136,245,.18);transition:transform .22s ease,background .22s ease,box-shadow .22s ease}
+#loginview .hero-primary:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(0,136,245,.2)}
+#loginview .hero-visual{width:100%;max-width:560px;height:clamp(350px,38vw,470px);justify-self:end}
+#loginview .glass-card{box-shadow:0 12px 32px rgba(0,0,0,.2);backdrop-filter:blur(14px)}
+#loginview .card-front,#loginview .card-back{transition:transform .35s ease}
+#loginview .hero-proof{flex-wrap:wrap;row-gap:9px;margin-top:42px}
+#loginview .hero-bottom{width:calc(100% - 2 * clamp(22px,7vw,110px));max-width:1320px;margin:0 auto;left:auto;right:auto}
+#loginview .landing-about,#loginview .landing-services,#loginview .landing-contact{padding-left:max(22px,calc((100% - 1120px)/2));padding-right:max(22px,calc((100% - 1120px)/2))}
+#loginview .about-grid{grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:clamp(32px,7vw,96px);align-items:start}
+#loginview .about-grid>div{max-width:570px}
+#loginview .about-grid p,#loginview .industry-note,#loginview .service-grid p,#loginview .contact-pitch{ text-align:justify;text-justify:inter-word;hyphens:auto}
+#loginview .firm-details{gap:18px;flex-wrap:wrap;line-height:1.7}
+#loginview .landing-services h2{max-width:18ch;text-wrap:balance}
+#loginview .service-grid{align-items:stretch;gap:16px}
+#loginview .service-grid article{height:100%;box-shadow:none;transition:transform .24s ease,border-color .24s ease,background .24s ease}
+#loginview .service-grid article:hover{transform:translateY(-3px);box-shadow:0 7px 18px rgba(23,59,93,.07);border-color:#c5d9e9;background:#fff}
+#loginview .service-grid h3{line-height:1.3}
+#loginview .landing-contact{align-items:start}
+#loginview .contact-details{max-width:520px}
+#loginview .landing-footer{align-items:center;gap:16px;flex-wrap:wrap;line-height:1.7}
+#loginview .landing-links a,#loginview .nav-login,#loginview .hero-secondary,#loginview .app-install-link,#loginview .contact-details a{transition:color .2s ease,opacity .2s ease}
+#loginview .nav-login{box-shadow:none}
+#loginview .brand-mark{box-shadow:none}
+#loginview .landing-glow{animation:tekGlowDrift 16s ease-in-out infinite alternate}
+#loginview .orb-one{animation:tekOrbPulse 9s ease-in-out infinite alternate}
+#loginview .orb-two{animation:tekOrbRotate 34s linear infinite}
+#loginview .hero-copy{animation:tekFadeUp .7s both}
+#loginview .hero-visual{animation:tekFadeIn .9s .12s both}
+#loginview .landing-about,#loginview .landing-services,#loginview .landing-contact{scroll-margin-top:24px}
+@keyframes tekFadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes tekFadeIn{from{opacity:0}to{opacity:1}}
+@keyframes tekGlowDrift{from{transform:translate3d(-8px,0,0) scale(.98)}to{transform:translate3d(10px,12px,0) scale(1.02)}}
+@keyframes tekOrbPulse{from{opacity:.38;transform:scale(.97)}to{opacity:.56;transform:scale(1.03)}}
+@keyframes tekOrbRotate{to{transform:rotate(360deg)}}
+@media(max-width:900px){
+ #loginview .landing-hero{min-height:0}
+ #loginview .hero-content{grid-template-columns:minmax(0,1fr) minmax(280px,.82fr);gap:24px;padding:46px 0 68px}
+ #loginview .hero-copy h1{font-size:clamp(54px,7.5vw,78px)}
+ #loginview .hero-visual{height:350px}
+ #loginview .card-front{left:2%;width:245px}
+ #loginview .card-back{right:0;width:220px}
+ #loginview .about-grid{gap:34px}
+}
+@media(max-width:680px){
+ #loginview .hero-content{display:flex;flex-direction:column;align-items:stretch;padding:48px 0 36px}
+ #loginview .hero-copy{max-width:none;padding:0}
+ #loginview .hero-copy h1{max-width:11ch;font-size:clamp(54px,14vw,74px);line-height:1.02}
+ #loginview .hero-lead{max-width:52ch;text-align:left;hyphens:none}
+ #loginview .hero-visual{width:100%;max-width:440px;height:300px;margin:16px auto 0}
+ #loginview .hero-proof{margin-top:30px}
+ #loginview .hero-bottom{width:100%;gap:10px;letter-spacing:.08em}
+ #loginview .about-grid{grid-template-columns:1fr;gap:22px}
+ #loginview .about-grid p,#loginview .industry-note,#loginview .service-grid p,#loginview .contact-pitch{text-align:left;hyphens:none}
+ #loginview .landing-services h2{margin-bottom:34px}
+ #loginview .landing-contact{gap:24px}
+ #loginview .landing-footer{align-items:flex-start}
+}
+@media(prefers-reduced-motion:reduce){
+ #loginview *,#loginview *::before,#loginview *::after{animation:none!important;scroll-behavior:auto!important;transition:none!important}
+}
+
 </style></head>
 <body>
 <header class="top"><div class="brand">TEK<span>.Go</span></div><div class="topright"><span id="who" class="muted" style="color:#c8d8f5"></span><button class="btn small" id="logout">Sign out</button></div></header>
